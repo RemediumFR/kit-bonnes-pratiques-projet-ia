@@ -17,9 +17,10 @@ Dernière mise à jour : 17/11/2026.
   relecture humaine.
 - **Mise à jour en trois lots.** Ce catalogue est à jour pour le tronc commun
   (lot 1), le backend et l'interface (lot 2), et les modules « plusieurs entreprises
-  clientes », « données personnelles », « reprise d'un logiciel existant » et
-  « veille » (lot 3B). Les pratiques des autres modules et des garde-fous (lot 3)
-  sont marquées « à venir » là où elles manquent.
+  clientes », « données personnelles », « reprise d'un logiciel existant »,
+  « veille » (lot 3B), « conversations et jetons » et « PR empilées » (lot 3C). Les
+  pratiques des autres modules et des garde-fous (lot 3) sont marquées « à venir »
+  là où elles manquent.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
@@ -234,7 +235,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Des archives non normatives** (`docs/archives/`) : jamais utilisées comme
   référence. `.claude/settings.json` interdit à Claude de les lire (`deny`), ou lui
   fait demander l'autorisation (`ask`) ; un fichier `.rgignore` les écarte aussi des
-  recherches, qui y descendaient malgré les permissions (lot 3).
+  recherches, qui y descendaient malgré les permissions (module « conversations et
+  jetons »).
 - **Archiver les conversations avec Claude Code** dans le dépôt, en version lisible,
   à l'ouverture de chaque PR, pour les membres qui le choisissent : ce sont la source des décisions
   (skill `archiver-les-conversations`) :
@@ -244,16 +246,23 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
     les mots d'une liste personnelle gardée hors du dépôt
     (`~/.claude/<projet>-mots-a-masquer.txt`) ;
   - jamais de correction à la main dans un export : le suivant l'écraserait ;
-  - avant le commit : recherche de secrets (gitleaks), de données personnelles (noms
-    propres montrés au membre), taille de moins de 500 Ko ;
+  - avant d'écrire, il demande à GitHub les PR ouvertes et refuse si l'une d'elles
+    porte des archives absentes de la branche : il archive sur le haut de la pile,
+    jamais sur une branche à qui il manque des archives d'une autre PR ;
+  - avant le commit : recherche de secrets (gitleaks), de données personnelles (par
+    script : e-mails, téléphones, IBAN, civilités ; chaque valeur inconnue montrée
+    au membre, une valeur fictive notée avec sa source), taille de moins de 500 Ko ;
   - commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
 - **Compter les jetons Claude Code** de chaque membre à l'ouverture de chaque PR
-  (même skill, section 5 ; répartition par branche à venir au lot 3) : un fichier
-  CSV par membre, avec le prix de chaque jour relevé sur la
+  (même skill, section 5) : un fichier CSV par membre, une ligne par conversation,
+  branche, jour et modèle, donc un coût par PR, avec le prix de chaque jour relevé sur la
   page officielle des tarifs et daté (un changement de prix s'ajoute en nouvelle
   ligne). Réglage personnel conseillé : `"cleanupPeriodDays": 3650` dans
-  `~/.claude/settings.json`, pour garder l'historique sur le poste.
-  (`docs/outils.md`, « Comptage des jetons »)
+  `~/.claude/settings.json`, pour garder l'historique sur le poste. Une branche
+  de copie de travail au nom automatique se renomme dès le début, pour que son
+  coût soit compté sur sa PR. Un audit ponctuel suit une méthode écrite, sans
+  publier les chiffres d'un autre projet.
+  (`docs/outils.md`, « Comptage des jetons » ; `docs/consommation-ia/modele-audit.md`)
 - **Le tableau « Équipe » du dépôt** ne contient que les rôles, les apports et à qui
   s'adresser. Le niveau et les préférences de chacun restent dans la mémoire locale
   de Claude.
@@ -299,8 +308,17 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   reposée sur `main` après la fusion de la précédente
   (`git rebase --onto origin/main <précédente> <suivante>`). Une correction va dans
   sa PR, puis la pile au-dessus est reposée : plus la pile est haute, plus elle
-  coûte. Le détail (partir du haut de la pile, contrôle automatique) arrive avec le
-  module « PR empilées », au lot 3. (`docs/guide-git.md`, « PR empilées »)
+  coûte (skill `completer-une-pr-empilee`). Module « PR empilées » :
+  - **partir du haut de la pile** (la PR qui ne sert de base à aucune autre) ; un
+    contrôle automatique le vérifie dès le plan, au début de chaque conversation et
+    avant de demander l'accord d'envoyer, jamais après l'ouverture ;
+  - **une pile à deux hauts** (deux PR ouvertes depuis la même) se remet en une
+    seule ligne avant d'y poser une nouvelle branche ;
+  - **reposer avec `git rebase --onto`**, pour ne rejouer que les commits propres à
+    la PR, et envoyer avec `--force-with-lease=<branche>:<ancienne pointe>` ;
+  - **récupérer une PR reposée** par `git fetch` puis `git reset --hard
+    origin/<branche>`, jamais `git pull`, qui mélangerait les deux historiques.
+  (`docs/guide-git.md`, « PR empilées »)
 - **`git bisect`** pour retrouver le commit fautif, automatisé avec un test
   (`git bisect run pytest …`).
 - **Un tableau « En cas de problème »** dans le guide Git : commit sur `main`,
@@ -692,8 +710,8 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   YAML valide, fichiers de plus de 500 Ko bloqués. Le code repris en lecture seule
   est exclu des hooks qui corrigent. (`.pre-commit-config.yaml`)
 - **CI à chaque PR, un fichier par bloc** : `ci-socle.yml` (hooks, secrets, Semgrep),
-  puis un fichier par module : `ci-backend.yml`, `ci-frontend.yml`, et les scripts
-  des skills (lot 3). Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
+  puis un fichier par module : `ci-backend.yml`, `ci-frontend.yml`, `ci-skills.yml`.
+  Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
   - tous les hooks sur tout le dépôt, et gitleaks sur **tout l'historique** de toutes
     les branches (le hook du poste ne regarde que le commit en cours) ;
   - règles de sécurité de ruff (famille S), Semgrep (envoi de statistiques coupé) ;
@@ -705,6 +723,9 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   - schéma de l'API et types générés à jour, des deux côtés (si backend et
     interface) ;
   - image Docker construite et l'application vérifiée dedans ;
+  - scripts des skills : types stricts (mypy) et tests, sans environnement de
+    projet, avec des outils en version figée (les hooks de Claude Code : à venir,
+    module « garde-fous ») ;
   - script de création du compte limité de la base lancé deux fois, pour prouver
     qu'il se relance ;
   - actions GitHub officielles seulement, figées par empreinte de commit ;
@@ -843,11 +864,13 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 | Une contre-preuve a écarté à tort la bonne explication | Une contre-preuve peut être fausse : vérifier que l'essai a bien atteint le contrôle visé. L'explication contredite reste dans le journal, avec sa contre-preuve. |
 | La page d'accueil « en cinq minutes » était devenue un long récit | Une règle sans chiffre ne tient pas : une ligne par PR, environ 1 000 mots au plus, liste vidée à chaque clôture d'étape. |
 | Une conclusion sur le coût tirée d'un nombre de jetons | Lire la colonne qui répond à la question, citer le fichier et la colonne. |
+| Des archives réécrites en arrière, avec des conflits à la fusion | Le script d'archivage ne connaissait que la branche ouverte. Un script qui réécrit des fichiers partagés par toutes les PR doit savoir ce que portent les autres branches, et refuser sinon. |
+| Des branches préparées hors du haut de la pile, vues seulement après l'ouverture | Contrôle automatique de la pile avant de demander l'accord d'envoyer, et dès le plan. |
 
 ### Leçons de l'audit des jetons
 
-Tirées de la mesure faite sur le projet d'origine (méthode : module « conversations
-et jetons », au lot 3). Les chiffres sont propres à ce projet ; l'ordre de grandeur
+Tirées de la mesure faite sur le projet d'origine (méthode :
+`docs/consommation-ia/modele-audit.md`, module « conversations et jetons »). Les chiffres sont propres à ce projet ; l'ordre de grandeur
 se retrouve ailleurs.
 
 - **Le coût vient d'abord du contexte relu, puis de son écriture dans le cache**,

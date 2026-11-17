@@ -38,11 +38,12 @@ une feuille de route par étapes.
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API, captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` | à jour (lot 2) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` | à jour (lot 2) ; seulement si les deux modules sont présents |
 | Plusieurs entreprises clientes (exige le backend) | rubrique « Isolation des données » de `CLAUDE.md` ; dans `backend/` : `tenants/` (locataire, modèle de base et manager filtrés, locataire courant et son middleware, Row-Level Security et ses migrations, création d'un locataire, service de visibilité à adapter) et `tests/tenants/` (tests à adapter : contexte, écritures vérifiées, Row-Level Security, visibilité) ; `accounts` et `records` dans `known-first-party` de `ruff.toml` ; section « Isolation entre locataires » de `docs/architecture.md`, lignes du module dans `docs/securite.md` | à jour (lot 3B) |
-| Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes) | à jour (lot 3B) ; `check_personal_data.py` arrive avec le module « conversations et jetons » |
-| Conversations et jetons | skill `archiver-les-conversations` et ses scripts, `.claude/settings.json`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` ; job `skills` de `ci.yml` | en retard sur la source, lot 3 |
+| Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes) | à jour (lot 3B) ; `check_personal_data.py` est dans le module « conversations et jetons » |
+| Conversations et jetons | skill `archiver-les-conversations` (export, nettoyage, recherche de données personnelles, comptage des jetons par branche, contrôle des autres PR, tests), `.claude/settings.json` (permissions), `.rgignore`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` et `modele-audit.md`, `.github/workflows/ci-skills.yml` | à jour (lot 3) ; exige GitHub et `gh` |
 | Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
 | Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
-| PR empilées, garde-fous de Claude Code, mode boosté | rien encore ; le tronc commun y renvoie | à créer, lot 3 |
+| PR empilées | skill `completer-une-pr-empilee` ; contrôle de la pile `stack_status.py`, rangé dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` | à jour (lot 3) ; exige le dossier du skill `archiver-les-conversations` |
+| Garde-fous de Claude Code, mode boosté | rien encore ; le tronc commun y renvoie | à créer, lot 3 |
 
 ## Installer le kit dans un nouveau projet
 
@@ -68,6 +69,17 @@ une feuille de route par étapes.
    `docs/architecture.md`, `docs/securite.md`). Dans le tableau « Procédures » de
    `CLAUDE.md`, ne garder que les skills présents.
 
+   **Modules liés.** Les scripts des modules « conversations et jetons » et « PR
+   empilées » partagent le dossier `.claude/skills/archiver-les-conversations/` :
+   l'export et le comptage importent `stack_check.py`, que le contrôle de la pile
+   (`stack_status.py`) réutilise, et leurs tests sont communs. Sans le module « PR
+   empilées » : retirer le skill `completer-une-pr-empilee`, `stack_status.py` et
+   `tests/test_stack_status.py`, la rubrique « PR empilées » de
+   `docs/guide-git.md` et les étapes marquées « PR empilées » des skills et de
+   `CLAUDE.md`. Le module « PR empilées » ne se garde pas sans ce dossier ; garder
+   alors tout le dossier, `ci-skills.yml` compris, même si l'équipe n'archive pas
+   ses conversations.
+
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 
    ```bash
@@ -82,10 +94,9 @@ une feuille de route par étapes.
    `pre-commit` et `semgrep`) : c'est le seul fichier qui passe dans un dépôt encore
    vide. Mettre de côté `ci-backend.yml` et `ci-frontend.yml`, qui échouent tant
    que leur dossier n'est pas initialisé (étapes 7 et 8), et les remettre dans la PR
-   qui crée ce dossier. **Supprimer `ci.yml`**, l'ancien fichier unique, qui
-   contient les mêmes deux jobs que le socle : il reste dans le kit comme source du
-   job `skills` jusqu'au lot 3 ; ce job demande lui aussi `backend/uv.lock`. Chaque
-   vérification ajoutée est prouvée par un essai qui échoue (skill
+   qui crée ce dossier. `ci-skills.yml` (module « conversations et jetons ») passe
+   dès le départ : il ne dépend pas du backend, ses scripts sont fournis par le
+   kit. Chaque vérification ajoutée est prouvée par un essai qui échoue (skill
    `preparer-la-pr`).
 7. **Initialiser le backend** (module backend), depuis `backend/` :
    `uv run --with "django>=5.2,<5.3" django-admin startproject config .` crée
@@ -121,10 +132,12 @@ une feuille de route par étapes.
    soit par `docker compose up`, pas les deux : ils prendraient le même port.
 10. **Première conversation avec Claude Code**, ouverte dans le dossier du dépôt : il
    suivra le skill `accueillir-un-membre` (prénom, niveau, préférences).
-11. **Si le module « conversations et jetons » est gardé** : réglages personnels de
-   chaque membre, hors du dépôt (`"cleanupPeriodDays": 3650` dans
-   `~/.claude/settings.json` ; liste de mots à masquer, skill
-   `archiver-les-conversations`, section 3), et tarifs de
+11. **Si le module « conversations et jetons » est gardé** : `gh` installé et
+   connecté sur chaque poste (les scripts refusent d'écrire sans réponse de
+   GitHub) ; réglages personnels de chaque membre, hors du dépôt
+   (`"cleanupPeriodDays": 3650` dans `~/.claude/settings.json` ; liste de mots à
+   masquer, skill `archiver-les-conversations`, section 3) ; essai de `.rgignore`
+   (`docs/outils.md`, « Conversations avec Claude Code ») ; et tarifs de
    `docs/consommation-ia/tarifs.csv` à vérifier sur la page officielle d'Anthropic
    (relevés le 12/11/2026).
 12. **Vérifier les versions figées** (hooks, actions GitHub, outils de la CI, image
@@ -135,7 +148,7 @@ une feuille de route par étapes.
 
 ## Les repères à adapter
 
-99 lignes à repère dans 42 fichiers de `modeles/`. Pour les compter :
+105 lignes à repère dans 45 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -148,10 +161,11 @@ git grep -c "<à adapter" -- modeles
 | `docs/plan-et-decisions.md` | 5 | Le projet, l'équipe, le positionnement, les modules, les étapes fonctionnelles. |
 | `.claude/skills/concevoir-un-ecran/SKILL.md` | 5 | Décision d'apparence, maquette de référence et description des écrans, surfaces de l'application, jetons du système de design, forme des erreurs de l'API. |
 | `docs/architecture.md` | 4 | Vue d'ensemble, identifiant de locataire, première ligne du format des décisions, sauvegardes. |
-| `docs/outils.md` | 4 | Compte et plan GitHub, outils des postes, durée mesurée des tests, outils propres au projet. |
+| `docs/outils.md` | 5 | Compte et plan GitHub, outils des postes, ce que l'offre Claude de l'équipe montre des jetons, durée mesurée des tests, outils propres au projet. |
 | `docs/points-a-valider.md` | 4 | Le responsable métier, les sections et leurs lettres, les premières lignes des deux tableaux. |
 | `docs/securite.md` | 4 | Mesures en place, limites connues, risques connus, protection de la branche principale. |
 | `.claude/skills/ecrire-du-typescript/SKILL.md` | 3 | Noms des fichiers communs de l'interface, formes de l'API, langue de mise en forme des montants et des dates. |
+| `docs/consommation-ia/modele-audit.md` | 3 | Résumé, leviers et limites d'un audit des jetons, une fois fait. |
 | `docs/bienvenue.md` | 3 | Nom du projet, le projet en trois phrases, les lignes des étapes. |
 | `docs/decisions-produit.md` | 3 | Rôles, connexion et comptes, fonctionnalités. |
 | `docs/guide-git.md` | 3 | Qui relit quoi, qui fusionne, si l'équipe retient les PR empilées. |
@@ -180,7 +194,9 @@ git grep -c "<à adapter" -- modeles
 | `.pre-commit-config.yaml` | 1 | Exclusions `^legacy/` à retirer s'il n'y a pas de code repris. |
 | `ruff.toml` | 1 | Dossiers des projets Python du dépôt. |
 | `docs/conformite.md` | 1 | Réglementations du secteur. |
-| `.claude/skills/archiver-les-conversations/export_conversations.py` | 1 | Nom du fichier personnel de mots à masquer. |
+| `.claude/skills/archiver-les-conversations/redaction.py` | 1 | Nom du fichier personnel de mots à masquer. |
+| `.claude/skills/archiver-les-conversations/SKILL.md` | 1 | Abonnement Claude de l'équipe (coût des jetons hypothétique). |
+| `.github/workflows/ci-skills.yml` | 1 | Versions de pytest et de mypy, identiques à celles du skill d'archivage. |
 | `backend/tenants/services/visibility.py` | 1 | Modèles, rôles et règle de visibilité ; emplacement du service. |
 | `backend/tests/tenants/test_tenant_scoped_models.py` | 1 | Modèles d'exemple et leurs champs, attributs du jeu fictif. |
 | `backend/tests/tenants/test_row_level_security.py` | 1 | Tables attendues, tables où l'on ne fait qu'ajouter, table des deux tests en SQL brut. |
@@ -208,10 +224,8 @@ dépôt :
 **Ce que le tronc commun cite et qui arrivera avec un module du lot 3** : tant que le
 module n'est pas là, retirer le renvoi ou le garder comme rappel.
 
-- skill `completer-une-pr-empilee` et contrôle de la pile (PR empilées) ;
 - skill `travailler-en-mode-booste` et hooks de Claude Code (garde-fous et mode
-  boosté) ;
-- `.rgignore` (conversations et jetons).
+  boosté).
 
 **Ce que le projet crée lui-même**, en suivant le catalogue :
 

@@ -330,16 +330,15 @@ Renvois du tronc commun vers ce qui n'existe pas encore dans le kit :
 
 | Renvoi | Cité par | Arrive au |
 |---|---|---|
-| skill `completer-une-pr-empilee`, contrôle de la pile | `CLAUDE.md`, skills `relire-une-pr` et `preparer-une-modification`, `docs/guide-git.md` | lot 3 |
 | skill `travailler-en-mode-booste`, hooks de Claude Code | `CLAUDE.md`, `docs/guide-prompting.md`, `docs/guide-git.md`, `docs/securite.md` | lot 3 |
-| `.rgignore` | `BONNES-PRATIQUES.md` | lot 3 |
 
 `.gitleaksignore` et le hook Git `pre-push` sont cités sans être fournis : le projet
 les crée lui-même (`LISEZMOI.md`, « Ce que le kit ne contient pas »).
 
 Les deux renvois du lot 2 (skills de l'interface ; `pyproject.toml` et
 `docker-compose.yml`) sont résolus par le lot 2 et retirés du tableau.
-Le renvoi au skill `revue-des-ressources` est résolu par le lot 3B et retiré du
+Le renvoi au skill `revue-des-ressources` est résolu par le lot 3B, ceux du skill
+`completer-une-pr-empilee` et de `.rgignore` par le lot 3C : tous retirés du
 tableau.
 
 ### Lot 2 : backend et interface (17/11/2026)
@@ -492,3 +491,64 @@ règles sont comparées.
 
 Non fait dans cette PR : relecture indépendante par un sous-agent (écartée par la
 décision du 17/11/2026).
+
+### Lot 3C : conversations et jetons, PR empilées (17/11/2026)
+
+État lu : le commit `112d92c` du projet d'origine, comme le lot 3A. Écrite
+depuis la PR 3A en parallèle de la PR 3B, puis reposée sur elle le 18/11/2026 :
+conflits dans `LISEZMOI.md`, `BONNES-PRATIQUES.md`, ce document et le tableau
+« Procédures » de `modeles/CLAUDE.md`, résolus en gardant les deux apports. Noms propres, dates et numéros de PR du projet
+d'origine retirés des scripts, des tests et des documents ; les tests restent ceux
+de la source, généralisés.
+
+**Choix de la CI des scripts (décidé le 17/11/2026).** `ci-skills.yml` ne dépend
+plus du backend : `uv run --no-project`, pytest et mypy en version figée dans le
+fichier, au lieu du verrou `backend/uv.lock` de la source. Le module « conversations
+et jetons » s'installe ainsi sans le module backend, et le lien croisé de la
+section 7 (« le job des scripts emprunte le verrou du backend ») disparaît. Les
+commandes des skills suivent (`uv run --no-project --python 3.12 python …`) : les
+scripts n'importent que la bibliothèque standard.
+
+#### Conversations et jetons
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `archiver-les-conversations` | repris : moment de l'archive (à l'ouverture de la PR, sous le même accord), contrôle des autres PR avant d'écrire, sous-agents, bilan, conversations en cours, recherche des données personnelles par script, répartition par branche, renommage des branches `claude/...`. Nouvelle section 6 (tests des scripts). Abonnement de l'équipe en repère |
+| `export_conversations.py`, `count_tokens.py` et leurs tests | repris de la source ; décisions et revues datées du projet d'origine réduites à leur raison |
+| `conversation_folders.py`, `redaction.py`, `check_personal_data.py` et leurs tests | nouveaux dans le kit. Nom du fichier de mots à masquer (`redaction.py`) en repère ; dossiers d'exemple `projet`, `projet-clients`, `projet/frontend` |
+| `valeurs-ignorees.txt` | en-tête seul (section 4). Le test qui exigeait au moins une valeur accepte une liste vide |
+| jetons par branche | repris (`count_tokens.py --by-branch`, colonne `branche`) |
+| `tarifs.csv` | identique à la source : rien à reprendre |
+| modèle d'audit des jetons | `docs/consommation-ia/modele-audit.md`, squelette tiré de l'audit de la source : méthode et pistes de mesure, sans aucun chiffre (section 4) |
+| `.rgignore` | repris tel quel |
+| permissions de `.claude/settings.json` | celles du kit sont déjà celles de la source, hors les deux règles `deny` des captures de veille (module veille, PR 3B). Le bloc `hooks` est **reporté** à la PR 3D |
+| `.github/workflows/ci-skills.yml` | créé (choix ci-dessus) ; `ci.yml` supprimé. Les étapes des hooks de la source (`HOOK_DIR`) sont **reportées** à la PR 3D |
+| `docs/outils.md`, « Conversations » et « Comptage des jetons » | reprises : recherche et `.rgignore`, effet sur VS Code, branche d'archivage, répartition par branche, audit ponctuel ; contexte de l'offre Claude en repère ; ligne « Intégration continue » refaite pour `ci-skills.yml` |
+
+#### PR empilées
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `completer-une-pr-empilee` | repris, généralisé ; renvoi au mode boosté marqué comme module |
+| `stack_status.py`, `stack_check.py` et leurs tests | repris, rangés dans le dossier du skill d'archivage (section 7, « Modules liés »), ce que disent le skill, `docs/guide-git.md` et `LISEZMOI.md` (« Modules liés ») |
+| « PR empilées » de `docs/guide-git.md` | reprise : commande et codes de sortie du contrôle, partir du haut de la pile, pile à deux hauts (exemple généralisé), récupération par `git fetch` puis `git reset --hard`. La puce du mode boosté est **reportée** à la PR 3D |
+| contrôle de la pile dès le plan | skill `preparer-une-modification`, section 2 : commande et réponse citée dans le plan |
+| skill `preparer-la-pr`, détail du contrôle de la pile | commande et codes de sortie (0, 1, 2) repris dans l'étape 1 de la publication. La forme imposée des envois est déjà dans le kit (paragraphe « garde-fous ») ; son hook est **reporté** à la PR 3D |
+| `modeles/CLAUDE.md` | rubrique « Git » : exception des envois de `completer-une-pr-empilee`, vérification du haut de la pile au début de chaque conversation ; ligne du skill dans « Procédures ». Le hook de démarrage qui le vérifie (`stack_guard.py`) est **reporté** à la PR 3D |
+
+#### Lignes des sections 5, 6 et 7 marquées lot 3
+
+| Ligne | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| 5, thème 2 : archives protégées par les seules permissions | `.rgignore` livré, catalogue renvoyé au module |
+| 5, thème 2 : jetons par branche | catalogue à jour |
+| 5, thème 3 : PR empilées, partir du haut de la pile | catalogue à jour (section 3) |
+| 5, thèmes 3, 4 et 9 : hook qui refuse envois et fusions, exception du mode boosté | **reportés** à la PR 3D |
+| 6, Git et PR, ligne du lot 3 | catalogue à jour |
+| 6, CI : scripts des skills et des hooks vérifiés par la CI | scripts des skills : fait (`ci-skills.yml`). Hooks : **reporté** à la PR 3D |
+| 6, Leçons : script qui réécrit des fichiers partagés | ajoutée au tableau de la section 11 du catalogue, avec celle des branches préparées hors du haut de la pile |
+| 6, Leçons : hook qui bloque en cas de panne | **reportée** à la PR 3D |
+| 6, Leçons de l'audit des jetons | déjà au catalogue depuis le lot 1 ; la méthode renvoie au modèle d'audit |
+| 7, Modules liés | `LISEZMOI.md`, étape 2 (« Modules liés »), et les deux skills |
+| 7, Paires à mettre à jour ensemble | moment de l'archive relu dans les deux skills : à l'ouverture de la PR, sous le même accord, dans les deux |
+| 7, Liens croisés de la CI | lien du job des scripts avec le backend supprimé (choix ci-dessus) ; les deux autres liens ne relèvent pas de cette PR |
