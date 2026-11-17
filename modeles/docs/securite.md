@@ -41,6 +41,8 @@ Choix et raisons : `docs/architecture.md` ; décisions produit :
 | Domaine | Mesure | Vérifiée par |
 |---|---|---|
 | <à adapter : par exemple isolation des données, compte de la base, accès à l'API, connexion, sessions, mots de passe, journal d'audit> | | |
+| Compte de la base (module backend) | L'application se connecte avec un compte qui ne peut que lire et écrire des lignes ; le propriétaire des tables ne sert qu'aux migrations | `backend/tests/test_database.py` |
+| Journal du serveur de base (module backend) | Ni texte ni détail des requêtes refusées (`log_min_error_statement=panic`, `log_error_verbosity=terse`) : une saisie refusée n'y laisse pas ses valeurs | `backend/tests/test_database.py` |
 
 Limites connues : <à adapter : raccourcis en place (marqueurs `RACCOURCI`), ce que
 le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>

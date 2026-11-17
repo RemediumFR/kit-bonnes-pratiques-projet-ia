@@ -81,7 +81,12 @@ sont téléchargés une fois.
 
 <à adapter : les commandes, dans l'ordre, avec ce qu'on doit voir à chaque étape
 (base de données, migrations, serveur, interface), puis les commandes utiles
-(journaux, arrêt, remise à zéro des données locales).>
+(journaux, arrêt, remise à zéro des données locales). Avec le module backend :
+`docker compose up -d db`, `python manage.py migrate --database owner`, et, pour
+une base hors Docker, les réglages `log_min_error_statement = panic` et
+`log_error_verbosity = terse` dans `postgresql.conf`. Avec le module interface :
+la version de Node de `frontend/.node-version`, `npm ci`, `npm run dev`, et les
+commandes de `ci-frontend.yml`.>
 
 ## Contribuer
 

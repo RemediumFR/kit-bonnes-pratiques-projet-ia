@@ -13,10 +13,10 @@ description: À suivre pour écrire ou modifier des tests dans le projet (pytest
 - **Tests sur PostgreSQL**, comme en production, jamais sur une base simplifiée.
 - **Droits de l'application** : les tests agissent avec les droits du compte de
   l'application, pas ceux du propriétaire de la base. Sinon, un droit manquant ou
-  une règle de Row-Level Security passerait inaperçu.
-  <à adapter : outils du projet pour cela (par exemple une connexion du
-  propriétaire qui prend le rôle du compte de l'application, et un regard du
-  propriétaire réservé aux vérifications de toute la base).>
+  une règle de Row-Level Security passerait inaperçu. Chaque connexion des tests
+  prend le rôle du compte de l'application (`tests/database_roles.py`, branché par
+  `tests/conftest.py`). Pour vérifier l'état de toute la base (« aucune ligne
+  créée »), `owner_view`, jamais pour préparer les données.
 - **Emplacement** : les tests d'un module vont dans `backend/tests/<module>/`, jamais
   dans l'app elle-même : pytest ne cherche que dans `tests/`, et un test rangé
   ailleurs serait ignoré sans aucun message. Les outils communs (le jeu de données
@@ -49,6 +49,9 @@ faire des changements qui ne s'annulent pas. D'où cinq règles :
 1. **Seulement dans un test ordinaire**, dans la transaction que PostgreSQL annule à
    la fin du test. Jamais dans un test `transaction=True`, qui enregistre réellement
    ses changements, ni dans un autre fil d'exécution, qui a sa propre connexion.
+   (Avec les outils du kit, un test `transaction=True` échoue d'ailleurs : à la
+   fin, Django vide les tables avec le compte de l'application, qui n'en a pas le
+   droit.)
 2. **Liste fermée de pannes**, toutes annulées avec la transaction : retirer un droit
    au compte de l'application sur une table ; imposer un délai maximal à une
    requête ; bloquer une ligne depuis une seconde connexion. Tout le reste est

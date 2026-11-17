@@ -1,0 +1,83 @@
+# Backend du projet (Django). Dépendances gérées par uv, versions figées dans
+# uv.lock (créé par `uv lock`, puis committé).
+#
+# Commandes courantes (depuis backend/) :
+#     uv sync                               installe les dépendances
+#     uv run --env-file ../.env pytest      lance les tests
+#     uv run --env-file ../.env mypy .      vérifie les types
+#
+# <à adapter : nom et description du projet ; versions minimales des
+# dépendances, à vérifier au moment de l'installation (LISEZMOI.md du kit).>
+
+[project]
+name = "projet-backend"
+version = "0.1.0"
+description = "Backend du projet."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Django 5.2 : version LTS, correctifs de sécurité jusqu'en avril 2028.
+    "django>=5.2,<5.3",
+    "django-ninja>=1.4",
+    # Pilote PostgreSQL ; « binary » embarque la bibliothèque cliente libpq.
+    "psycopg[binary]>=3.2",
+]
+
+[dependency-groups]
+dev = [
+    # Fait comprendre Django à mypy ; « compatible-mypy » choisit une version
+    # de mypy compatible.
+    "django-stubs[compatible-mypy]>=5.2,<5.3",
+    # Données de test fictives, jamais de donnée réelle (CLAUDE.md). Tests
+    # seulement : absente de l'image Docker.
+    "faker",
+    "pip-audit",
+    "pytest",
+    "pytest-cov",
+    "pytest-django",
+]
+
+[tool.uv]
+# Application, pas une bibliothèque : uv n'installe pas le projet lui-même.
+package = false
+# Ne retient que des versions publiées avant cette date, au moins deux semaines
+# avant la mise à jour des dépendances : une version piratée ou défectueuse a
+# ainsi le temps d'être repérée. À avancer volontairement, dans une PR `chore`.
+# <à adapter : date du jour moins deux semaines, au format ci-dessous.>
+exclude-newer = "2026-10-26T00:00:00Z"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+# Tous les tests vivent dans tests/, rangés par module : tests/<module>/
+# (skill ecrire-des-tests). pytest ne cherche pas ailleurs.
+testpaths = ["tests"]
+pythonpath = ["."]
+# --strict-markers : une marque mal orthographiée (`@pytest.mark.djnago_db`)
+# est une erreur, pas une marque inconnue ignorée.
+# --import-mode=importlib : deux fichiers de test peuvent porter le même nom
+# dans des dossiers différents (tests/test_api.py et tests/<module>/test_api.py),
+# sans __init__.py ; mode recommandé par pytest pour un nouveau projet.
+# --cov : mesure la couverture des tests et l'affiche, sans seuil tant que
+# l'équipe n'en a pas décidé (docs/questions-ouvertes.md).
+addopts = "--strict-markers --import-mode=importlib --cov --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["."]
+omit = [".venv/*", "tests/*", "manage.py"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+# Un `# type: ignore` doit nommer l'erreur qu'il fait taire
+# (`# type: ignore[attr-defined]`) ; s'il ne sert plus, mypy le signale
+# (warn_unused_ignores, inclus dans strict).
+enable_error_code = ["ignore-without-code"]
+plugins = ["mypy_django_plugin.main"]
+exclude = ["^\\.venv/"]
+# Nomme chaque fichier d'après son chemin depuis backend/ (tests.conftest,
+# tests.database_roles...) : les dossiers de tests n'ont pas de __init__.py, et
+# les tests importent les outils communs de tests/.
+explicit_package_bases = true
+mypy_path = "$MYPY_CONFIG_FILE_DIR"
+
+[tool.django-stubs]
+django_settings_module = "config.settings"

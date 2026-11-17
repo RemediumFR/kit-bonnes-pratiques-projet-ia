@@ -1,0 +1,183 @@
+# Intégration continue, module backend (Python, Django, PostgreSQL) : types,
+# tests sur une vraie base, migrations, sécurité, image Docker.
+#
+# S'ajoute à ci-socle.yml. Échoue tant que backend/ n'existe pas (pas de
+# uv.lock, pas de manage.py) : l'installer quand le backend est initialisé
+# (LISEZMOI.md du kit, « Démarrage progressif de la CI »).
+#
+# Chaque « job » tourne sur une machine Linux neuve, en parallèle des autres.
+# Si une commande échoue, la PR s'affiche en rouge : on ne la fusionne pas.
+#
+# Règles de prudence suivies dans ce fichier :
+#   - actions GitHub officielles uniquement, figées par empreinte de commit
+#     (une étiquette comme `v7` peut être déplacée, une empreinte non) ;
+#   - outils installés en version figée ;
+#   - droits minimaux : la CI peut lire le dépôt, rien d'autre.
+#
+# <à adapter : les variables APP_* du job doivent être exactement celles que lit
+# backend/config/settings.py (préfixe compris), comme dans .env.example.
+# L'étape « Vérifier que le schéma de l'API de l'interface est à jour » suppose
+# le module interface (frontend/openapi.json) : la retirer sans lui. Pour un
+# second projet Django dans le dépôt, copier le job backend (copie volontaire,
+# pas de code partagé).>
+
+name: CI backend
+
+on:
+  # À chaque PR (ouverture et chaque nouveau push sur sa branche).
+  pull_request:
+  # Et après chaque fusion dans main, pour vérifier main lui-même.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (types, tests, migrations, sécurité)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    # Base PostgreSQL 17 jetable, créée pour ce passage puis détruite : les
+    # tests tournent sur PostgreSQL, jamais sur une base simplifiée.
+    # Identifiants propres à cette base éphémère, inaccessible hors du job.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: app_ci
+          POSTGRES_USER: projet_ci
+          POSTGRES_PASSWORD: base-jetable-de-la-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U projet_ci -d app_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Réglages de production (DEBUG désactivé) : c'est ce que vérifie
+    # `check --deploy`. La clé secrète est générée à chaque passage (étape
+    # ci-dessous), pour qu'aucun secret ne soit écrit dans le dépôt.
+    env:
+      APP_DEBUG: "false"
+      APP_ALLOWED_HOSTS: localhost
+      # Connexion et sessions : mêmes valeurs que .env.example.
+      APP_SESSION_IDLE_MINUTES: "60"
+      APP_SESSION_MAX_MINUTES: "600"
+      APP_LOGIN_ATTEMPTS_PER_EMAIL: "5"
+      APP_LOGIN_ATTEMPTS_PER_IP: "20"
+      APP_DB_NAME: app_ci
+      # Compte propriétaire (celui créé par l'image postgres) : migrations
+      # seulement. Les tests tournent avec le compte de l'application, créé
+      # par l'étape « Créer le compte de l'application » ci-dessous.
+      APP_DB_USER: projet_ci
+      APP_DB_PASSWORD: base-jetable-de-la-ci
+      APP_DB_APP_USER: projet_app_ci
+      APP_DB_APP_PASSWORD: compte-limite-jetable-de-la-ci
+      APP_DB_HOST: localhost
+      APP_DB_PORT: "5432"
+      # uv utilise le Python installé ci-dessous, il n'en télécharge pas d'autre.
+      UV_PYTHON_DOWNLOADS: never
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer uv
+        run: python -m pip install uv==0.13.5
+
+      - name: Générer une clé secrète pour ce passage
+        run: >-
+          python -c "import secrets; print('APP_SECRET_KEY=' + secrets.token_urlsafe(50))"
+          >> "$GITHUB_ENV"
+
+      - name: Installer les dépendances (exactement celles de uv.lock)
+        run: uv sync --frozen
+
+      - name: Créer le compte de l'application, aux droits limités
+        # Même script que pour la base Docker des postes. Lancé deux fois : il
+        # doit pouvoir être relancé sans erreur. psql est fourni par la
+        # machine de GitHub ; il se connecte avec les variables PG* ci-dessous.
+        env:
+          POSTGRES_USER: projet_ci
+          POSTGRES_DB: app_ci
+          PGHOST: localhost
+          PGPASSWORD: base-jetable-de-la-ci
+        run: |
+          bash database/create-app-role.sh
+          bash database/create-app-role.sh
+
+      - name: Ne pas écrire les valeurs des requêtes refusées dans le journal du serveur
+        # Même réglage que la base Docker des postes (docker-compose.yml) : une
+        # base de service de GitHub ne reçoit pas d'option au démarrage, il est
+        # donc appliqué ici, puis rechargé. Vérifié par tests/test_database.py.
+        env:
+          PGHOST: localhost
+          PGUSER: projet_ci
+          PGDATABASE: app_ci
+          PGPASSWORD: base-jetable-de-la-ci
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET log_min_error_statement = 'panic'"
+          psql -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET log_error_verbosity = 'terse'"
+          psql -v ON_ERROR_STOP=1 -c "SELECT pg_reload_conf()"
+
+      - name: Vérifier les types (mypy, mode strict)
+        run: uv run --frozen mypy .
+
+      - name: Lancer les tests, avec mesure de la couverture
+        # Base de test créée et migrée par le compte propriétaire, tests lancés
+        # avec le compte de l'application (tests/conftest.py).
+        run: uv run --frozen pytest
+
+      - name: Vérifier qu'aucune migration n'a été oubliée
+        run: uv run --frozen python manage.py makemigrations --check --dry-run
+
+      - name: Vérifier que le schéma de l'API de l'interface est à jour
+        # Module interface seulement (pont backend et interface) : retirer
+        # cette étape sans lui. frontend/openapi.json, d'où l'interface tire ses
+        # types, doit décrire l'API telle qu'elle est. Sinon : `python manage.py
+        # export_openapi --output ../frontend/openapi.json`, puis
+        # `npm run api:generate` dans frontend/, et committer les deux.
+        run: |
+          uv run --frozen python manage.py export_openapi --output "$RUNNER_TEMP/openapi.json"
+          diff -u ../frontend/openapi.json "$RUNNER_TEMP/openapi.json"
+
+      - name: Vérifier les réglages de sécurité de production
+        # --fail-level WARNING : un simple avertissement fait échouer le job.
+        run: uv run --frozen python manage.py check --deploy --fail-level WARNING
+
+      - name: Chercher des failles connues dans les dépendances (pip-audit)
+        # pip-audit lit la liste exacte de uv.lock, empreintes comprises
+        # (--require-hashes), sans rien installer (--disable-pip). --strict :
+        # une dépendance impossible à vérifier fait aussi échouer le job.
+        run: |
+          uv export --frozen --format requirements-txt --no-emit-project --quiet -o "$RUNNER_TEMP/requirements.txt"
+          uv run --frozen pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+
+      - name: Construire l'image Docker et vérifier l'application dedans
+        # Les étapes précédentes utilisent une installation avec les outils de
+        # développement ; l'image, elle, s'en passe (--no-dev). On vérifie
+        # qu'elle suffit à charger l'application, avec les réglages de
+        # production : une dépendance présente seulement côté développement
+        # ferait échouer cette étape. Les variables sont celles du job.
+        run: |
+          docker build --tag projet-backend:ci .
+          docker run --rm \
+            -e APP_SECRET_KEY -e APP_DEBUG -e APP_ALLOWED_HOSTS \
+            -e APP_SESSION_IDLE_MINUTES -e APP_SESSION_MAX_MINUTES \
+            -e APP_LOGIN_ATTEMPTS_PER_EMAIL -e APP_LOGIN_ATTEMPTS_PER_IP \
+            -e APP_DB_NAME -e APP_DB_HOST -e APP_DB_PORT \
+            -e APP_DB_APP_USER -e APP_DB_APP_PASSWORD \
+            -e APP_DB_USER -e APP_DB_PASSWORD \
+            projet-backend:ci python manage.py check --deploy --fail-level WARNING
