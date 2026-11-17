@@ -1,7 +1,8 @@
 # Guide : rédiger une demande à Claude Code
 
-Comment confier une tâche à Claude Code, et comment Claude Code confie lui-même une
-tâche à un autre agent ou la note pour plus tard. Une seule méthode pour tous.
+Comment confier une tâche à Claude Code, comment lui répondre quand sa réponse traite
+plusieurs points, et comment Claude Code confie lui-même une tâche à un autre agent
+ou la note pour plus tard. Une seule méthode pour tous.
 
 Dernière mise à jour : JJ/MM/AAAA.
 
@@ -27,12 +28,204 @@ La longueur suit la taille de la tâche : un ou deux scénarios suffisent pour u
 petite correction. Les scénarios se retrouvent ensuite dans la PR (rubrique
 « Scénarios de vérification »).
 
+## Une conversation par sujet
+
+Un nouveau sujet qui deviendra sa propre PR s'ouvre, quand c'est possible, dans une
+nouvelle conversation : chaque conversation reste centrée sur une PR, plus facile à
+retrouver et à relire, et ne traîne pas le contexte d'un autre sujet. Claude le
+propose quand un tel sujet apparaît. Une conversation qui porte malgré tout
+plusieurs PR les liste toutes dans son titre, dans l'ordre d'ouverture
+(« PR #19, #38 : export PDF, nommage des conversations » ; skill
+`preparer-la-pr`, « Publication »).
+
+Une conversation ouverte ailleurs que dans le dossier du dépôt ne charge ni
+`CLAUDE.md`, ni les skills, ni les hooks : ouvrir chaque conversation de travail
+dans le dépôt.
+
+**Sous-agent, session liée ou nouvelle conversation.** Un morceau de la tâche en
+cours part en sous-agent (rubrique « Sous-agents ») : son rapport revient dans le
+même tour. Un autre sujet s'ouvre dans une nouvelle conversation, ouverte par le
+membre : rien n'en revient dans la conversation de départ. Une session liée (lancée
+depuis la conversation, qui lui envoie une note à chaque fin de tour) est réservée à
+deux gros travaux sans fichier en commun, que la conversation de départ doit ensuite
+assembler. Chaque note relance en effet un tour, qui relit tout le contexte et mêle
+un autre sujet à la conversation, et elle ne cite que le début du rapport : le
+résultat se vérifie avant usage. Chaque session liée travaille dans son propre
+dossier de travail, pour ne pas écraser les fichiers de l'autre.
+
 ## Ce que fait Claude Code à la réception d'une demande
 
 En tête de son plan, il reformule la demande en trois parties : ce qu'il a compris,
 le contexte qu'il va utiliser, les scénarios de vérification (ceux de la demande et
 ceux qu'il propose). Un malentendu se voit ainsi avant qu'une ligne de code soit
 écrite. Rien n'est modifié avant la validation du plan.
+
+## Répondre à Claude Code
+
+Une réponse de Claude qui traite plusieurs points appelle souvent plusieurs
+réponses : questions, décisions, accord pour commencer. Ces règles évitent qu'un
+point se perde ou soit mal compris.
+
+### Ce que fait Claude dans chaque réponse
+
+1. **Son interprétation en tête.** Dès que le message reçu traite plusieurs points
+   ou contient une décision, la réponse commence par une ligne en italique : comment
+   Claude l'a lu (ce qui est tranché, ce qui est une question ou une instruction,
+   s'il y a un accord pour commencer). Un malentendu se voit ainsi tout de suite.
+2. **Le modèle de réponse, en haut et en bas.** Dès que la réponse attend au moins
+   une réponse du membre :
+   - tout en haut, le modèle vide : une ligne par question, avec son étiquette
+     (Q1, Q2…) et son objet en quelques mots ;
+   - tout en bas, le même modèle rempli avec les propositions de Claude.
+   Chacun des deux est un **bloc à copier** : un bloc de code `text`, auquel
+   l'application ajoute un bouton « copier ». Le membre copie le bloc du bas, le
+   corrige au besoin et l'envoie, sans retaper les étiquettes. Les étiquettes
+   repartent de Q1 à chaque réponse : la réponse du membre porte toujours sur le
+   dernier message de Claude. Une ligne vide sépare chaque question de la
+   suivante, dans les deux blocs, pour la lisibilité.
+3. **L'effort entre crochets, seulement pour un travail confié ailleurs.** Une
+   ligne du modèle ne finit par un effort entre crochets (grille ci-dessous) que
+   si elle propose de lancer un sous-agent ou d'ouvrir une autre conversation (ou
+   session) : c'est le seul cas où l'effort se règle vraiment à part (voir
+   « Repères » et « Sous-agents »). Les autres lignes n'en ont pas.
+   Sous chacun des deux modèles, **hors du bloc à copier**, Claude indique l'effort
+   conseillé pour la session : son estimation, d'après la grille, du travail que
+   la réponse propose dans la conversation en cours, hors sous-agents et autres
+   conversations, qui tournent à leur propre effort. Le membre le voit ainsi avant
+   de lire la réponse, et ne le recopie pas dans sa réponse. Exemple : une
+   fonctionnalité à écrire et une revue de sécurité [Extra] (relecture
+   indépendante) donnent une session en Élevé, la revue tournant en Extra dans son
+   sous-agent.
+4. **Les sous-agents** (voir plus bas), listés en fin de réponse.
+5. **La prochaine étape, toujours proposée.** Chaque réponse propose la suite,
+   comme une question du modèle (« Go pour … ? »), avec la proposition de Claude
+   dans le modèle rempli : même quand la tâche demandée est finie (ouvrir la PR,
+   tâche suivante de l'étape), et même quand une consigne impose le format de la
+   réponse (rapport d'une revue de sécurité) : la proposition suit alors le
+   rapport. Le membre n'a jamais à demander « et maintenant ? ».
+6. **Le bouton « Go » de l'application.** Dans l'application de bureau Claude
+   (onglet Code), quand la réponse contient le modèle, Claude affiche aussi dans
+   l'encadré « prochaine étape », sous son message, la question « Valider toutes
+   les propositions du bloc ? » et un bouton « Go, tout le bloc ». Un clic vaut
+   l'envoi du modèle rempli tel quel : toutes les propositions de Claude sont
+   validées. Pour en changer une, le membre copie le bloc, le modifie et l'envoie.
+   Dans un terminal, sans encadré, seul le bloc sert.
+
+Exemple de modèle rempli, en bas de réponse :
+
+```text
+Q1 (base de la nouvelle branche) : main, à jour
+
+Q2 (revue de sécurité de la PR) : oui, en sous-agent (relecture indépendante) [Extra]
+
+Q3 (Go pour le plan) : oui
+```
+Effort conseillé pour la session : Moyen
+
+Seule une réponse sans aucune question, pas même la suite (rien ne reste à faire
+sur le sujet), n'a ni modèle ni bouton.
+
+### Ce que fait le membre
+
+- Répondre aux questions de Claude par leur étiquette (« Q2 : … »), dans un seul
+  message. Les points à soi se numérotent 1), 2), 2a) : Claude les distingue ainsi
+  des réponses à ses questions.
+- Dire, pour chaque point, si c'est une question, une décision ou une instruction,
+  et donner l'ordre et les limites (« une fois ces points traités », « pas dans la
+  PR 24 ») : c'est ce qui aide le plus Claude, plus que la numérotation.
+- Pour valider toutes les propositions d'un coup, cliquer « Go, tout le bloc »
+  dans l'application ; sinon, copier le bloc du bas, le corriger et l'envoyer.
+- Ajouter ou changer un crochet pour imposer un autre effort (« Q2 [Élevé] : … »).
+- Donner un accord explicite pour lancer le travail (« Go : oui ») : une question
+  n'est pas un accord (`CLAUDE.md`, « Façon de travailler »).
+- Avec le module « mode boosté » : la phrase qui valide un plan s'envoie seule dans
+  son message, jamais dans le modèle de réponse (skill `travailler-en-mode-booste`).
+
+### Niveaux d'effort
+
+Ce sont ceux du réglage d'effort de Claude Code. Plus d'effort : une réflexion plus
+poussée, mais plus lente et plus de jetons (`docs/consommation-ia/`). Le niveau
+proposé par Claude est une estimation, pas une mesure. Claude peut régler l'effort
+de la session sur demande.
+
+| Niveau | Réglage | Pour |
+|---|---|---|
+| Faible | low | question, lecture, petite correction de document |
+| Moyen | medium | modification ciblée (1 à 3 fichiers) avec ses tests, documentation |
+| Élevé | high | fonctionnalité (table, migration, API, tests), correction de bug, relecture |
+| Extra | xhigh | refonte, problème qui résiste, revue de sécurité, choix d'architecture |
+
+Le niveau Max existe aussi, à réserver aux cas exceptionnels.
+
+Repères, tirés de l'audit des jetons du projet d'origine (la méthode est dans le
+module « conversations et jetons » ; refaire la mesure sur son propre projet) :
+
+- **Le crochet ne change pas l'effort tout seul.** C'est une estimation : une
+  tâche [Faible] faite dans la conversation principale tourne à l'effort de la
+  session. Seul le paramètre d'effort d'un sous-agent, fixé par Claude à son
+  lancement, s'applique vraiment ; écrire un niveau dans la consigne ne change
+  rien. L'effort de la conversation principale se règle dans l'application.
+- **Ce qui coûte.** D'abord la relecture du contexte à chaque réponse, puis son
+  écriture dans le cache, loin devant la sortie (réponses et réflexion, la seule
+  part que l'effort fait varier). Les requêtes faites avec un très grand contexte
+  pèsent bien plus que leur nombre, et reprendre une conversation après une pause
+  réécrit tout le contexte dans le cache.
+  Premier levier : des conversations courtes, une par PR ou par sujet, et une
+  nouvelle conversation au-delà d'environ 200 000 jetons de contexte. Deuxième
+  levier : ne pas rouvrir une ancienne conversation pour une petite tâche (la
+  renommer, poser une question) ; en ouvrir une nouvelle. Troisième levier : un
+  effort plus bas pour les tâches mécaniques, jamais pour les décisions ni les
+  relectures. Raccourcir les instructions n'est pas un levier : la part fixe du
+  contexte pèse bien plus qu'elles.
+- **Ce que Claude écrit ou lit reste dans le contexte**, et se repaie à chaque
+  requête : une longue discussion de règles dans une conversation de code coûte
+  cher. La mener dans une conversation à part.
+- **Revue de sécurité : Extra**, comme le dit le tableau, dans son sous-agent.
+
+### Sous-agents
+
+Un sous-agent est un agent que Claude lance pour une tâche précise ; il ne sait que
+ce que Claude lui écrit, et rend un rapport.
+
+- **L'effort élevé va à la conversation principale** : elle seule a tout le
+  contexte, et c'est là que se font le plan, les décisions, la vérification des
+  rapports des sous-agents et le code.
+- **Le critère pour confier une tâche, c'est le volume de lecture, pas l'effort.**
+  Une tâche qui se suffit à elle-même et demande de lire beaucoup (chercher dans
+  de nombreux fichiers, vérifier une archive) part en sous-agent à l'effort de son
+  crochet : elle n'encombre pas la conversation principale, dont chaque réponse
+  relit tout le contexte. Une petite tâche (commit, push, une correction, une
+  vérification en quelques commandes) reste dans la conversation principale : la
+  consigne et la relecture du rapport coûteraient plus qu'elle.
+- **Une recherche pure part sur un modèle moins cher** (agent `Explore`, ou
+  paramètre `model` d'un sous-agent) : chercher ou lire ne demande pas le meilleur
+  modèle. Jamais pour une relecture, une revue de sécurité, un diagnostic ni du
+  code : ceux-là restent sur le modèle de la session.
+- **Exception : une relecture indépendante** (relecture de PR, revue de sécurité,
+  diagnostic qui résiste) part en sous-agent à effort élevé (Extra pour une revue
+  de sécurité, grille ci-dessus), justement parce qu'il ne partage pas le point de
+  vue de Claude. Elle est marquée « (relecture indépendante) » dans le modèle.
+  `CLAUDE.md` préfère relire dans une nouvelle conversation : le sous-agent en est
+  la version possible sans quitter la conversation en cours ; une relecture
+  humaine ou en nouvelle conversation reste la meilleure.
+- **Des tâches indépendantes peuvent tourner en même temps** (deux revues sans
+  lien, plusieurs recherches), chacune dans son sous-agent ; jamais deux sur les
+  mêmes fichiers.
+- **Pas de sous-agent** pour une tâche qui a besoin de tout le contexte de la
+  conversation (décisions, plan, ce que le membre a dit), ni pour écrire le code
+  d'une fonctionnalité : la conversation principale garde le code et les
+  décisions ensemble.
+- **Claude vérifie ce que rapporte un sous-agent** avant de s'en servir, et ne lance
+  jamais deux sous-agents qui modifient les mêmes fichiers.
+- **Audit** : en fin de réponse, Claude liste chaque sous-agent lancé : sa tâche,
+  son effort, ce qu'il a consommé, et le dossier de sa trace complète sur le poste
+  (`~/.claude/projects/<dossier du projet>/<conversation>/subagents/`). Le rapport
+  d'un sous-agent finit par ses preuves : commandes lancées, fichiers lus,
+  extraits. Avec le module « conversations et jetons », sa trace lisible est
+  archivée après sa conversation, et ses jetons sont comptés avec elle.
+- **La consigne d'un sous-agent est archivée en entier** : c'est elle qui permet de
+  juger son travail. Elle ne contient donc, comme toute conversation, ni donnée
+  réelle ni secret (`CLAUDE.md`).
 
 ## Quand Claude Code confie lui-même une tâche
 
@@ -45,6 +238,19 @@ ensuite) : même méthode. Un agent ne sait rien du projet en dehors de ce qu'on
 Une bonne demande ne dispense pas de comprendre ce qui est construit : relire le plan,
 puis le code, reste indispensable (voir `docs/guide-git.md`, étape 3).
 
+### Erreurs de Claude constatées
+
+Une ligne par erreur de méthode, pour repérer une répétition : à la deuxième,
+proposer un contrôle automatique plutôt qu'une phrase de plus (`CLAUDE.md`,
+« Façon de travailler »). Chaque ligne dit qui a relevé l'erreur et si c'est une
+première occurrence. Les deux lignes ci-dessous sont des exemples tirés du projet
+d'origine, à remplacer par les siennes.
+
+| Date | Erreur | Ce qu'il fallait faire |
+|---|---|---|
+| JJ/MM/AAAA | Affirmation chiffrée sans vérifier sa source : une conclusion sur le coût tirée d'une comparaison de jetons, alors que le coût figurait dans une autre colonne du même fichier. Relevé par un membre. Première occurrence. | Avant d'affirmer un chiffre, lire la colonne qui répond à la question posée, citer le fichier et la colonne, et dire si c'est vérifié ou déduit. |
+| JJ/MM/AAAA | Répartition chiffrée sans contrôle de complétude : un élément oublié dans un classement, d'où des parts fausses. Repéré avant le commit. Deuxième erreur de la famille « chiffre affirmé sans vérification ». | Vérifier qu'une répartition couvre tout : chaque élément classé une fois, et la somme des parts égale au total, avant d'affirmer une part. |
+
 ## Sources d'inspiration
 
 Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
@@ -52,3 +258,5 @@ Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et l
 - Série vidéo « How To Become a 10x AI-Native Developer » de @youraveragetechbro
   (épisode 6) : la demande en trois parties, et la mise en garde finale.
 - pstack de Lauren Tan (`cursor/plugins`, licence MIT) : la reformulation de la demande.
+- « Répondre à Claude Code » : pratique du projet d'origine (réponses segmentées par
+  point), mise en règle après plusieurs points perdus dans de longues réponses.
