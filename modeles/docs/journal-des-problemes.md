@@ -33,7 +33,8 @@ Claude Code propose l'entrée à la fin du diagnostic ; elle est relue et valid�
 le membre avant d'être ajoutée. Une entrée par problème, la plus récente en premier :
 
 - **titre**, date, **statut** : résolu, contourné (parade sans correction de la
-  cause) ou ouvert ;
+  cause), cause incertaine (une explication tient, sans preuve complète) ou
+  ouvert ;
 - **symptôme** : ce qu'on voyait ;
 - **contexte** : poste, versions, ce qui avait changé juste avant ;
 - **pistes écartées** : chaque essai, avec sa commande ou sa preuve et son résultat ;
@@ -42,6 +43,13 @@ le membre avant d'être ajoutée. Une entrée par problème, la plus récente en
 - **pour le reconnaître** : le signe qui permet de l'identifier s'il revient ;
 - **conversation** : le fichier archivé dans `docs/archives/conversations/`, si le
   membre archive ses conversations (skill `archiver-les-conversations`).
+
+Une explication contredite plus tard n'est pas effacée : elle reste dans l'entrée,
+marquée « première explication, contredite plus bas », suivie d'une « Mise à jour du
+JJ/MM/AAAA » qui donne la contre-preuve. Le lecteur suivant voit ainsi la piste déjà
+essayée. Une contre-preuve peut elle-même être fausse : vérifier que l'essai a bien
+atteint le contrôle visé (une réponse 400 au lieu de 403 ne prouve pas que le
+contrôle des droits a été passé, s'il n'a pas été atteint).
 
 Jamais de secret ni de donnée personnelle. La règle durable qui en découle (une
 parade, une limite) va dans le document thématique, qui renvoie à l'entrée ; le
