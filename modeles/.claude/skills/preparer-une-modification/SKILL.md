@@ -29,8 +29,12 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   attendant une réponse » (règle : `docs/points-a-valider.md`, « Mode d'emploi »).
 - Avant de proposer la branche de départ d'une nouvelle PR : `git fetch`, puis
   dire dans le plan de quelle branche elle part et pourquoi. Si l'équipe empile ses
-  PR, la base se lit dans le contrôle de la pile, jamais dans une liste de PR
-  (module « PR empilées » ; `docs/guide-git.md`, « PR empilées »).
+  PR (module « PR empilées ») : lancer
+  `uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/stack_status.py`
+  et citer sa réponse dans le plan. La nouvelle branche part du haut de la pile
+  qu'il annonce (`docs/guide-git.md`, « PR empilées »), jamais d'une base déduite
+  de la liste des PR : dans le projet d'origine, une base proposée sans lire la
+  pile a dû être corrigée.
 
 ## 3. Lire avant de proposer
 

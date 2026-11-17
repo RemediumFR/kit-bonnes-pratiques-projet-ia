@@ -244,8 +244,14 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   PR de qui, et qui fusionne> (`docs/guide-git.md`, « Faire relire »).
 - Avant de demander l'accord d'envoyer une branche ou d'ouvrir une PR, quand
   l'équipe empile ses PR : contrôle automatique de la pile (module « PR
-  empilées »). Une branche qui n'est pas en haut de la pile est signalée et
-  reposée avant l'accord, pas après l'ouverture.
+  empilées », skill `preparer-la-pr`, section 6). Une branche qui n'est pas en
+  haut de la pile est signalée et reposée avant l'accord, pas après l'ouverture.
+  Seule exception : les envois du skill `completer-une-pr-empilee`, qui repose
+  lui-même la pile.
+- Au début de chaque conversation de travail, quand l'équipe empile ses PR :
+  `git fetch`, puis vérifier que le dossier est sur le haut de la pile (même
+  contrôle), pas seulement sur `main`. Sinon, le signaler avant tout travail : les
+  skills et les règles en vigueur sont ceux du haut de la pile.
 
 ## Façon de travailler
 
@@ -317,6 +323,7 @@ se propager une fois le plan validé.
 | Renommer une conversation | `preparer-la-pr` (règle de nommage « PR #N : sujet ») |
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
 | Compter ses jetons Claude Code (à l'ouverture de chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
+| Ajouter un commit à une PR sur laquelle d'autres PR sont empilées (module PR empilées) | `completer-une-pr-empilee` |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
 | Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |
 | Écrire du TypeScript ou du React (module interface) | `ecrire-du-typescript` |
@@ -324,8 +331,7 @@ se propager une fois le plan validé.
 | Revoir des ressources repérées en veille, ou un outil vu en ligne (module veille) | `revue-des-ressources` |
 
 <à adapter : retirer les lignes des modules absents, et ajouter une ligne par skill
-des autres modules installés (PR empilées : `completer-une-pr-empilee` ; mode
-boosté : `travailler-en-mode-booste`).>
+des autres modules installés (mode boosté : `travailler-en-mode-booste`).>
 
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.

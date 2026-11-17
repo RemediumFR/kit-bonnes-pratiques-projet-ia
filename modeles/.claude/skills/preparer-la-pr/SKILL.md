@@ -147,14 +147,30 @@ Avec le module « mode boosté », l'ordre de l'étape 3 reste le même ; les di
 de chaîne, forme de l'ouverture et de la description) sont dans le skill `travailler-en-mode-booste`, et nulle part ailleurs.
 
 1. **Contrôle de la pile, juste avant de demander l'accord** (module « PR
-   empilées »). Après un `git fetch`, le contrôle dit où est le haut de la pile sur
-   GitHub et si la branche est posée dessus ; sa sortie est recopiée dans la
-   demande d'accord. Si la branche n'est pas en haut de la pile, ne pas demander
-   l'accord d'envoyer : proposer de la reposer, puis relancer les tests et le
-   contrôle. Si le contrôle n'a pas pu se faire, jamais de demande d'accord sans
-   lui. Une branche préparée hors du haut de la pile ne se voit sinon qu'après
-   l'ouverture, d'où une repose, un envoi forcé et un conflit dans
-   `docs/bienvenue.md`.
+   empilées »). Une branche préparée hors du haut de la pile ne se voit sinon
+   qu'après l'ouverture, au refus de l'archive, d'où une repose, un envoi forcé et
+   un conflit dans `docs/bienvenue.md`. Après un `git fetch` :
+
+   ```bash
+   uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/stack_status.py
+   ```
+
+   Il vérifie la branche ouverte (`--branch <branche>` pour une autre) et ne fait que
+   lire. Il dit où est le haut de la pile sur GitHub (la PR qui ne sert de base à
+   aucune autre), si la branche est posée dessus, et quelles autres branches locales
+   non envoyées partent du même point. Sa sortie est recopiée dans la demande
+   d'accord.
+   - **0** : la branche est posée sur le haut de la pile, demander l'accord (étape 2).
+   - **1** : ne pas demander l'accord d'envoyer. Dire où est la branche et proposer
+     de la reposer avec la commande affichée, ou de suivre le skill
+     `completer-une-pr-empilee` s'il s'agit d'une PR du milieu de la pile. La repose
+     se fait après accord, puis les tests sont relancés (le code a changé de base)
+     et le contrôle aussi.
+   - **2** : GitHub ou Git n'a pas permis de vérifier. Faire ce que dit le message,
+     puis relancer ; jamais de demande d'accord sans contrôle.
+   - Une autre branche locale non envoyée part du même point : le signaler. La
+     seconde PR ouverte sera à reposer sur la première ; convenir de l'ordre avec
+     l'humain.
 2. **Demande d'accord** : présenter le titre, la description, la sortie du contrôle
    s'il y en a un, et le texte prévu pour `docs/bienvenue.md` (section 4). Ne rien
    pousser et n'ouvrir aucune PR sans accord explicite. Ne jamais fusionner, ni
