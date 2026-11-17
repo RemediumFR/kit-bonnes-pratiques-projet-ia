@@ -22,7 +22,7 @@ l'équipe : à considérer comme une base solide, pas encore éprouvée.
    (`.claude/`, `.github/`, `.gitignore`…), depuis Git Bash :
 
    ```bash
-   cp -r "/c/Users/HP 2/kit-bonnes-pratiques/modeles/." <dossier du nouveau dépôt>/
+   cp -r <dossier du kit>/modeles/. <dossier du nouveau dépôt>/
    ```
 
 2. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
