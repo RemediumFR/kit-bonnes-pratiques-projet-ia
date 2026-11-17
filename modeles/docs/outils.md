@@ -20,15 +20,20 @@ Dernière mise à jour : JJ/MM/AAAA.
 - **Hooks pre-commit** (`.pre-commit-config.yaml`) : no-commit-to-branch, gitleaks,
   ruff, end-of-file-fixer, trailing-whitespace, check-yaml, check-added-large-files
   (500 Ko).
-- **Intégration continue** (GitHub Actions, à chaque PR, `.github/workflows/ci.yml`) :
-  - les hooks pre-commit sur tout le dépôt, et gitleaks sur tout l'historique ;
-  - Semgrep, avec envoi de statistiques coupé (`--metrics=off`) ;
-  - pour le backend : mypy strict, pytest avec mesure de la couverture (affichée,
-    sans seuil), `makemigrations --check`, `check --deploy`, pip-audit, construction
-    de l'image Docker ;
+- **Intégration continue** (GitHub Actions, à chaque PR, un fichier par bloc dans
+  `.github/workflows/`) :
+  - socle (`ci-socle.yml`) : les hooks pre-commit sur tout le dépôt, gitleaks sur
+    tout l'historique, Semgrep avec envoi de statistiques coupé (`--metrics=off`) ;
+  - backend (`ci-backend.yml`) : compte limité de la base créé deux fois, journal du
+    serveur sans valeurs des requêtes refusées, mypy strict, pytest avec mesure de
+    la couverture (affichée, sans seuil), `makemigrations --check`, schéma de l'API
+    à jour (avec l'interface), `check --deploy`, pip-audit, construction de l'image
+    Docker ;
+  - interface (`ci-frontend.yml`) : `npm ci`, signatures des paquets, npm audit,
+    TypeScript, eslint, Prettier, Vitest, types de l'API à jour (avec le backend),
+    construction, Playwright avec axe aux trois tailles, captures jointes ;
   - pour les scripts des skills : mypy strict et pytest (job `skills`). Un nouveau
-    skill avec des scripts Python s'ajoute à la variable `SKILL_DIR` du job ;
-  - npm audit arrivera avec le frontend.
+    skill avec des scripts Python s'ajoute à la variable `SKILL_DIR` du job.
 
   ruff et mypy refusent les exceptions sans code précis ou devenues inutiles
   (`ruff.toml` : PGH004, RUF100). La règle TID251 refuse que le code de
@@ -183,7 +188,7 @@ les adopter (licences et versions à confirmer).
 
 | Outil | Source, licence | Statut | Quand | Raison |
 |---|---|---|---|---|
-| Règles S de ruff, Semgrep, pip-audit, npm audit, alertes Dependabot | Officiels, open source | Retenus | Dès la CI (npm audit : avec le frontend) | Failles dans le code et les dépendances |
+| Règles S de ruff, Semgrep, pip-audit, npm audit, alertes Dependabot | Officiels, open source | Retenus | Dès la CI (npm audit : avec l'interface) | Failles dans le code et les dépendances |
 | pytest-cov | PyPI, MIT | Retenu | Avec le backend | Mesure de la couverture des tests |
 | psycopg 3 | LGPL-3.0, usage commercial permis sans modification | Retenu | Avec le backend | Pilote PostgreSQL recommandé par Django |
 | pytest-django | pytest-dev, BSD-3-Clause | Retenu | Avec le backend | Tester Django avec pytest |
@@ -196,4 +201,11 @@ les adopter (licences et versions à confirmer).
 | StackHawk, ZAP | StackHawk (payant) ; ZAP (Apache-2.0) | À comparer | Avant le pilote | Test de sécurité automatique de l'application en fonctionnement |
 | Locust | locustio, MIT | Candidat | MVP stress-testé | Tests de charge |
 | shadcn/ui | shadcn, MIT | À évaluer | Démarrage du frontend | Base de composants de l'interface |
+| npm, avec `frontend/.npmrc` | Fourni avec Node | Retenu | Avec l'interface | Un outil de moins que pnpm, yarn ou bun ; versions exactes, 14 jours minimum, aucun script d'installation |
+| Vite, React, TypeScript, Tailwind CSS | Officiels, open source | Retenus | Avec l'interface | Socle de l'interface (`CLAUDE.md`, « Stack ») |
+| eslint et typescript-eslint, Prettier | Officiels, open source | Retenus | Avec l'interface | Règles strictes et mise en forme |
+| Vitest | vitest-dev, MIT | Retenu | Avec l'interface | Tests des fonctions, sans navigateur |
+| Playwright | Microsoft, Apache-2.0 | Retenu | Avec l'interface | Écrans dans un vrai navigateur, aux trois tailles, captures |
+| axe-core et `@axe-core/playwright` | Deque, MPL-2.0 | Retenus | Avec l'interface | Contrôle d'accessibilité WCAG A et AA |
+| Hey API (`@hey-api/openapi-ts`) et zod | Open source | Retenus | Avec le pont backend et interface | Types et schémas de vérification tirés du schéma de l'API |
 | <à adapter : outils propres au projet> | | | | |

@@ -66,6 +66,14 @@ Si une demande semble aller dans ce sens, arrête-toi et signale-le.
   configuration passe par variables d'environnement, aucune adresse codée en dur.
 - Deux parties distinctes communiquent uniquement par API, jamais par accès direct à
   la base de l'autre.
+- Deux comptes PostgreSQL : le propriétaire des tables, pour les migrations
+  seulement (`python manage.py migrate --database owner`), et le compte de
+  l'application, qui ne peut que lire et écrire des lignes ; les tests tournent
+  avec les droits de ce dernier (`docs/architecture.md`, « Droits limités du compte
+  de la base »).
+- L'interface tire ses types de l'API d'un schéma committé, jamais écrits à la
+  main : quand l'API change, `export_openapi` puis `npm run api:generate`, et
+  committer les deux (skill `ecrire-du-typescript`).
 
 Stack : Python 3.12, Django + Django Ninja, PostgreSQL 17, React + TypeScript +
 Tailwind (Vite), file de tâches sur PostgreSQL (Procrastinate).
@@ -116,7 +124,13 @@ les mentions de `tenant_id` dans les skills.>
 - Aucun secret dans le code. Secrets dans `.env` (ignoré par Git), documentés
   sans valeur réelle dans `.env.example`. Un secret absent fait refuser le
   démarrage : jamais de valeur par défaut.
-- Ne jamais journaliser de donnée personnelle (nom, email, IBAN, revenus...).
+- Ne jamais journaliser de donnée personnelle (nom, email, IBAN, revenus...). Le
+  serveur PostgreSQL n'écrit pas le texte des requêtes refusées
+  (`docker-compose.yml`, CI) ; un message de refus ne reprend jamais la valeur
+  saisie.
+- Interface : aucune donnée personnelle dans l'adresse de la page ni dans le
+  stockage du navigateur ; aucune erreur ni session expirée ne fait perdre une
+  saisie (skill `ecrire-du-typescript`).
 - Utiliser l'ORM Django. Si du SQL brut est indispensable, il est paramétré,
   jamais construit par concaténation.
 - Toute écriture en plusieurs étapes se fait dans `transaction.atomic()`.
@@ -288,11 +302,13 @@ se propager une fois le plan validé.
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
 | Compter ses jetons Claude Code (à l'ouverture de chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
+| Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |
+| Écrire du TypeScript ou du React (module interface) | `ecrire-du-typescript` |
+| Vérifier un écran dans un vrai navigateur, avant la PR (module interface) | `verifier-dans-l-application` |
 
-<à adapter : ajouter une ligne par skill des modules installés (interface :
-`concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; PR
-empilées : `completer-une-pr-empilee` ; veille : `revue-des-ressources` ; mode
-boosté : `travailler-en-mode-booste`), et retirer celles des modules absents.>
+<à adapter : retirer les lignes des modules absents, et ajouter une ligne par skill
+des autres modules installés (PR empilées : `completer-une-pr-empilee` ; veille :
+`revue-des-ressources` ; mode boosté : `travailler-en-mode-booste`).>
 
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.

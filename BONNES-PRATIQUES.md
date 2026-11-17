@@ -16,8 +16,8 @@ Dernière mise à jour : 17/11/2026.
   l'équipe**. À considérer comme une base solide, mais pas encore éprouvée par une
   relecture humaine.
 - **Mise à jour en trois lots.** Ce catalogue est à jour pour le tronc commun
-  (lot 1). Les pratiques du backend et de l'interface (lot 2), puis des modules à la
-  carte et des garde-fous (lot 3), sont marquées « à venir » là où elles manquent.
+  (lot 1), le backend et l'interface (lot 2). Les pratiques des modules à la carte et
+  des garde-fous (lot 3) sont marquées « à venir » là où elles manquent.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
@@ -423,8 +423,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 
 ## 6. Tests
 
-Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
-(Vitest pour les fonctions, Playwright pour les écrans) arrivent au lot 2.
+Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les écrans
+(fin de section).
 
 - **Tester ce que fait le code, pas comment il le fait.** Deux questions : si le
   résultat devenait faux, le test échouerait-il ? Si l'on réorganisait l'intérieur
@@ -433,6 +433,9 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
 - **Sur la vraie base** (PostgreSQL), jamais sur une base simplifiée.
 - **Avec les droits de l'application**, pas ceux de l'administrateur de la base :
   sinon un droit manquant ou une règle de sécurité de la base passerait inaperçu.
+  Chaque connexion des tests prend le rôle du compte de l'application ; un regard
+  du propriétaire, le temps d'une lecture, sert seulement aux vérifications de
+  toute la base (`tests/database_roles.py`).
 - **Simuler seulement l'extérieur** (signature électronique, messagerie, IA, autre
   service). Le reste tourne pour de vrai. Mieux vaut aucun test qu'un test qui imite
   tout.
@@ -479,6 +482,25 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
   4. corriger une seule fois, au bon endroit, et chercher la même erreur ailleurs ;
   5. montrer dans la PR l'avant, l'après, la cause, les autres occurrences.
 
+**Interface.** (skills `ecrire-du-typescript` et `verifier-dans-l-application`)
+
+- **Les fonctions avec Vitest** (`npm test`), dans Node, sans navigateur simulé ; un
+  appel à l'API se teste en remplaçant `fetch` par un faux.
+- **Les écrans dans un vrai navigateur** (Playwright), à trois tailles (grand écran,
+  tablette, portable), avec un contrôle d'accessibilité (axe, WCAG niveaux A et AA)
+  et une capture par état utile, jointe à chaque passage de la CI. axe ne voit pas
+  tout : l'ordre de lecture et la justesse d'un libellé se regardent sur les
+  captures.
+- **Une fausse API réaliste pour les écrans** : elle se comporte comme le vrai
+  backend sur ce qui compte (jeton anti-falsification, 401 sans session, 404), et
+  ses réponses sont typées par les types générés de l'API. Puis des vérifications
+  de bout en bout contre le vrai backend.
+- **Un contrat entre deux parties se surveille par des exemples partagés comme
+  données** (fichiers lus par les tests des deux côtés), ou par un schéma committé
+  et vérifié à jour des deux côtés (schéma OpenAPI et types générés).
+- **Des tests lents** : mesurer avant de chercher une cause ; au quotidien, les
+  tests concernés sans couverture (section 9).
+
 ## 7. Sécurité et données personnelles
 
 ### Règles générales
@@ -515,6 +537,18 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
 - **Un document « conformité »** séparé (`docs/conformite.md`) pour les obligations
   légales ; quand la loi impose une mesure, l'obligation est décrite là, sa mise en
   œuvre technique dans le document sécurité, chacun renvoyant à l'autre.
+- **La base n'écrit pas le texte des requêtes refusées** dans son journal
+  (`log_min_error_statement=panic`, `log_error_verbosity=terse`) : une saisie
+  refusée par une contrainte y laisserait ses valeurs. Réglage du serveur, posé
+  dans `docker-compose.yml` et en CI, vérifié par un test.
+- **Un message de refus ne reprend jamais la valeur saisie**, et une saisie ne
+  provoque jamais d'erreur 500 : elle est refusée (400) avec un message par champ.
+- **Textes libres échappés selon le format de sortie** (HTML, CSV, PDF…) ;
+  **fichiers déposés** : taille bornée, vrai type vérifié sur le contenu, nom
+  réécrit par le serveur.
+- **Lien entre deux services** : une clé par installation, dont seule l'empreinte
+  est gardée, comparée en temps constant ; HTTPS exigé hors développement ; délai et
+  taille des réponses bornés.
 - **Risque connu des postes** : Claude Code garde ses conversations en clair sur le
   poste, avec tout ce qu'il a lu (y compris un `.env`). Protection : les droits du
   compte ; pistes : interdire à Claude de lire les `.env`, chiffrer les disques.
@@ -539,6 +573,26 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
   autre site ; nouvelle session à chaque connexion.
 - **Mots de passe** : 12 caractères minimum ; mot de passe provisoire à changer avant
   toute autre action ; Argon2 avant la pré-commercialisation.
+
+### Interface
+
+(skills `ecrire-du-typescript` et `concevoir-un-ecran`)
+
+- **Aucune donnée personnelle dans l'adresse de la page** (le texte d'une recherche
+  compris) ni dans le stockage du navigateur : les serveurs écrivent les adresses
+  dans leurs journaux, le navigateur garde son historique et son stockage.
+- **Une seule personne connectée pour tous les onglets** : un onglet qui découvre
+  qu'elle a changé se met d'accord avec les autres ; une session expirée masque la
+  page sous la fenêtre de reconnexion, sans rien montrer de ce qu'elle contenait.
+- **L'application refuse d'être affichée dans une autre page**
+  (`Content-Security-Policy: frame-ancestors 'none'` sur le serveur de
+  l'interface ; Django ne protège que ses propres réponses) : une page piège ne peut
+  pas faire cliquer à l'aveugle.
+- **Le travail de l'utilisateur n'est jamais perdu** sur une erreur (400, 409, 500)
+  ou une session expirée : la saisie reste à l'écran, à reporter ou à renvoyer
+  après reconnexion.
+- **Le jeton anti-falsification est lu dans le cookie à chaque requête**, jamais
+  gardé en mémoire : il reste juste après une connexion faite dans un autre onglet.
 
 ### Journal d'audit
 
@@ -606,13 +660,18 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   YAML valide, fichiers de plus de 500 Ko bloqués. Le code repris en lecture seule
   est exclu des hooks qui corrigent. (`.pre-commit-config.yaml`)
 - **CI à chaque PR, un fichier par bloc** : `ci-socle.yml` (hooks, secrets, Semgrep),
-  puis un fichier par module (backend, interface, scripts des skills ; lots 2
-  et 3). Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
+  puis un fichier par module : `ci-backend.yml`, `ci-frontend.yml`, et les scripts
+  des skills (lot 3). Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
   - tous les hooks sur tout le dépôt, et gitleaks sur **tout l'historique** de toutes
     les branches (le hook du poste ne regarde que le commit en cours) ;
   - règles de sécurité de ruff (famille S), Semgrep (envoi de statistiques coupé) ;
   - mypy strict, tests avec couverture, migrations oubliées, réglages de production
     (`check --deploy`), failles connues des dépendances (pip-audit, npm audit) ;
+  - journal de la base réglé pour n'écrire aucune valeur des requêtes refusées ;
+  - interface : signatures des paquets, types, eslint, Prettier, Vitest,
+    construction, écrans dans le navigateur avec axe, captures jointes ;
+  - schéma de l'API et types générés à jour, des deux côtés (si backend et
+    interface) ;
   - image Docker construite et l'application vérifiée dedans ;
   - script de création du compte limité de la base lancé deux fois, pour prouver
     qu'il se relance ;
@@ -641,6 +700,13 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 - **Dépendances** : versions figées (fichier de verrouillage `uv.lock`), seulement des
   versions publiées depuis au moins deux semaines (`exclude-newer` dans
   `pyproject.toml`), mises à jour à la main dans une PR `chore`.
+- **npm** (`frontend/.npmrc`) : fichier de verrouillage, installation exacte
+  (`npm ci`), versions exactes, seulement des paquets publiés depuis au moins
+  14 jours, aucun script d'installation de paquet, signatures vérifiées en CI,
+  versions de Node et de npm imposées. Une exception (correctif de sécurité urgent,
+  version forcée) est datée, avec sa raison et sa condition de retrait.
+- **Le navigateur intégré de Claude sert à explorer** un écran ; la preuve reste
+  l'outil rejoué par la CI (Playwright).
 - **Évaluer un outil avant de l'adopter** (plugin, MCP, skill, bibliothèque), avec
   une grille (`docs/outils.md`) :
   1. Qui le publie ?

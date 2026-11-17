@@ -288,9 +288,9 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
 | Point | État au 17/11/2026 |
 |---|---|
 | Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | écrite dans le projet d'origine (sa PR #74) et importée au lot 1 |
-| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | à corriger |
+| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | toujours à corriger dans le projet d'origine (lu au commit `46b8711`). Le kit n'écrit que la version conforme à son code (jeton lu dans le cookie à chaque requête), au lot 2 |
 | Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | tranché dans le projet d'origine (sa PR #75, ouverte, pas encore fusionnée) : l'ordre n'est écrit que dans la préparation de la PR, le mode boosté ne garde que ses différences ; importé au lot 1 |
-| Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | correction en cours dans la source, pas encore committée |
+| Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | corrigée dans le projet d'origine (sa PR #75) ; les skills du kit dont la description contient « : » l'ont entre guillemets |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -330,12 +330,75 @@ Renvois du tronc commun vers ce qui n'existe pas encore dans le kit :
 
 | Renvoi | Cité par | Arrive au |
 |---|---|---|
-| skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` | `CLAUDE.md` | lot 2 |
 | skill `completer-une-pr-empilee`, contrôle de la pile | `CLAUDE.md`, skills `relire-une-pr` et `preparer-une-modification`, `docs/guide-git.md` | lot 3 |
 | skill `travailler-en-mode-booste`, hooks de Claude Code | `CLAUDE.md`, `docs/guide-prompting.md`, `docs/guide-git.md`, `docs/securite.md` | lot 3 |
 | skill `revue-des-ressources` | `CLAUDE.md` | lot 3 |
 | `.rgignore` | `BONNES-PRATIQUES.md` | lot 3 |
-| `pyproject.toml`, `docker-compose.yml` | `BONNES-PRATIQUES.md`, `docs/outils.md`, `LISEZMOI.md` | lot 2 |
 
 `.gitleaksignore` et le hook Git `pre-push` sont cités sans être fournis : le projet
 les crée lui-même (`LISEZMOI.md`, « Ce que le kit ne contient pas »).
+
+Les deux renvois du lot 2 (skills de l'interface ; `pyproject.toml` et
+`docker-compose.yml`) sont résolus par le lot 2 et retirés du tableau.
+
+### Lot 2 : backend et interface (17/11/2026)
+
+État lu : le projet d'origine au commit `46b8711`, sans ses modifications non
+committées. Fichiers repris de ce commit ; les noms propres, les mots du métier et
+les chemins de poste remplacés par des noms génériques (`LISEZMOI.md`, « Noms
+génériques »).
+
+Section « Publication » du skill `preparer-la-pr` recomparée avec la PR #75 du
+projet d'origine : toujours ouverte, sans relecture ni commit depuis `5065dce`. Deux
+précisions manquaient au kit et y sont ajoutées (« forme de l'ouverture et de la
+description » parmi les différences du mode boosté ; archive faite sur la branche
+que désigne le contrôle des autres PR). Le reste des écarts est voulu : noms et
+dates retirés, détail de la pile reporté au lot 3.
+
+#### Backend
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `modeliser-les-donnees` | comparé à la source : rien à reprendre |
+| skill `ecrire-des-tests` | section « Prouver que les tests détectent une erreur » gardée ; le repère sur les outils des droits de la base remplacé par les outils fournis ; la remarque sur les tests `transaction=True` reprise |
+| `ruff.toml` | rien sur le fond ; `config` déclaré comme dossier du projet (`known-first-party`), sans quoi ruff range mal les imports des fichiers du kit tant que `startproject` n'a pas créé `config/__init__.py` |
+| `.env.example` | aligné sur la CI : variables de connexion et de sessions ajoutées (marquées « exemple »), ports locaux, `APP_PORT` lu aussi par l'interface |
+| `pyproject.toml` | créé dans `backend/`, avec `.python-version`. Date `exclude-newer` du projet d'origine, marquée à adapter |
+| `Dockerfile`, `.dockerignore` | créés dans `backend/` |
+| `docker-compose.yml` | une base et le backend, au lieu de deux bases et deux services : les trois règles en tête, et une phrase pour le cas de plusieurs parties. Le second service du projet d'origine n'est pas repris (section 4) |
+| fonctions `require_env` | `backend/config/env.py`, avec en tête l'extrait de réglages des deux comptes de la base, que lisent les outils de test |
+| script du compte de base aux droits limités | `backend/database/create-app-role.sh`. **Ajouté** : le modèle de la migration qui donne ses droits au compte (`database/migrations/app_account_privileges.py`, rangé sous `migrations/` pour que ruff le traite comme une migration), sans lequel le script ne sert à rien |
+| outils de test : rôle limité, pannes provoquées | `tests/database_roles.py`, `tests/database_faults.py`, et `tests/conftest.py` qui les branche. **Ajoutés** : leurs tests (`test_database.py`, qui vérifie aussi le journal de la base ; `test_database_faults.py`). Jeu de données fictif en squelette (`fake_tenant.py`, avec le test de la langue de Faker) |
+| `.github/workflows/ci-backend.yml` | créé depuis le job `backend` de `ci.yml`, avec les deux étapes ajoutées ; le job `backend` est retiré de `ci.yml`, qui ne garde que le job `skills` (lot 3) et les deux jobs du socle |
+| `docs/architecture.md` | une section par décision, datée dans son titre ; deux sections d'exemple qui accompagnent les modules (droits du compte de la base, schéma OpenAPI) |
+
+#### Interface
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` | généralisés : maquette de référence, système de design (jetons à adapter), noms des fichiers communs décrits par leur rôle. Les rubriques propres au code de l'interface du projet d'origine (sortes d'erreurs de son client de l'API, mot de passe provisoire, adresses) sont réduites à leur règle |
+| `package.json` (scripts), `.npmrc`, `.node-version` | repris ; versions exactes du projet d'origine ; ses `overrides` (correctifs npm du moment, section 4) non repris ; sa police non reprise non plus, choix d'apparence propre au projet |
+| `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore` | repris ; renvois vers les documents du projet d'origine retirés ; règle Tailwind marquée à retirer sans Tailwind |
+| `playwright.config.ts`, outils `e2e/` | `playwright.config.ts` et `e2e/axe.ts` repris ; `e2e/fakeApi.ts` et `e2e/screens.ts` réécrits en squelette (connexion d'une session Django classique) ; **ajouté** `e2e/pages.spec.ts`, sans lequel `playwright test` ne trouve rien à lancer |
+| `vite.config.ts`, script de contrôle du CSS construit | repris ; variable du port renommée ; contrôle du CSS marqué propre à Tailwind |
+| `launch.json` | réécrit sans chemin de poste : `uv` et `npm` appelés par leur nom (non vérifié dans l'application de bureau) |
+| `.github/workflows/ci-frontend.yml` | créé depuis le job `frontend` du projet d'origine |
+| pont backend et interface | commande `export_openapi`, son test, `openapi-ts.config.ts`, et les deux étapes de CI ; les corrections du schéma propres au projet d'origine décrites dans un repère, pas reprises |
+
+#### Lignes des sections 5 et 6 marquées lot 2
+
+| Ligne | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| 5, thème 6 : tests avec pytest | Vitest et Playwright ajoutés (section 6 du catalogue, « Interface ») |
+| 6, Tests | les quatre pratiques ajoutées |
+| 6, Sécurité et données | ajoutées : journal de la base, message de refus et erreur 500, textes échappés et fichiers déposés, lien entre services, et les pratiques de l'interface (nouvelle rubrique « Interface »). **Reporté** au lot 3 : « réponses non mises en cache », qui relève du module « données personnelles » |
+| 6, CI, outils et dépendances | ajoutées : npm, navigateur intégré. Déjà là depuis le lot 1 : fausse alerte du détecteur, action GitHub, recopie avec licence. **Reporté** au lot 3 : « scripts des skills et des hooks vérifiés par la CI », avec `ci-skills.yml` |
+
+#### Report du lot 1 vers le lot 2
+
+| Élément | Ce qui a été fait |
+|---|---|
+| `.gitignore` | partie Node et résultats de Playwright déplacés dans `frontend/.gitignore`. La partie Python reste à la racine : les scripts des skills, hors de `backend/`, produisent les mêmes caches |
+| `.gitattributes` | ligne de l'interface déplacée dans `frontend/.gitattributes` |
+| bloc ruff de `.pre-commit-config.yaml` | reste à sa place, repéré par son commentaire : pre-commit ne lit qu'un fichier, à la racine |
+| `modeles/CLAUDE.md`, rubriques des modules | « Architecture » (deux comptes de la base, types tirés du schéma), « Sécurité » (journal de la base, interface) et tableau « Procédures » (skills de l'interface) mis à jour. **Reportés** au lot 3 : « Isolation des données », « Reprise d'un logiciel existant » |
