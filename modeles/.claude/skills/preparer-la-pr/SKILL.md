@@ -144,7 +144,7 @@ détail est dans le skill du module, leur place dans l'ordre est ici.
 
 Avec le module « mode boosté », l'ordre de l'étape 3 reste le même ; les différences
 (pas de demande d'accord, contrôle de la pile juste avant l'envoi, renommage en fin
-de chaîne) sont dans le skill `travailler-en-mode-booste`, et nulle part ailleurs.
+de chaîne, forme de l'ouverture et de la description) sont dans le skill `travailler-en-mode-booste`, et nulle part ailleurs.
 
 1. **Contrôle de la pile, juste avant de demander l'accord** (module « PR
    empilées »). Après un `git fetch`, le contrôle dit où est le haut de la pile sur
@@ -189,7 +189,7 @@ de chaîne) sont dans le skill `travailler-en-mode-booste`, et nulle part ailleu
 
    S'arrêter et demander seulement si la vérification des données personnelles de
    l'archive affiche une valeur inconnue, ou si le contrôle des autres PR refuse
-   l'archive. Un seul export par PR, après son ouverture : il contient la
+   l'archive (archive alors faite sur la branche qu'il désigne). Un seul export par PR, après son ouverture : il contient la
    conversation jusqu'à l'ouverture.
 
 ## Sources d'inspiration
