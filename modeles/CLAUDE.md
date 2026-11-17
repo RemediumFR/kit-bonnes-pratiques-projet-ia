@@ -94,7 +94,7 @@ docs/archives/   documents historiques, non normatifs
 Avec le module « garde-fous de Claude Code » : `.claude/hooks/`, hooks de Claude
 Code (avertissement « une conversation par sujet », vérification de la version au
 démarrage, garde-fou des envois et du mode boosté). Avec le module « mode
-boosté » : `docs/plans-boost/`, plans du mode boosté (voir « Façon de
+boosté et avancée express » : `docs/plans-boost/`, plans du mode boosté (voir « Façon de
 travailler »).
 
 <à adapter : ajouter les autres dossiers (second service, `legacy/` pour le code

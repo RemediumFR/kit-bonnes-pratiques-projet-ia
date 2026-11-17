@@ -109,7 +109,8 @@ CONFIRM_EVERY = 5
 SHA = re.compile(r"[0-9a-f]{7,40}")
 
 
-# Phrases d'activation et d'arrêt : le message entier, et rien d'autre. Un
+# Phrases d'activation et d'arrêt : le message entier, et rien d'autre.
+# <à adapter : phrases du mode boosté, si besoin ; les tests les écrivent en dur.> Un
 # message qui la cite au milieu d'un texte (consigne recopiée, rapport d'une
 # autre session) n'active rien. Majuscules et accent tolérés sur « mode boosté ».
 ACTIVATE = re.compile(

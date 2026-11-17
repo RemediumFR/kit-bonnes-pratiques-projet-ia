@@ -599,7 +599,7 @@ PR et mesures de poste retirés ou rendus en « projet d'origine ».
 - « Le mode boosté ne tient pas sans le hook de garde » : dit dans `LISEZMOI.md`
   (« Dépendances entre ces modules »), le skill, `docs/outils.md` et le catalogue.
 - « Hooks : la partie délicate » : noms renommés, puis tests, mypy strict et ruff
-  relancés dans le kit (résultats dans la PR). Deux tests exigent `stack_status.py`
+  relancés dans le kit (résultats dans la description de la PR). Deux tests exigent `stack_status.py`
   et échouent tant que le lot 3C n'est pas dessous :
   `test_default_check_is_the_stack_status_script` et
   `test_stack_status_needs_only_the_standard_library`.
@@ -614,11 +614,20 @@ PR et mesures de poste retirés ou rendus en « projet d'origine ».
 | `CLAUDE.md`, vérification du haut de la pile au démarrage | partie hook (`stack_guard.py`) ajoutée dans un paragraphe à part ; la règle elle-même vient avec le lot 3C |
 | `docs/guide-prompting.md`, phrase de l'avancée express | ajoutée, avec la phrase de validation du mode boosté complétée |
 | `docs/outils.md`, « Vérification de la version au démarrage » et « Avancée express » | ajoutées, avec « Avertissement une conversation par sujet » et « Mode boosté » ; ligne « Hooks de Claude Code » dans « Environnement » |
-| renvois du tronc commun vers les hooks et le mode boosté (lot 1) | résolus : `docs/guide-git.md` et `docs/securite.md` les nomment (et `docs/securite.md` reprend le risque du `.venv` d'un dossier parent) ; `LISEZMOI.md`, « Ce que le kit ne contient pas », mis à jour |
+| renvois du tronc commun vers les hooks et le mode boosté (lot 1) | résolus : `docs/guide-git.md` (ligne `boost` des préfixes, paragraphe « Mode boosté » des PR empilées) et `docs/securite.md` les nomment (et `docs/securite.md` reprend le risque du `.venv` d'un dossier parent) ; `LISEZMOI.md`, « Ce que le kit ne contient pas », mis à jour |
 
 **Ajouté** : les trois questions « à l'essai » de la source dans
 `docs/questions-ouvertes.md` (pause des 5 PR, une session par PR, avancée express),
 que les skills citent.
+
+**Relecture indépendante** (sous-agent) : corrigés, la commande mypy des hooks
+(pytest manquait), le guide Git (ligne `boost`, paragraphe du mode boosté), la grille
+de l'avancée express (pas de verdict sur un outil confié à Haiku), le risque du
+`.venv` (aussi `push_guard.py`), la consigne de retrait des modules, les repères des
+phrases du mode boosté. **À vérifier à la repose sur le lot 3C** : la règle de
+`CLAUDE.md` « au début de chaque conversation, vérifier le haut de la pile », et la
+description de `stack_status.py` et de ses codes de sortie, que cite le skill du
+mode boosté.
 
 **Non repris** : le paragraphe de la source sur l'historique des PR qui ont ajouté
 les hooks à la CI (dates, titres des PR du projet d'origine) ; les chiffres de

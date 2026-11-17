@@ -36,7 +36,9 @@ retrouver et à relire, et ne traîne pas le contexte d'un autre sujet. Claude l
 propose quand un tel sujet apparaît. Une conversation qui porte malgré tout
 plusieurs PR les liste toutes dans son titre, dans l'ordre d'ouverture
 (« PR #19, #38 : export PDF, nommage des conversations » ; skill
-`preparer-la-pr`, « Publication »).
+`preparer-la-pr`, « Publication »). Avec le module « mode boosté », la règle
+s'applique d'elle-même, à l'essai : chaque PR du plan est préparée dans sa propre
+session (skill `travailler-en-mode-booste`, section 8).
 
 Une conversation ouverte ailleurs que dans le dossier du dépôt ne charge ni
 `CLAUDE.md`, ni les skills, ni les hooks : ouvrir chaque conversation de travail

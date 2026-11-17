@@ -56,7 +56,7 @@ Trois classes :
 | 1 | Lire, chercher, mesurer, lancer le lint et les tests, sans rien télécharger (dépendances déjà installées) | Libre | `CLAUDE.md`, « Façon de travailler » : « Lance toi-même les vérifications possibles » |
 | 2 | Transcrire, résumer, extraire des images, sur le poste, avec un outil déjà installé et un modèle déjà en cache ; résultats dans le dossier temporaire de Claude, hors du dépôt | Libre | skill `revue-des-ressources`, section 4 (rien n'est installé ni téléchargé) ; `CLAUDE.md`, « Interdits » |
 | 3 | Classer, proposer, recommander | Libre : c'est une proposition, le membre tranche | skill `revue-des-ressources`, section 2 |
-| 4 | Lancer un sous-agent en lecture seule (agent `lecteur`, ou consigne qui interdit toute écriture) : recherche, lecture en ligne, évaluation d'un outil sans rien installer ; consigne et recherches sans nom de membre, sans donnée client ni secret | Seul | `docs/guide-prompting.md`, « Sous-agents » ; skill `revue-des-ressources`, section 4 ; `CLAUDE.md`, « Sécurité et données personnelles » |
+| 4 | Lancer un sous-agent en lecture seule (agent `lecteur` pour une lecture simple, recueil de faits ; évaluation ou verdict sur un outil : sous-agent sur le modèle de la session, consigne qui interdit toute écriture) : recherche, lecture en ligne, évaluation d'un outil sans rien installer ; consigne et recherches sans nom de membre, sans donnée client ni secret | Seul | `docs/guide-prompting.md`, « Sous-agents » ; skill `revue-des-ressources`, section 4 ; `CLAUDE.md`, « Sécurité et données personnelles » |
 | 5 | Appliquer une règle existante qui ne laisse qu'un choix (ranger une décision dans un document thématique, actualiser « Dernière mise à jour ») | Seul, la règle citée au journal | la règle elle-même ; **règle nouvelle** : hors avancée express, ce choix attend l'accord |
 | 6 | Choix de mise en œuvre réversible, dans les fichiers prévus au plan, hors zone sensible (nom, découpage interne, formulation, ordre des commits) | Seul | `CLAUDE.md`, « Avant d'écrire du code » : choix documentés dans la PR ; **règle nouvelle** : sans accord à chaque choix |
 | 7 | Créer le document de travail d'une tâche validée (`docs/revue-<sujet>.md`, non committé) | Seul | ligne 5, skill `revue-des-ressources`, section 1 |
@@ -157,7 +157,8 @@ Skill `revue-des-ressources`, en avancée express :
    locale (ligne 2), planches-contact, c'est-à-dire des images tirées de la vidéo
    (ligne 2, si l'outil est déjà installé), fiches, vérification de ce qui est
    déjà décidé (ligne 1), classement proposé (ligne 3), évaluation des outils
-   classés D par des sous-agents en lecture seule (ligne 4), rapports vérifiés par
+   classés D par des sous-agents en lecture seule, sur le modèle de la session
+   (ligne 4), rapports vérifiés par
    Claude. Mis de côté : un modèle ou un outil à télécharger (ligne 15). Une
    information privée vue sur une capture n'est jamais recopiée : notée « à
    recadrer », et inscrite au journal.

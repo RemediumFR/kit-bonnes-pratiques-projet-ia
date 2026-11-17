@@ -70,6 +70,7 @@ oblique, le **message de commit** des parenthèses.
 | `chore` | Maintenance et configuration, sans effet sur le comportement de l'application | `chore/gitignore` | `chore: complète le .gitignore` |
 | `test` | Ajout ou modification de tests | `test/isolation-locataires` | `test(tenants): vérifie l'isolation entre locataires` |
 | `refactor` | Réorganisation du code sans changer ce qu'il fait | `refactor/service-collecte` | `refactor(market): extrait le service de collecte` |
+| `boost` | Module « mode boosté » : PR d'un plan du mode boosté, ouverte par Claude Code sans accord à chaque PR (« PR empilées », plus bas) | `boost/<nom>/<sujet>` | selon son contenu : `feat(...)`, `fix(...)`… |
 
 Nom de branche, et plus généralement nom de tout fichier ajouté (captures, documents) :
 minuscules, mots séparés par des tirets, sans accents, espaces ni caractères spéciaux.
@@ -321,6 +322,21 @@ même point. Codes de sortie : 0 rien à reposer, 1 branche à reposer ou à com
 - **Récupérer une PR reposée** sur son poste : `git fetch`, puis `git reset --hard
   origin/<branche>` sur cette branche (seulement sans travail non envoyé dessus),
   jamais `git pull`, qui mélangerait l'ancien et le nouvel historique.
+- **Mode boosté : enchaîner les PR d'un plan sans donner son accord à chaque PR**
+  (module « mode boosté », à l'essai, skill `travailler-en-mode-booste`). On demande
+  à Claude Code « prépare un plan en mode boosté pour … » : il écrit le plan dans
+  `docs/plans-boost/<nom>.md` (les PR, leur ordre, leur base, leurs scénarios, les
+  revues prévues) et le présente. Pour le valider, on envoie, seul dans son
+  message : `mode boosté : go <nom>`. Claude Code prépare alors chaque PR sur une
+  branche `boost/<nom>/<sujet>`, posée sur la précédente, l'envoie et l'ouvre
+  lui-même, avec l'étiquette « mode boosté », en suivant toutes les autres règles.
+  À l'essai : chaque PR est préparée dans sa propre session, qui n'envoie rien ; la
+  conversation où le plan a été validé envoie et ouvre. Il s'arrête et prévient au
+  moindre écart (test rouge, conflit, tâche hors du plan…) et toutes les 5 PR ;
+  `mode boosté : stop` l'arrête. La relecture et la fusion ne changent pas : une PR
+  boostée se relit et se fusionne comme les autres, dans l'ordre de la pile. Le hook
+  `push_guard.py` refuse à Claude tout envoi hors du plan, et `main` dans tous les
+  cas.
 
 ## Lire `git status`
 

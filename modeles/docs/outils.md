@@ -64,8 +64,8 @@ Dernière mise à jour : JJ/MM/AAAA.
 - **Hooks de Claude Code** (module « garde-fous de Claude Code », `.claude/hooks/`,
   réglage commun dans `.claude/settings.json`) : avertissement « une conversation
   par sujet », vérification de la version au démarrage, garde-fou des envois et du
-  mode boosté (sections ci-dessous). Ils demandent uv et Python 3.12 sur chaque
-  poste.
+  mode boosté (sections ci-dessous). Ils demandent uv, Python 3.12 et Claude Code
+  2.1.295 ou plus sur chaque poste.
 
 ### Conversations avec Claude Code
 
@@ -255,8 +255,9 @@ Module « garde-fous de Claude Code ».
 ### Vérification de la version au démarrage
 
 Module « garde-fous de Claude Code » ; il exige le module « PR empilées », dont il
-lance le contrôle de la pile (`stack_status.py`). Sans PR empilées, retirer ce hook
-et son entrée `SessionStart` de `.claude/settings.json`.
+lance le contrôle de la pile (`stack_status.py`). Sans PR empilées, retirer ce hook,
+son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
+`.claude/settings.json` et son paragraphe de `CLAUDE.md`.
 
 - **Contexte** : quand toutes les PR sont empilées et qu'aucune n'est fusionnée,
   les règles et skills en vigueur sont ceux du haut de la pile, pas ceux de `main`.
