@@ -55,9 +55,8 @@ partir de cet index.
 ## Ligne rouge produit
 
 <à adapter : ce que le logiciel ne doit jamais faire, même si on le lui demande.
-Exemple tiré du projet d'origine : « L'application ne formule jamais de
-recommandation d'investissement personnalisée. » Supprimer la rubrique s'il n'y en
-a pas.>
+Exemple : « L'application ne formule jamais de conseil personnalisé à la place du
+professionnel. » Supprimer la rubrique s'il n'y en a pas.>
 Si une demande semble aller dans ce sens, arrête-toi et signale-le.
 
 ## Architecture
