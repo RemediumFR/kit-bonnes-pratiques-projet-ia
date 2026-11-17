@@ -5,6 +5,7 @@
 # Fichiers déjà ignorés par Git (environnements virtuels, caches, node_modules...).
 :include .gitignore
 
+# Module « reprise d'un logiciel existant » (retirer ces lignes sinon).
 # Code d'un logiciel repris, en lecture seule : sa logique est réécrite dans services/,
 # il n'est jamais corrigé sur place.
 # La barre initiale limite l'exclusion au dossier legacy/ de la racine : sans

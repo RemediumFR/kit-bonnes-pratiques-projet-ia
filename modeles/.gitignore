@@ -9,6 +9,10 @@
 *.pem
 *.key
 
+# Réglages personnels de Claude Code (permissions de chacun) : jamais partagés.
+# Le réglage commun reste .claude/settings.json.
+.claude/settings.local.json
+
 # =============================================================================
 # Données locales
 # =============================================================================
@@ -33,7 +37,7 @@ uploads/
 !docs/consommation-ia/*.csv
 
 # =============================================================================
-# Python
+# Python (module backend : à retirer sans Python)
 # =============================================================================
 __pycache__/
 *.py[codz]
@@ -73,7 +77,7 @@ staticfiles/
 *.log
 
 # =============================================================================
-# Node / Vite / React
+# Node / Vite / React (module interface : à retirer sans interface)
 # =============================================================================
 node_modules/
 .vite/

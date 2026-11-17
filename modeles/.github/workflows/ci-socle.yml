@@ -1,0 +1,100 @@
+# Intégration continue, socle : vérifications lancées par GitHub à chaque PR,
+# quel que soit le type de projet (hooks pre-commit, secrets, Semgrep).
+#
+# Chaque module du kit ajoute son propre fichier à côté de celui-ci :
+# ci-backend.yml, ci-frontend.yml, ci-skills.yml. Ce fichier est le seul qui
+# passe dans un dépôt encore vide.
+#
+# Chaque « job » tourne sur une machine Linux neuve, en parallèle des autres.
+# Si une commande échoue, la PR s'affiche en rouge : on ne la fusionne pas
+# (règle d'équipe tant que le plan gratuit de GitHub ne permet pas de bloquer
+# la fusion sur un dépôt privé ; voir docs/outils.md).
+#
+# Règles de prudence suivies dans ce fichier :
+#   - actions GitHub officielles uniquement, figées par empreinte de commit
+#     (une étiquette comme `v7` peut être déplacée, une empreinte non) ;
+#   - outils installés en version figée ;
+#   - droits minimaux : la CI peut lire le dépôt, rien d'autre.
+
+name: CI socle
+
+on:
+  # À chaque PR (ouverture et chaque nouveau push sur sa branche).
+  pull_request:
+  # Et après chaque fusion dans main, pour vérifier main lui-même.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    name: Hooks pre-commit (gitleaks, ruff, fichiers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Ne laisse pas le jeton d'accès GitHub sur la machine après la copie.
+          persist-credentials: false
+          # Tout l'historique (par défaut : le dernier commit seulement), pour
+          # que gitleaks puisse scanner chaque commit.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer pre-commit
+        run: python -m pip install pre-commit==4.6.2
+
+      - name: Lancer tous les hooks sur tout le dépôt
+        # Hooks ignorés ici, car faits pour les postes :
+        #   - no-commit-to-branch protège contre un commit sur main, mais
+        #     échouerait ici après chaque fusion dans main ;
+        #   - gitleaks ne regarde que les fichiers sélectionnés pour un commit,
+        #     et rien ne l'est en CI : il passerait sans rien scanner. Il est
+        #     remplacé par l'étape suivante.
+        env:
+          SKIP: no-commit-to-branch,gitleaks
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Chercher des secrets dans tout l'historique (gitleaks)
+        run: pre-commit run --hook-stage manual gitleaks-historique
+
+  semgrep:
+    name: Semgrep (failles de sécurité)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer Semgrep
+        run: python -m pip install semgrep==1.182.0
+
+      - name: Analyser le code
+        # --metrics=off : aucune statistique envoyée à l'éditeur de Semgrep.
+        # --disable-version-check : ne contacte pas l'éditeur pour proposer une
+        #   mise à jour.
+        # --error : une alerte fait échouer le job.
+        # Les listes de règles sont téléchargées chez l'éditeur à chaque passage
+        # (le mode « auto » est exclu : il exige l'envoi de statistiques).
+        # Fichiers ignorés : voir .semgrepignore.
+        # <à adapter : une liste de règles par langage présent dans le dépôt.
+        # Sans backend Python, retirer p/python et p/django ; avec le module
+        # interface, ajouter p/typescript et p/react.>
+        run: >-
+          semgrep scan
+          --metrics=off
+          --disable-version-check
+          --error
+          --config p/python
+          --config p/django
+          --config p/github-actions

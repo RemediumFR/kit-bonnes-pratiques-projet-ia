@@ -3,3 +3,6 @@
 # Windows (CRLF) les fait échouer. Sous Windows, Git convertit sinon les fins
 # de ligne à l'extraction (core.autocrlf).
 *.sh text eol=lf
+
+# Le module interface ajoute ici sa propre ligne (fichiers de l'interface en
+# fins de ligne Unix, pour Prettier).

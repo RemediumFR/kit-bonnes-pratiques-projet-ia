@@ -27,6 +27,8 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.0
     hooks:
+      # Module backend (et scripts Python des skills) : retirer ce bloc si le
+      # dépôt ne contient aucun fichier Python.
       # Lint (avec corrections automatiques), puis formatage.
       # legacy/ (code d'un logiciel repris) est en lecture seule : on ne le reformate pas.
       - id: ruff-check
