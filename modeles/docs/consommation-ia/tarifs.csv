@@ -1,0 +1,8 @@
+modele,vitesse,palier_au_dela_de,valable_depuis,prix_entree,prix_ecriture_cache_5min,prix_ecriture_cache_1h,prix_lecture_cache,prix_sortie,releve_le,source
+claude-fable-5-2,standard,0,,8,10,16,0.20,40,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing
+claude-fable-5-2,fast,0,,16,20,32,0.40,80,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing (cache : multiplicateurs de la même page appliqués au tarif rapide)
+claude-opus-5-5,standard,0,,4,5,8,0.20,20,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing
+claude-opus-5-5,fast,0,,8,10,16,0.40,40,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing (cache : multiplicateurs de la même page appliqués au tarif rapide)
+claude-sonnet-5-5,standard,0,,2,2.50,4,0.10,10,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing
+claude-haiku-5-5,standard,0,,0.10,0.125,0.20,0.01,0.50,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing
+claude-haiku-5-5,standard,100000,,0.50,0.625,1,0.05,2.50,2026-11-12,https://platform.claude.com/docs/en/about-claude/pricing

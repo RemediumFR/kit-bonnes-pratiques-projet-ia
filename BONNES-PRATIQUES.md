@@ -1,0 +1,638 @@
+# Bonnes pratiques de développement avec Claude Code
+
+Catalogue des pratiques mises au point sur un projet précédent : une application web
+de gestion (Python, Django, PostgreSQL, React), plusieurs entreprises clientes dans
+une même installation, des données personnelles, une équipe de trois personnes et un
+code écrit en grande partie par Claude Code. Il sert de point de départ pour un
+nouveau projet.
+
+Dernière mise à jour : 13/11/2026.
+
+## À savoir avant de lire
+
+- **Statut.** Ces pratiques reflètent l'état du projet d'origine au 12/11/2026. Une
+  seule de ses pull requests avait été fusionnée : la plupart de ces pratiques n'ont
+  **pas encore été relues par un autre membre de l'équipe**. À considérer comme une
+  base solide, mais pas encore éprouvée par une relecture humaine.
+- **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
+  fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
+  dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
+- **Phases.** Le projet d'origine suivait ces phases : prototype → MVP stress-testé →
+  pré-commercialisation → pilote → déploiement → application de bureau. Sauf mention
+  contraire, une pratique s'applique **dès le premier jour**.
+- **Mots employés.**
+  - *Skill* : procédure écrite pour Claude Code, rangée dans `.claude/skills/`, qu'il
+    suit quand la situation se présente.
+  - *Locataire* : une entreprise cliente parmi plusieurs dans une même
+    installation (dans le projet d'origine, un cabinet). Les pratiques marquées
+    « multi-locataire » ne servent que si le nouveau projet a ce besoin.
+  - *CI* (intégration continue) : vérifications lancées automatiquement par GitHub à
+    chaque pull request.
+
+## Par où commencer dans un nouveau projet
+
+1. Un `CLAUDE.md` court qui fixe les règles (sections 1, 5 et 7), avec le tableau des
+   procédures « Quand… → Suivre ».
+2. Les hooks avant commit et une CI minimale (section 9), qui grandit avec le code.
+3. Les quatre skills les plus utiles : préparer une modification, corriger un bug,
+   écrire des tests, préparer la PR (sections 1, 4 et 6).
+4. Les documents de base : point d'entrée avec index, page d'accueil, questions
+   ouvertes, journal des problèmes, listes de contrôle par phase (sections 2 et 10).
+
+---
+
+## 1. Travailler avec Claude Code
+
+- **Le plan avant tout.** Claude ne crée ni ne modifie aucun fichier sans avoir
+  présenté son plan et obtenu un accord explicite. (`CLAUDE.md`, « Façon de
+  travailler »)
+- **Une question n'est pas un accord.** « Est-ce qu'on peut… ? » appelle une
+  explication, pas une modification ni un envoi (push, ouverture de PR). Leçon tirée
+  d'un `git push` lancé en réponse à une simple question. (`CLAUDE.md`)
+- **La demande en trois parties** : la tâche, le contexte utile, les scénarios de
+  vérification (ce qui doit être vrai pour que ce soit fini et juste). Claude
+  reformule ces trois parties en tête de son plan et propose les scénarios
+  manquants : un malentendu se voit avant la première ligne de code.
+  (`docs/guide-prompting.md`)
+- **Même méthode quand Claude confie une tâche** à un autre agent ou la note pour
+  plus tard : le contexte doit se suffire à lui-même, sans aucune donnée réelle.
+  (`docs/guide-prompting.md`)
+- **Un plan au format fixe** : ce que j'ai compris, contexte utilisé, scénarios de
+  vérification (et comment les vérifier), ce qui sera touché, choix (ce qui est
+  laissé de côté et pourquoi), ce qui peut casser, raccourcis prévus, fichiers qui
+  dépasseraient la taille limite. (skill `preparer-une-modification`)
+- **Lire avant de proposer** : le code concerné et le code voisin (pour en suivre les
+  conventions), puis lister tout ce qui sera touché : appelants, tests, données de
+  test, configuration, migrations, documentation. C'est le vrai périmètre de la
+  tâche. (skill `preparer-une-modification`)
+- **Prouver ce qu'on affirme** : la commande réellement lancée et un extrait du
+  résultat ; distinguer ce qui est vérifié, déduit ou supposé ; lancer soi-même les
+  vérifications possibles au lieu de les demander. (`CLAUDE.md`)
+- **Finir chaque tâche** par ce qui n'a pas été vérifié et les risques à connaître.
+  (`CLAUDE.md`)
+- **Expliquer les choix non évidents** : l'équipe doit comprendre le code qu'elle
+  livre. Une bonne demande ne dispense pas de relire le plan, puis le code.
+  (`CLAUDE.md`, `docs/guide-prompting.md`)
+- **Lire un skill avant d'en annoncer les étapes**, jamais de mémoire : un résumé de
+  mémoire peut contredire le skill et se propager une fois le plan validé (l'ordre
+  des revues a été annoncé à l'envers). (`CLAUDE.md`, « Procédures »)
+- **Une erreur répétée deux fois appelle un contrôle automatique** (structure du
+  code, type, règle de lint, CI, test) plutôt qu'une phrase de plus dans
+  `CLAUDE.md`. Claude propose la leçon sans l'appliquer seul. (`CLAUDE.md`)
+- **Relire dans une nouvelle conversation**, pas dans celle qui a écrit le code :
+  regard neuf. (`CLAUDE.md`, skill `relire-une-pr`)
+- **Une ligne rouge produit écrite dans `CLAUDE.md`**, avec la consigne : « si une
+  demande semble aller dans ce sens, arrête-toi et signale-le ». Dans le projet
+  d'origine : jamais de recommandation d'investissement personnalisée.
+  (`CLAUDE.md`, « Ligne rouge produit »)
+- **Des règles que Claude lit lui-même**, sous une forme durable : `CLAUDE.md` court,
+  skills dans `.claude/skills/`, listes de contrôle par phase, plutôt que des notes
+  ponctuelles. Chaque règle dit à quelles phases elle s'applique.
+- **Un tableau « Quand… → Suivre »** dans `CLAUDE.md` déclenche les skills. Un skill
+  n'y figure que s'il existe ; si un skill ou `CLAUDE.md` change, vérifier que l'autre
+  reste cohérent. (`CLAUDE.md`, « Procédures »)
+- **Accueillir un membre** (skill `accueillir-un-membre`) :
+  - demander qui parle : prénom, aisance avec Git, le framework et Claude Code,
+    préférence « l'essentiel » ou « le détail » ;
+  - le retenir dans la mémoire de Claude sur le poste de la personne, jamais dans le
+    dépôt ;
+  - faire le point à partir de l'état réel (`git log`, `gh pr list`), pas d'un texte
+    qui a pu vieillir ;
+  - adapter le niveau : vocabulaire métier pour le responsable produit ; chaque terme
+    expliqué pour un débutant ; résumé direct pour quelqu'un d'à l'aise ;
+  - proposer une seule prochaine action, et au plus trois documents à lire.
+- **Des explications simples** : termes techniques définis en une phrase, tableaux
+  courts, une seule décision demandée à la fois.
+
+## 2. Documentation et décisions
+
+- **Un seul point d'entrée** (`docs/plan-et-decisions.md`) : le projet, la feuille de
+  route, et un index qui dit, pour chaque document, **quand le lire** et **quand le
+  mettre à jour**.
+- **Une décision va dans son document thématique** (architecture, produit, outils,
+  sécurité, conformité…), au format contexte / décision / conséquences / date. Les
+  tableaux « Décision | Contexte | Conséquences » se relisent vite.
+  (`docs/architecture.md`)
+- **Les questions pas encore tranchées** ont leur document (sujet, avec qui, notes),
+  et en sortent une fois tranchées, leur décision allant dans le document concerné.
+  (`docs/questions-ouvertes.md`)
+- **Ce qui est remis à plus tard** va dans la liste de contrôle de l'étape concernée,
+  jamais seulement dans une description de PR ou une conversation. (`CLAUDE.md`)
+- **Une page d'accueil** (`docs/bienvenue.md`) qui décrit l'état du projet *une fois
+  la PR fusionnée* : chaque PR importante y ajoute son entrée (ce qu'on peut
+  désormais faire ou doit respecter, et les actions à faire après avoir récupéré le
+  code). Son mode d'emploi est en commentaire, invisible à l'affichage, en tête du
+  fichier. Moins de cinq minutes de lecture.
+- **Un journal des problèmes** (`docs/journal-des-problemes.md`) :
+  - critère d'entrée : la complexité du diagnostic, pas la gravité (plusieurs pistes
+    essayées, une première explication fausse, ou cause inconnue) ;
+  - format : titre, date, statut (résolu, contourné, ouvert), symptôme, contexte,
+    pistes écartées avec leur preuve, cause (vérifié ou déduit), parade, comment le
+    reconnaître, conversation d'origine ;
+  - Claude propose l'entrée à la fin du diagnostic ; la règle durable qui en découle
+    va dans le document thématique, qui renvoie à l'entrée ;
+  - le chercher avant de diagnostiquer : le problème est peut-être déjà connu.
+- **Une date « Dernière mise à jour »** sur chaque document, actualisée à chaque
+  modification.
+- **Des archives non normatives** (`docs/archives/`) : jamais utilisées comme
+  référence. `.claude/settings.json` interdit à Claude de les lire (`deny`), ou lui
+  fait demander l'autorisation (`ask`).
+- **Archiver les conversations avec Claude Code** dans le dépôt, en version lisible,
+  à chaque PR, pour les membres qui le choisissent : ce sont la source des décisions
+  (skill `archiver-les-conversations`) :
+  - un script exporte messages et réponses, sans résultats de commandes ni contenu
+    de fichiers ;
+  - à chaque export, il retire les liens signés (accès temporaire à un fichier) et
+    les mots d'une liste personnelle gardée hors du dépôt
+    (`~/.claude/<projet>-mots-a-masquer.txt`) ;
+  - jamais de correction à la main dans un export : le suivant l'écraserait ;
+  - avant le commit : recherche de secrets (gitleaks), de données personnelles (noms
+    propres montrés au membre), taille de moins de 500 Ko ;
+  - commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
+- **Compter les jetons Claude Code** de chaque membre à chaque PR (même skill,
+  section 5) : un fichier CSV par membre, avec le prix de chaque jour relevé sur la
+  page officielle des tarifs et daté (un changement de prix s'ajoute en nouvelle
+  ligne). Réglage personnel conseillé : `"cleanupPeriodDays": 3650` dans
+  `~/.claude/settings.json`, pour garder l'historique sur le poste.
+  (`docs/outils.md`, « Comptage des jetons »)
+- **Le tableau « Équipe » du dépôt** ne contient que les rôles, les apports et à qui
+  s'adresser. Le niveau et les préférences de chacun restent dans la mémoire locale
+  de Claude.
+- **Créditer ses sources** : chaque skill ou document inspiré d'une ressource
+  publique la cite (« Idées réécrites avec nos mots ; merci à leurs auteurs »).
+
+## 3. Git et pull requests
+
+- **Jamais de commit sur `main`.** Hook `no-commit-to-branch` en attendant une
+  protection côté GitHub (payante sur un dépôt privé). (`docs/guide-git.md`)
+- **Une branche par tâche**, préfixée `feat/`, `fix/`, `docs/`, `chore/`, `test/`,
+  `refactor/`. Messages de commit au format `type(portée): ajoute …`.
+  Noms de branches et de fichiers : minuscules, tirets, sans accents ni espaces.
+- **Une PR = un sujet** ; plusieurs petites PR plutôt qu'une grosse ; des commits
+  petits et ciblés, à chaque étape qui fonctionne.
+- **`git add` fichier par fichier**, `git status` avant chaque commit pour repérer
+  un `.env` ou une archive.
+- **Relire soi-même ce que Claude a écrit** (`git diff`), puis lancer l'application
+  et tester à la main. Des tests qui passent ne remplacent pas une relecture.
+- **Toute fusion passe par une PR relue par un autre membre.** Une relecture par IA
+  complète la relecture humaine, elle ne la remplace pas. Claude ne fusionne jamais
+  et n'active jamais la fusion automatique. (`CLAUDE.md`, « Interdits »)
+- **Fusionner en « Squash and merge »** (GitHub propose autre chose par défaut),
+  supprimer la branche, et prévenir l'équipe si une action est nécessaire (nouvelle
+  variable d'environnement, dépendance, migration).
+- **Corriger un commit déjà publié par un nouveau commit** ; `--force-with-lease`
+  seulement sur sa propre branche, jamais sur `main`.
+- **PR empilées** (une branche qui part d'une autre pas encore fusionnée) : utiles
+  pour avancer sans attendre une relecture, mais à fusionner dans l'ordre, chacune
+  reposée sur `main` après la fusion de la précédente
+  (`git rebase --onto origin/main <précédente> <suivante>`). Une correction demandée
+  en bas de la pile se répercute sur toutes les suivantes : plus la pile est haute,
+  plus elle coûte. (`docs/guide-git.md`, « PR empilées »)
+- **`git bisect`** pour retrouver le commit fautif, automatisé avec un test
+  (`git bisect run pytest …`).
+- **Un tableau « En cas de problème »** dans le guide Git : commit sur `main`,
+  fichiers modifiés par Claude sans plan validé, `.env` poussé (changer
+  immédiatement tous ses secrets : le retirer de l'historique ne suffit pas), push
+  refusé, CI rouge…
+- **Un modèle de PR** (`.github/pull_request_template.md`) aux rubriques fixes :
+  « Pour relire cette PR avec Claude Code », Pourquoi, Ce qui change, Ce qui est
+  touché, Choix, Ce qui peut casser, Scénarios de vérification (chacun avec sa
+  preuve), Raccourcis, Non vérifié / risques, Points d'attention pour le relecteur.
+  Une rubrique sans objet n'est jamais supprimée : « sans objet », et pourquoi.
+- **La rubrique « Pour relire cette PR avec Claude Code »** donne au relecteur les
+  commandes, le fichier ou le commit par où commencer, et ce que lui seul peut
+  vérifier.
+
+## 4. Préparer la PR et relire
+
+- **Les revues dans cet ordre** (skill `preparer-la-pr`) :
+  1. `/simplify`, qui *modifie* le code : proposé avec un avis (gain attendu, coût,
+     recommandation), lancé après accord, puis tests relancés ;
+  2. relecture structurelle, si la PR est importante (crée un module, refond une
+     partie, ou modifie plus d'environ 300 lignes hors tests et migrations) :
+     proposée avec le critère rempli, lancée après accord ;
+  3. un second `/simplify`, limité aux fichiers que la relecture structurelle a fait
+     changer, s'il y a lieu ;
+  4. `/security-review` **en dernier**, si la PR touche une zone sensible (connexion,
+     droits, saisies, requêtes en base, fichiers, services extérieurs, montants,
+     données personnelles) ;
+  5. corrections de sécurité, chacune prouvée par un test qui échoue avant elle.
+     Jamais de `/simplify` après : il pourrait retirer une protection.
+- **Pourquoi cet ordre** : une revue faite avant une étape qui modifie le code serait
+  à refaire. Une revue de sécurité a coûté environ 100 000 jetons : on ne la fait
+  qu'une fois.
+- **Règle d'arrêt** : une étape ne se relance que sur ce qui a changé depuis elle, et
+  au plus un tour de plus, proposé et jamais automatique. Si une correction en
+  entraîne encore une autre : s'arrêter et le signaler dans « Non vérifié » ; la
+  relecture humaine tranche.
+- **Vérifications finales, après les revues** : tous les hooks, lint, types, tests,
+  migrations oubliées. Attention : `pre-commit run --all-files` ignore les fichiers
+  que Git ne suit pas encore (`--files` pour les nouveaux).
+- **Toute vérification ajoutée est prouvée par un essai qui échoue** : un fichier
+  piège ou une valeur fausse doit la faire passer au rouge, puis l'essai est retiré
+  (par exemple un commit « ESSAI CI » puis son annulation). Une vérification qui n'a
+  jamais échoué n'est pas prouvée.
+- **Contrôles avant la description** : raccourcis ajoutés, liste de contrôle de
+  l'étape, une PR = un sujet, décisions consignées, page d'accueil à jour, archives
+  et jetons en commits séparés.
+- **Rien n'est poussé ni ouvert sans accord explicite.**
+- **Relire une PR** (skill `relire-une-pr`) :
+  - lire la description, le diff complet par rapport à la branche de base, le code
+    autour ;
+  - lancer `/code-review`, vérifier que `/security-review` a été fait ;
+  - trois niveaux : **à corriger avant fusion** (bug, faille, perte de données,
+    fuite entre locataires, règle non respectée), **à corriger de préférence**,
+    **suggestion** ;
+  - une remarque = un cas concret (« si le montant est vide, la page plante ligne
+    42 ») et la correction la plus simple ; pas d'avis de goût ;
+  - une relecture sans remarque est un résultat valable : ne pas en inventer ;
+  - rien n'est publié sur GitHub sans accord.
+- **Relecture structurelle** (skill `relecture-structurelle`) : un avis pour le
+  relecteur humain, sans modifier le code. Ce qu'elle cherche :
+  - simplifier en profondeur : supprimer de la complexité plutôt que la déplacer ;
+  - un fichier de plus d'environ 800 lignes : proposer un découpage par sujet
+    métier, jamais juste pour passer sous le seuil ;
+  - pas de rustines (« si tel cas particulier » ajouté loin de son sujet) : signe
+    d'un modèle manquant ;
+  - pas d'emballage inutile (fonction qui ne fait que passer la main) ;
+  - types précis : pas de `Any`, pas de conversion forcée ;
+  - chaque chose à sa place ; pas d'état à moitié enregistré ;
+  - lisibilité : « d'où vient cette valeur ? » trouve sa réponse vite.
+
+## 5. Écrire du code
+
+- **L'échelle « moins de code »**, en s'arrêtant au premier échelon qui suffit :
+  1. Est-ce nécessaire ?
+  2. Réutiliser ce qui existe dans le projet.
+  3. Utiliser ce que fournissent le framework ou le langage.
+  4. Utiliser une dépendance déjà installée. Jamais une nouvelle dépendance pour
+     quelques lignes.
+  5. Écrire du neuf, le minimum lisible.
+
+  (skill `preparer-une-modification`)
+- **Rien de plus que demandé.** Ce qui est volontairement laissé de côté est dit en
+  une ligne et repris dans la PR.
+- **Ce qu'on ne retire jamais pour faire court** : validation des saisies, gestion des
+  erreurs, sécurité, accessibilité, filtrage par locataire, transactions, champ
+  `version`, journal d'audit, commentaires, annotations de type, tests.
+- **Raccourci volontaire marqué** `RACCOURCI (avant <étape>) : <limite>`, mentionné
+  dans la PR et recherché à chaque fin d'étape (`git grep -n "RACCOURCI"`). Jamais
+  sur ce qu'on ne retire jamais.
+- **Faire taire une vérification** (`# noqa`, `# type: ignore`, `eslint-disable`,
+  `# nosemgrep`) seulement en nommant la règle, avec un commentaire qui justifie
+  l'exception, signalée dans la PR. Ruff le contrôle (règles PGH004, RUF100).
+- **Un fichier de plus d'environ 800 lignes** (hors migrations, tests, code repris)
+  est signalé, avec une proposition de découpage par sujet métier.
+- **La logique métier dans `services/`** ; les couches d'API et de tâches de fond
+  restent minces et ne font qu'appeler les services.
+- **Chaque action vérifie elle-même qui la demande**, pas seulement l'adresse de
+  l'API : une tâche ou une autre adresse qui l'appellerait directement serait
+  sinon sans contrôle. (`docs/architecture.md`)
+- **Les refus métier transformés en réponse HTTP à un seul endroit** : un service
+  lève une erreur « affichable » (400, 409…) ; toute autre erreur donne 500 sans
+  montrer son message. Les erreurs de saisie rangées par champ, pour que l'interface
+  sache quel champ signaler.
+- **Annotations de type obligatoires** et mypy strict ; TypeScript strict, eslint,
+  prettier.
+- **Conventions de langue fixées** : identifiants en anglais, commentaires dans une
+  seule langue par fichier, commits et documentation dans la langue de l'équipe.
+- **Montants en `Decimal`**, jamais en `float`. **Dates-heures avec fuseau horaire** ;
+  une date du calendrier (naissance) sans fuseau : ce n'est pas un instant.
+- **Identifiants aléatoires (UUID)** plutôt que 1, 2, 3 : rien ne se devine, et deux
+  bases peuvent se regrouper sans collision.
+- **Copie plutôt que code partagé** entre deux projets distincts qui ne
+  communiquent que par API : un paquet commun serait une généralisation prématurée.
+- **Reprendre un logiciel existant** : sa copie reste en lecture seule (jamais
+  exécutée en production, jamais modifiée, exclue des hooks et des analyses) ; sa
+  logique est réécrite et validée par des tests de caractérisation (un même dossier
+  fictif produit le même résultat) ; les valeurs propres à un client (fournisseurs,
+  seuils, modèles) deviennent des réglages, jamais des valeurs en dur.
+  (`CLAUDE.md`, « Reprise »)
+
+## 6. Tests
+
+- **Tester ce que fait le code, pas comment il le fait.** Deux questions : si le
+  résultat devenait faux, le test échouerait-il ? Si l'on réorganisait l'intérieur
+  sans changer le résultat, passerait-il encore ? Il faut « oui » aux deux.
+  (skill `ecrire-des-tests`)
+- **Sur la vraie base** (PostgreSQL), jamais sur une base simplifiée.
+- **Avec les droits de l'application**, pas ceux de l'administrateur de la base :
+  sinon un droit manquant ou une règle de sécurité de la base passerait inaperçu.
+- **Simuler seulement l'extérieur** (signature électronique, messagerie, IA, autre
+  service). Le reste tourne pour de vrai. Mieux vaut aucun test qu'un test qui imite
+  tout.
+- **Pour tester un échec, provoquer une vraie panne** plutôt que remplacer une
+  fonction du projet par une fausse, dans un cadre strict :
+  - seulement dans la transaction annulée à la fin du test ;
+  - une liste fermée de pannes : retirer un droit sur une table, imposer un délai
+    maximal, bloquer une ligne depuis une seconde connexion ;
+  - un seul outil (`tests/database_faults.py`), qui refuse d'agir hors de la base de
+    test ;
+  - le code de l'application n'importe jamais rien des tests, vérifié par une règle
+    de lint (ruff, TID251) ;
+  - les grosses pannes (base arrêtée, réseau coupé) attendent le MVP stress-testé,
+    sur un environnement jetable.
+- **Données fictives** générées avec Faker, dans la langue du pays. Jamais de donnée
+  réelle, même « anonymisée », ni pour un test ni pour reproduire un bug. Vérifier
+  par un test que la langue réglée est bien appliquée (dans le projet d'origine,
+  elle ne l'était pas : les données étaient en anglais).
+- **Un outil commun crée un jeu de données fictif complet en une ligne** (un
+  locataire avec un utilisateur de chaque rôle et ses données) :
+  `make_tenant()` dans `tests/fake_tenant.py`.
+- **Tests indépendants**, rangés dans un seul endroit (`tests/<module>/`) : un test
+  rangé ailleurs est ignoré sans aucun message.
+- **Jamais supprimer, affaiblir ni désactiver un test qui échoue** : on corrige le
+  code, ou on explique dans la PR pourquoi le test était faux.
+- **Ne pas figer le libellé d'un message d'erreur**, sauf s'il fait partie de
+  l'exigence.
+- **Cas limites à parcourir** : champ vide ou absent, saisie invalide, valeurs
+  extrêmes (0, négatif, très grand), arrondis au centime, dates (passé ou futur
+  interdit, changement d'heure, fuseau), deux personnes sur la même fiche, gros
+  volumes, caractères spéciaux (accents, apostrophes, tirets).
+- **Prouver que les tests détectent une erreur** : casser volontairement le code, un
+  point à la fois, constater les échecs, puis restaurer.
+- **Couverture mesurée et affichée** dans la CI : un indicateur, pas un objectif ; pas
+  de test inutile pour la faire monter.
+- **Corriger un bug** (skill `corriger-un-bug`) :
+  1. le reproduire par le même chemin que l'utilisateur, avec des données fictives ;
+     s'il ne se reproduit pas, le dire, ne pas corriger à l'aveugle ;
+  2. écrire le plus petit test qui échoue, **pour la bonne raison**, et le committer
+     avant la correction ;
+  3. chercher la vraie cause, pas le symptôme. Une hypothèse démentie fait retirer la
+     modification qu'elle avait motivée ; après deux échecs sur la même hypothèse,
+     l'écrire et la tester ;
+  4. corriger une seule fois, au bon endroit, et chercher la même erreur ailleurs ;
+  5. montrer dans la PR l'avant, l'après, la cause, les autres occurrences.
+
+## 7. Sécurité et données personnelles
+
+### Règles générales
+
+- **Aucune donnée réelle** dans le dépôt, les fixtures, les logs ou les prompts ;
+  **aucune donnée client envoyée à une IA**, quelle qu'elle soit. (`CLAUDE.md`)
+- **Aucun secret dans le code.** Secrets dans `.env` (ignoré par Git), documentés
+  sans valeur dans `.env.example`. Un secret absent fait refuser le démarrage, jamais
+  de valeur par défaut (fonctions `require_env`, `require_bool_env`…).
+- **Ne jamais journaliser de donnée personnelle** (nom, IBAN, patrimoine, revenus…).
+- **ORM** ; SQL brut seulement paramétré, jamais par concaténation.
+- **Toute écriture en plusieurs étapes dans une transaction** (`transaction.atomic()`).
+- **Verrouillage optimiste** sur une fiche modifiable par plusieurs personnes : un
+  champ `version`, une modification faite sur une version dépassée est refusée (409)
+  au lieu d'écraser celle d'un collègue ; la ligne est verrouillée pendant
+  l'écriture (`select_for_update`).
+- **Saisie limitée à une liste blanche de champs** : un champ protégé (locataire,
+  propriétaire, type, version, identifiant) envoyé dans la saisie est refusé.
+- **Règles essentielles vérifiées aussi par la base** (contraintes) : elles tiennent
+  même pour une écriture qui ne passerait pas par le code prévu.
+- **Revue de sécurité obligatoire** (`/security-review`) avant la PR pour toute zone
+  sensible (liste en section 4).
+- **Interdits** : rendre un serveur local accessible depuis Internet (tunnels,
+  redirection de ports) ; pour une démonstration, partage d'écran ou préproduction.
+- **Un document « sécurité »** (`docs/securite.md`) : mesures en place (tableau
+  domaine / mesure / vérifiée par quel test), risques connus, incidents en cours et
+  clos, conduite à tenir. Un incident (secret exposé, accès suspect, fuite) s'y
+  inscrit aussitôt, sans jamais la valeur du secret.
+- **Un document « conformité »** séparé (`docs/conformite.md`) pour les obligations
+  légales ; quand la loi impose une mesure, l'obligation est décrite là, sa mise en
+  œuvre technique dans le document sécurité, chacun renvoyant à l'autre.
+- **Risque connu des postes** : Claude Code garde ses conversations en clair sur le
+  poste, avec tout ce qu'il a lu (y compris un `.env`). Protection : les droits du
+  compte ; pistes : interdire à Claude de lire les `.env`, chiffrer les disques.
+
+### Connexion et API
+
+Repris de `docs/securite.md` et `docs/architecture.md`.
+
+- **Session exigée par défaut sur toute l'API** ; une adresse publique le déclare
+  explicitement, et un test parcourt toutes les adresses.
+- **Connexion** : message d'erreur unique, même durée de réponse que le compte
+  existe ou non, limitation des essais par identifiant (empreinte signée, jamais
+  l'email en clair) et par poste.
+- **Adresse IP lue sans croire l'en-tête `X-Forwarded-For`**, que n'importe qui peut
+  écrire (Django Ninja le lit par défaut : `NINJA_NUM_PROXIES = 0`). Derrière un
+  proxy, réglage à revoir.
+- **Jeton anti-falsification (CSRF) exigé, connexion comprise** : les adresses de
+  Django Ninja échappent au contrôle habituel de Django.
+- **Sessions en base, rattachées à leur utilisateur** : la déconnexion et la
+  désactivation les suppriment côté serveur. Durée d'inactivité et durée maximale ;
+  cookie illisible par le JavaScript, envoyé seulement en HTTPS, jamais depuis un
+  autre site ; nouvelle session à chaque connexion.
+- **Mots de passe** : 12 caractères minimum ; mot de passe provisoire à changer avant
+  toute autre action ; Argon2 avant la pré-commercialisation.
+
+### Journal d'audit
+
+- **Toute consultation ou modification d'un dossier client y est inscrite**, dans la
+  même transaction que l'action : une action qui ne peut pas laisser de trace n'a
+  pas lieu (prouvé par une panne provoquée).
+- **Seulement un code d'action et des identifiants**, aucune donnée personnelle ;
+  liste fermée d'actions, vérifiée aussi par la base.
+- **On ne fait qu'y ajouter des lignes** : la migration retire au compte de
+  l'application le droit de modifier ou de supprimer, et le code le refuse aussi.
+  Seul le compte propriétaire purgera, à l'échéance.
+- **Il ne dépend d'aucun autre module** (les modèles sont désignés par leur nom,
+  jamais importés), puisque tous les modules y écrivent.
+
+### Multi-locataire (si le projet sert plusieurs entreprises)
+
+- **Chaque table métier porte l'identifiant du locataire**, même si une installation
+  n'en sert qu'un.
+- **Un « locataire courant » et un accès filtré qui échoue sans lui** : sans
+  locataire courant, une requête échoue au lieu de tout renvoyer. Passer le
+  locataire à la main dans chaque requête a été écarté : un seul oubli suffirait.
+- **Les écritures aussi sont vérifiées** : écrire hors du locataire courant, ou
+  relier une ligne à celle d'un autre locataire, est refusé (y compris les écritures
+  groupées). Les clés étrangères de la base ne le vérifient pas.
+- **Seconde barrière dans la base** (Row-Level Security de PostgreSQL), jamais seule
+  barrière : une règle par table, posée dans la migration qui crée la table, et un
+  test qui échoue si une table l'oublie.
+- **Deux comptes de base** : le propriétaire, qui ne sert qu'aux migrations, et le
+  compte de l'application, qui ne peut que lire et écrire des lignes.
+- **Un test d'isolation pour chaque nouvel endpoint** : un utilisateur du locataire A
+  ne lit ni ne modifie une donnée du locataire B.
+- **Hors de portée : 404, jamais 403** (403 révélerait que la donnée existe).
+- **Dans un locataire, un seul service décide qui voit quoi** (par exemple :
+  administrateur, tout ; conseiller, ses clients ; assistant, ceux des conseillers
+  qu'il assiste). Écrans, recherche, exports, notifications et documents l'appellent
+  tous, et chaque endpoint a ses tests par rôle.
+
+## 8. Données et migrations
+
+Liste à parcourir pour chaque table créée ou modifiée, annoncée dans le plan et
+reprise dans la PR ; un point sans objet est noté avec sa raison.
+(skill `modeliser-les-donnees`)
+
+- **Isolation et traçabilité** : identifiant du locataire, accès filtré, règle de la
+  base, champ `version` si plusieurs personnes modifient, journal d'audit.
+- **Types** : montants en `Decimal`, dates-heures avec fuseau ; aucune donnée
+  personnelle dans les noms de tables, de champs, d'index ni dans les valeurs par
+  défaut.
+- **Performance** : index sur l'identifiant du locataire et les colonnes souvent
+  filtrées ; pas de requête par ligne affichée (`select_related`,
+  `prefetch_related`, et un test du nombre de requêtes pour une liste) ; durée
+  maximale par requête respectée.
+- **Migrations réversibles**, vérifiées en les défaisant ; une migration de données a
+  son retour arrière ; `makemigrations --check` passe.
+- **Une migration qui s'arrête avec un message clair** quand la base contient des
+  données qu'elle ne sait pas traiter, plutôt qu'une erreur obscure.
+- **Droits minimaux** pour le compte de l'application.
+- **Toute opération vers l'extérieur peut être relancée sans effet en double** :
+  identifiant unique de demande, état enregistré avant l'envoi.
+
+## 9. CI, outils et dépendances
+
+- **Hooks avant chaque commit** (pre-commit) : refus de commit sur `main`, gitleaks
+  (secrets), ruff (lint et formatage), fins de fichier, espaces en fin de ligne,
+  YAML valide, fichiers de plus de 500 Ko bloqués. Le code repris en lecture seule
+  est exclu des hooks qui corrigent. (`.pre-commit-config.yaml`)
+- **CI à chaque PR** (`.github/workflows/ci.yml`) :
+  - tous les hooks sur tout le dépôt, et gitleaks sur **tout l'historique** de toutes
+    les branches (le hook du poste ne regarde que le commit en cours) ;
+  - règles de sécurité de ruff (famille S), Semgrep (envoi de statistiques coupé) ;
+  - mypy strict, tests avec couverture, migrations oubliées, réglages de production
+    (`check --deploy`), failles connues des dépendances (pip-audit, npm audit) ;
+  - image Docker construite et l'application vérifiée dedans ;
+  - script de création du compte limité de la base lancé deux fois, pour prouver
+    qu'il se relance ;
+  - actions GitHub officielles seulement, figées par empreinte de commit ;
+    `persist-credentials: false`, durée maximale par job, droits minimaux.
+- **Une CI qui grandit avec le code** : chaque vérification arrive dans la PR qui crée
+  ce qu'elle vérifie.
+- **Les limites connues de la CI documentées** (tableau limite / conséquence / que
+  faire), par exemple :
+  - `# noqa` ne fait taire que ruff, `# nosemgrep` que Semgrep, et seul le premier
+    est contrôlé : le relecteur cherche `nosemgrep` dans chaque diff ;
+  - Semgrep télécharge ses règles à chaque passage : une PR peut passer au rouge sans
+    changement de code ;
+  - le plan gratuit de GitHub ne bloque pas la fusion d'une PR rouge sur un dépôt
+    privé : règle d'équipe, PR rouge, pas de fusion ;
+  - un hook qui corrige tout seul fait échouer le job : lancer les hooks sur son
+    poste, committer, pousser.
+- **Dépendances** : versions figées (fichier de verrouillage `uv.lock`), seulement des
+  versions publiées depuis au moins deux semaines (`exclude-newer` dans
+  `pyproject.toml`), mises à jour à la main dans une PR `chore`.
+- **Évaluer un outil avant de l'adopter** (plugin, MCP, skill, bibliothèque), avec
+  une grille (`docs/outils.md`) :
+  1. Qui le publie ?
+  2. Licence compatible avec un usage commercial ?
+  3. Quels fichiers lit-il, lesquels modifie-t-il ?
+  4. Lance-t-il des commandes, envoie-t-il des données à un tiers ?
+  5. Maintenance (une popularité affichée ne prouve rien).
+  6. Doublon avec un outil présent ?
+  7. Coût.
+  8. Phases concernées.
+  9. Décision, inscrite dans un tableau « outils retenus et écartés » avec sa raison.
+- **Règles d'installation** : jamais un ensemble d'outils en bloc ; version figée ;
+  accord explicite. Un skill extérieur est lu puis recopié à la main seulement si sa
+  licence le permet (avec licence, auteur, source, version) ; sinon on écrit le
+  nôtre avec nos mots.
+- **Les outils intégrés à Claude Code d'abord** (`/code-review`, `/security-review`,
+  `/simplify`), avant tout outil extérieur qui ferait la même chose.
+- **Petits fichiers de configuration utiles** :
+  - `.gitattributes` : scripts shell toujours en fins de ligne Unix (une fin de ligne
+    Windows les fait échouer dans les conteneurs) ;
+  - `.semgrepignore` qui inclut `.gitignore`, avec des exclusions ancrées à la racine
+    (`/legacy/` et non `legacy/`) ;
+  - `.gitignore` qui ignore tous les CSV et tableurs, sauf une exception commentée :
+    protection contre un export de données committé par erreur ;
+  - `.claude/settings.json` du projet : règles `deny` et `ask` pour les archives.
+- **Déployable partout** : tout tourne en Docker ; toute la configuration passe par
+  variables d'environnement, aucune adresse en dur ; variables préfixées par partie
+  de l'application, chaque conteneur ne recevant que les siennes ; réseaux Docker
+  séparés entre parties qui ne doivent pas se joindre.
+- **Comptes** : double authentification obligatoire pour tous les membres.
+
+## 10. Listes de contrôle par phase
+
+- **Une liste par étape** (`docs/listes-de-controle.md`), lue au début de l'étape et
+  avant de la déclarer terminée. Clôture par une PR `docs: clôture de l'étape …` qui
+  coche chaque case avec sa preuve. Une case non cochée est traitée, ou explicitement
+  repoussée à une étape nommée avec sa raison. À chaque clôture, les raccourcis
+  prévus pour l'étape suivante sont listés.
+- **Démarrage du frontend** : système de design défini une fois dans la configuration
+  (une seule couleur d'accent) ; accessibilité (contraste, clavier, libellés,
+  « réduire les animations ») ; chaque écran gère quatre états (chargement, vide,
+  erreur, normal) ; pages « introuvable » et « erreur du serveur » ; avertissement
+  avant l'expiration de la session ; requêtes automatiques qui ne prolongent pas la
+  session ; types générés depuis le schéma de l'API ; eslint strict (pas de `any`,
+  pas de `console.log`) ; polices hébergées avec l'application ; jamais de lorem ni
+  de donnée inventée à l'écran ; boutons « verbe + objet » ; erreurs de formulaire
+  sous le champ, jamais pendant la frappe.
+- **IA dans le produit** : un jeu de cas fixes rejoué à chaque changement de modèle
+  ou de consigne (evals) ; sources traitées comme des données (injection de prompt),
+  format de réponse fixe, réponse vérifiée avant affichage ; repli si l'IA ne répond
+  pas ; plafond de dépenses avec alerte ; mention « Contenu généré par IA » avec
+  date, modèle et sources ; test « aucune donnée nominative envoyée à l'IA ».
+- **MVP stress-testé** : charge (gros jeu de données fictif, utilisateurs simultanés,
+  rafale de connexions) ; cas limites ; sécurité sans alerte en suspens et isolation
+  prouvée partout ; une sauvegarde réellement restaurée sur une machine vierge, une
+  mise à jour annulée avec succès ; ménage des raccourcis ; décision sur un seuil de
+  couverture.
+- **Pré-commercialisation** : audit complet du dépôt ; test d'intrusion externe ;
+  analyse des images Docker, figées par empreinte ; hooks figés par commit ; Argon2 ;
+  relecture des réglages de production ; liste des licences et des sous-traitants.
+- **Avant le pilote** : préproduction identique avec données fictives, où chaque
+  version est essayée ; plan de retour arrière, base comprise ; surveillance de
+  disponibilité ; suivi des erreurs sans donnée personnelle (filtrage vérifié par un
+  test) ; HTTPS partout, en-têtes de proxy réglés ; emails authentifiés (SPF, DKIM,
+  DMARC) ; double authentification des utilisateurs ; durée de conservation du
+  journal d'audit ; test de sécurité automatique de l'application en fonctionnement ;
+  pages légales, cookies, droits des personnes (RGPD) ; migrations lancées par une
+  tâche à part, seule à recevoir le mot de passe du compte propriétaire.
+- **Déploiement** : mises à jour sans intervention manuelle ; vérifier qu'un partage
+  de connexions à la base reste compatible avec la transmission du locataire courant.
+- **Application de bureau** : composants évalués avec la grille ; analyse des
+  dépendances dans la CI ; audit si du code propre au bureau s'ajoute.
+
+## 11. Leçons tirées des problèmes rencontrés
+
+| Problème | Leçon |
+|---|---|
+| Semgrep lancé en local dans Docker sous Windows ne termine jamais | Il parcourt tout le dossier partagé, environnements virtuels `.venv` compris, même exclus. Masquer les `.venv` au conteneur ; toujours `--rm` et `--name`, et vérifier à la fin qu'aucun conteneur ne reste. |
+| Un fichier neuf échappe aux hooks | `pre-commit run --all-files` ne voit que les fichiers déjà suivis par Git : `--files <fichiers>` pour les nouveaux. |
+| Données de test en anglais malgré le réglage | La langue de Faker réglée n'était jamais lue. Un test vérifie maintenant la langue réellement utilisée. |
+| Tests `transaction=True` impossibles | Django vide les tables à la fin avec le compte de l'application, qui n'en a pas le droit. Les tests restent dans une transaction annulée. |
+| Scripts shell en échec dans les conteneurs | Fins de ligne Windows : `.gitattributes` impose LF. |
+| La Row-Level Security semble ne rien faire | PostgreSQL ne l'applique jamais au super-administrateur : elle ne se teste qu'avec un compte limité. |
+| Un lien vers la ligne d'un autre locataire passe | Les clés étrangères ignorent la Row-Level Security : le code vérifie que la ligne liée appartient au locataire courant. |
+| La Row-Level Security ne protège pas de tout | Elle arrête un oubli de filtre, pas une injection SQL (le compte peut réécrire le réglage du locataire) : ORM et requêtes paramétrées restent indispensables. Pas de point de sauvegarde manuel annulé après la sortie d'un locataire ; pas de partage de connexions « par transaction » sans revoir la transmission du locataire. |
+| gitleaks ne trouvait rien en CI | En mode « fichiers sélectionnés », il n'a rien à voir en CI : un second passage scanne tout l'historique, et affiche le nombre de commits scannés comme preuve. |
+| Conversations brutes de Claude Code inutilisables dans le dépôt | 50 Mo par mois, des fichiers jusqu'à 17 Mo, illisibles : archiver une version lisible. Les conversations d'un même dépôt sont réparties entre le dossier principal et les copies de travail (worktrees) : l'export doit lire les deux, et ne garder que la copie la plus complète. |
+| Claude a annoncé un ordre de revues inversé | Il résumait le skill de mémoire : lire le skill avant d'en annoncer les étapes. |
+| Claude a poussé du code après une simple question | Règle « une question n'est pas un accord ». |
+
+## 12. Ce qui n'est pas repris ici
+
+- **Ce qui est propre au métier du projet d'origine** : règles réglementaires du
+  secteur, contenu de la reprise de l'ancien logiciel, architecture à deux parties
+  (application installée chez le client et service central), décisions produit
+  (rôles, durées de session), description des écrans de la maquette, réserve d'idées
+  pour un futur site vitrine. Seuls les principes réutilisables en ont été tirés.
+- **Les préférences personnelles** gardées dans la mémoire de Claude sur le poste
+  (niveau d'explication, façon d'avancer). Dans un nouveau projet, le skill
+  d'accueil les redemande.
+- **Les conversations archivées** : non relues pour ce catalogue ; leurs leçons sont
+  déjà dans les documents ci-dessus.
+- **Le code lui-même** (réglages, outils de test, modèle multi-locataire) : les
+  modèles prêts à copier sont dans `modeles/`, leur mode d'emploi dans
+  `LISEZMOI.md`, qui liste aussi les fichiers de code à créer.
+
+## Sources d'inspiration
+
+Le projet d'origine a repris des idées de ces ressources publiques, réécrites avec
+ses mots ; merci à leurs auteurs pour leur travail et leur partage.
+
+- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : reformuler la demande,
+  reproduire un bug d'abord, tester le comportement, rubriques de la PR, opérations
+  relançables.
+- everything-claude-code d'affaan-m (licence MIT) : test qui échoue avant la
+  correction, cas limites, listes Django et PostgreSQL, vérifications finales,
+  relecture sans remarque valable.
+- Ponytail (`DietrichGebert/ponytail`, licence MIT) : échelle « moins de code », ce
+  qu'on ne retire jamais, un cas concret par remarque, trois niveaux de gravité.
+- thermo-nuclear-code-quality-review (Cursor, licence MIT) : relecture structurelle.
+- taste-skill de Leon Lin (`Leonxlnx/taste-skill`, licence MIT) : règles de design.
+- Série vidéo « How To Become a 10x AI-Native Developer » de @youraveragetechbro
+  (épisode 6) : la demande en trois parties.
+- Publications de @paigethepm, The SaaS Daddy et JPLoft : listes de mise en
+  production et de sécurité.

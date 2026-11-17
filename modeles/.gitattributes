@@ -1,0 +1,5 @@
+# Scripts shell toujours enregistrés et extraits avec des fins de ligne Unix
+# (LF) : ils tournent dans des conteneurs Linux et en CI, où une fin de ligne
+# Windows (CRLF) les fait échouer. Sous Windows, Git convertit sinon les fins
+# de ligne à l'extraction (core.autocrlf).
+*.sh text eol=lf

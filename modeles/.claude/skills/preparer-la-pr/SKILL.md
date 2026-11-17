@@ -1,0 +1,135 @@
+---
+name: preparer-la-pr
+description: À suivre pour préparer une pull request du projet, dès que le code et ses tests sont au vert. Simplification proposée avec un avis, revues, vérifications finales, raccourcis, cohérence des règles, puis description remplie à partir du modèle du dépôt. Rien n'est poussé ni ouvert sans accord.
+---
+
+# Préparer la PR
+
+## 1. Simplifier
+
+Dès que le code et ses tests sont écrits et au vert, avant toute revue et toute
+vérification finale : `/simplify` (intégré à Claude Code) vérifie la règle « moins
+de code » et **modifie** le code. Plus tard, il obligerait à refaire ce qui a été
+vérifié avant lui, en particulier une revue de sécurité.
+
+Le proposer à chaque PR, avec un avis :
+
+- **gain attendu** : nombre de lignes modifiées hors tests, migrations et
+  documentation ; code déjà resserré ou non (échelle « moins de code » suivie) ;
+  pistes probables ;
+- **coût** : le passage de `/simplify` lui-même. Relancer les tests ne coûte
+  presque rien ; une revue à refaire coûte cher (environ 100 000 tokens constatés
+  pour un `/security-review`) ;
+- **recommandation** : le lancer ou non, en une phrase.
+
+Ne le lancer qu'après accord. Relire ses changements : les commentaires qui
+expliquent un choix, les vérifications et les tests ne sont jamais retirés
+(`CLAUDE.md`, « Avant d'écrire du code »). Puis relancer les tests, mypy et les
+hooks avant les revues : une revue doit porter sur un code qui fonctionne.
+
+## 2. Revues
+
+Sur le code tel qu'il sortira de l'étape 1 : une revue faite avant une
+simplification serait à refaire. Dans cet ordre (décidé le 11/11/2026) : la
+relecture structurelle peut déplacer ou réorganiser du code, une revue de
+sécurité faite avant elle serait à refaire ; les corrections de sécurité, elles,
+sont en général petites et ne remettent pas la structure en cause.
+
+1. Relecture structurelle : évaluer si elle est utile. Elle l'est si la PR crée un
+   module, refond une partie existante, ou modifie plus d'environ 300 lignes hors
+   tests et migrations. **Proposer** à l'humain de la lancer, en indiquant le
+   critère rempli, les parties du code qui la justifient, et qu'elle consomme
+   davantage d'utilisation de Claude. Si aucun critère n'est rempli, le dire en une
+   ligne. Ne lancer le skill `relecture-structurelle` qu'après accord.
+2. Si la relecture structurelle a fait changer du code : proposer un second
+   `/simplify`, limité aux fichiers modifiés par ces changements, avec un avis
+   (comme à l'étape 1). Une réorganisation peut laisser des répétitions ; la revue
+   de sécurité, pas encore faite, n'est pas à refaire.
+3. `/security-review` si la PR touche une zone sensible : connexion, droits,
+   saisies, requêtes en base, fichiers, services extérieurs, montants, données
+   personnelles. En dernier, sur le code qui sera relu par l'humain.
+4. Corrections de sécurité : chacune prouvée par un test qui échoue avant la
+   correction (skill `corriger-un-bug`). Relire seulement les lignes qu'elles
+   changent, pas toute la PR. Jamais de `/simplify` après : il pourrait retirer une
+   protection, et la revue de sécurité serait à refaire.
+
+**Règle d'arrêt.** Une étape ne se relance que sur ce qui a changé depuis elle, et
+au plus un tour supplémentaire (le second `/simplify`, la relecture des corrections
+de sécurité). Ce tour n'est jamais déclenché automatiquement : il est proposé avec
+un avis et lancé après accord de l'humain. Si une correction en entraîne encore une
+autre, s'arrêter et le signaler dans la rubrique « Non vérifié / risques » de la
+PR : la relecture humaine tranche, elle reste le dernier filet (`CLAUDE.md`).
+
+## 3. Vérifications finales
+
+Après les revues, pour que leurs corrections soient vérifiées une seule fois.
+Lancer et noter le résultat (commande et extrait) :
+
+- `pre-commit run --all-files`, qui ne voit que les fichiers déjà suivis par Git :
+  pour les nouveaux fichiers, `pre-commit run --files <fichiers>` (constaté le
+  11/11/2026) ;
+- ruff, mypy et pytest pour les parties concernées (`backend/`, et tout autre projet Python du dépôt) ;
+- `makemigrations --check` si des modèles ont changé ;
+- eslint et le build pour `frontend/`, s'il est concerné.
+
+Corriger avant d'aller plus loin. Ne jamais désactiver une vérification pour passer.
+
+Toute vérification ajoutée ou modifiée par la PR (étape de CI, hook pre-commit, règle
+de lint, test de configuration) est prouvée par un essai qui échoue : un fichier piège
+ou une valeur fausse doit la faire passer au rouge, puis l'essai est retiré. Une
+vérification qui n'a jamais échoué n'est pas prouvée. L'essai et son résultat vont
+dans les scénarios de vérification de la PR.
+
+## 4. Contrôles
+
+- Les cases « Points d'attention pour le relecteur » du modèle
+  `.github/pull_request_template.md` : chacune vérifiée avant d'être cochée.
+- Raccourcis ajoutés : `git grep -n "RACCOURCI"` sur les fichiers modifiés, hors
+  `docs/archives/` (les conversations archivées citent le marqueur).
+- Liste de contrôle de l'étape en cours : les cases concernées sont satisfaites.
+- Une PR = un sujet : si la branche mélange plusieurs sujets, proposer de la découper.
+- Documentation (`CLAUDE.md`, « Documentation du projet ») : chaque décision prise
+  dans la PR est consignée dans le document que désigne l'index de
+  `docs/plan-et-decisions.md`, chaque tâche remise à plus tard dans la liste de
+  contrôle de l'étape concernée, le statut de l'étape à jour dans la feuille de
+  route. Rien ne vit seulement dans la description de la PR.
+- `docs/bienvenue.md` : si la PR est importante (même critère que la relecture
+  structurelle) ou change ce qu'un nouvel arrivant doit savoir, la mettre à jour dans
+  la PR elle-même, selon le mode d'emploi en tête du document : ajouter la PR à « Ce
+  qui a déjà été validé » et ajuster « Ce qui t'attend ». Ces changements n'arrivent
+  dans `main` qu'à la fusion, donc au bon moment.
+- Conversations avec Claude Code : si le membre a choisi de les archiver (mémoire de
+  Claude ; sinon lui demander), exporter celles de la branche avec le skill
+  `archiver-les-conversations`, les vérifier, et les committer à part dans la PR.
+- Jetons Claude Code : pour **tous** les membres, les compter avec le skill
+  `archiver-les-conversations` (section 5), et committer le fichier à part dans la PR.
+
+## 5. Description
+
+- **Lire** `.github/pull_request_template.md` et remplir chaque rubrique, sans en
+  recopier ni en supprimer : une rubrique sans objet porte « sans objet » et pourquoi.
+- Personnaliser la rubrique « Pour relire cette PR avec Claude Code » : le vrai nom
+  de la branche ; par où commencer (le commit ou le fichier qui donne la clé de la
+  PR) ; les vérifications que seul le relecteur peut faire (scénarios non cochés). Si
+  la personne qui relit découvre le projet ou y revient après une absence, ajouter une
+  étape : commencer par « Je me replonge dans le projet, fais-moi le point ».
+- Reprendre les éléments du plan validé : ce qui est touché, les choix, ce qui peut
+  casser, les scénarios de vérification avec leur preuve, les raccourcis, ce qui n'a
+  pas été vérifié.
+- Titre au format des commits, en français : `feat(reports): ajoute l'export PDF`.
+
+## 6. Publication
+
+- Présenter le titre et la description à l'humain.
+- Ne rien pousser et n'ouvrir aucune PR sans son accord explicite. Ne jamais fusionner,
+  ni activer la fusion automatique.
+- Rappeler à l'humain de choisir « Squash and merge » au moment de fusionner (GitHub
+  propose « Create a merge commit » par défaut).
+
+## Sources d'inspiration
+
+Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
+
+- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : rubriques de la description,
+  « sans objet » plutôt qu'une rubrique supprimée.
+- everything-claude-code d'affaan-m (licence MIT) : vérifications finales avant la PR.

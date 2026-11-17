@@ -1,0 +1,256 @@
+# CLAUDE.md — <à adapter : nom du projet>
+
+Ce fichier définit les règles que tout code de ce dépôt doit respecter.
+Lis-le entièrement avant toute modification. En cas de doute, demande avant d'agir.
+
+## Contexte
+
+<à adapter : en deux ou trois phrases, ce que fait le logiciel et pour qui.>
+Équipe de <à adapter : nombre> personnes, code majoritairement généré par IA : les
+règles ci-dessous compensent ce mode de travail et ne sont pas négociables.
+
+Le projet, ses grandes décisions, la feuille de route et l'index de tous les
+documents, avec le moment où lire chacun : @docs/plan-et-decisions.md
+Lis le document concerné avant de travailler sur son sujet.
+`docs/archives/` : documents historiques, à ne jamais utiliser comme référence.
+`docs/archives/conversations/` (conversations archivées) : lue seulement à la demande
+d'un membre, pour vérifier l'origine d'une décision.
+
+## Documentation du projet
+
+`docs/plan-et-decisions.md` est le point d'entrée : son index dit, pour chaque
+document, quand le lire et quand le mettre à jour. Pour trouver une information,
+partir de cet index.
+
+- Une décision va dans le document thématique que désigne l'index (architecture,
+  produit, outils, conformité, sécurité…), avec contexte, décision, conséquences et
+  date.
+  `plan-et-decisions.md` n'est modifié que si le projet, le positionnement, les
+  modules ou l'index changent, et pour tenir à jour le statut des étapes.
+- Une question pas encore tranchée va dans `docs/questions-ouvertes.md`, et en sort
+  une fois tranchée.
+- Ce qui est remis à plus tard va dans la liste de contrôle de l'étape concernée,
+  jamais seulement dans une description de PR ou une conversation.
+- `docs/bienvenue.md` décrit l'état du projet une fois la PR fusionnée : chaque PR
+  importante, ou qui change ce qu'un arrivant doit savoir, y ajoute son entrée.
+- Un problème dont la cause a demandé un diagnostic poussé (plusieurs pistes
+  essayées, une première explication fausse, ou cause toujours inconnue) est
+  consigné dans `docs/journal-des-problemes.md`, résolu ou non : à la fin du
+  diagnostic, Claude propose l'entrée.
+- Les conversations avec Claude Code, source des documents, sont archivées en
+  version lisible à chaque PR pour les membres qui l'ont choisi (skill
+  `archiver-les-conversations`).
+- Les jetons Claude Code utilisés pour le dépôt sont comptés à chaque PR, pour tous
+  les membres (`docs/consommation-ia/`, même skill).
+- Tout document modifié voit sa date « Dernière mise à jour » actualisée.
+
+## Ligne rouge produit
+
+<à adapter : ce que le logiciel ne doit jamais faire, même si on le lui demande.
+Exemple tiré du projet d'origine : « L'application ne formule jamais de
+recommandation d'investissement personnalisée. » Supprimer la rubrique s'il n'y en
+a pas.>
+Si une demande semble aller dans ce sens, arrête-toi et signale-le.
+
+## Architecture
+
+- <à adapter : les parties de l'application et ce que chacune a le droit de voir.>
+- Doit rester déployable en mode SaaS : tout tourne en Docker, toute la
+  configuration passe par variables d'environnement, aucune adresse codée en dur.
+- Deux parties distinctes communiquent uniquement par API, jamais par accès direct à
+  la base de l'autre.
+
+Stack : Python 3.12, Django + Django Ninja, PostgreSQL 17, React + TypeScript +
+Tailwind (Vite), file de tâches sur PostgreSQL (Procrastinate).
+<à adapter : versions à confirmer au démarrage (versions publiées depuis au moins
+deux semaines).>
+
+## Structure du dépôt
+
+```
+backend/         application (Django)
+frontend/        interface (React + TypeScript)
+docs/            plan et décisions, architecture, listes de contrôle
+docs/archives/   documents historiques, non normatifs
+.claude/skills/  procédures de travail pour Claude Code (voir « Procédures »)
+```
+
+<à adapter : ajouter les autres dossiers (second service, `legacy/` pour le code
+d'un logiciel repris…).>
+
+Dans chaque app Django, la logique métier vit dans `services/`.
+`api.py` et `tasks.py` restent minces et ne font qu'appeler les services.
+
+## Isolation des données (règle absolue)
+
+<à adapter : garder la partie « entre locataires » si une même installation sert
+plusieurs entreprises clientes (les « locataires ») ; sinon la supprimer, ainsi que
+les mentions de `tenant_id` dans les skills.>
+
+- Tout modèle contenant des données métier hérite du modèle de base multi-locataire
+  et porte un `tenant_id`.
+- Toute requête sur ces données passe par le manager filtré par locataire. Jamais de
+  `.objects.all()` non filtré sur une donnée métier.
+- La Row-Level Security PostgreSQL sert de seconde barrière, jamais de seule barrière.
+- Chaque nouvel endpoint a un test prouvant qu'un utilisateur du locataire A ne peut
+  ni lire ni modifier une donnée du locataire B.
+- Un service unique décide quelles données un utilisateur voit selon son rôle
+  (<à adapter : par exemple administrateur, tout ; utilisateur, ce qui lui est
+  confié>). Écrans, recherche, exports, notifications et documents l'appellent tous.
+- Chaque endpoint a des tests prouvant qu'un utilisateur ne lit ni ne modifie ce qui
+  est hors de sa portée. Hors de portée : 404, jamais 403.
+
+## Sécurité et données personnelles
+
+- Mesures de sécurité, risques connus et incidents : `docs/securite.md`. Un incident
+  (secret exposé, accès suspect, fuite de données) s'y inscrit aussitôt.
+- Aucune donnée réelle dans le dépôt, les fixtures, les logs ou les prompts.
+  Données de test générées avec Faker (<à adapter : locale, par exemple fr_FR>).
+- Aucun secret dans le code. Secrets dans `.env` (ignoré par Git), documentés
+  sans valeur réelle dans `.env.example`. Un secret absent fait refuser le
+  démarrage : jamais de valeur par défaut.
+- Ne jamais journaliser de donnée personnelle (nom, email, IBAN, revenus...).
+- Utiliser l'ORM Django. Si du SQL brut est indispensable, il est paramétré,
+  jamais construit par concaténation.
+- Toute écriture en plusieurs étapes se fait dans `transaction.atomic()`.
+- Les fiches modifiables par plusieurs utilisateurs portent un champ `version`
+  (verrouillage optimiste) : refuser l'enregistrement si la version a changé.
+- Toute consultation ou modification d'une donnée sensible (<à adapter : par
+  exemple un dossier client>) est tracée dans le journal d'audit.
+- Montants : toujours `Decimal`, jamais `float`. Dates et heures : toujours avec
+  leur fuseau horaire.
+- Une modification qui touche une zone sensible (connexion, droits, saisies,
+  requêtes en base, fichiers, services extérieurs, montants, données personnelles)
+  passe par `/security-review` avant la PR.
+
+## Interdits
+
+- Rendre un serveur local accessible depuis Internet (redirection de ports, ngrok,
+  tunnels...). Pour une démonstration : partage d'écran, ou l'environnement de
+  préproduction quand il existera.
+- Utiliser des données réelles, même « anonymisées », pour reproduire un bug :
+  recréer le cas avec des données fictives (Faker).
+- Envoyer une donnée client à une IA, quelle qu'elle soit.
+- Fusionner une PR, activer la fusion automatique ou pousser sur `main`. Une
+  relecture par IA complète la relecture humaine, elle ne la remplace pas.
+- Installer un plugin, un MCP, un skill extérieur ou une bibliothèque sans l'avoir
+  évalué avec la grille et les règles de `docs/outils.md`, et sans accord explicite.
+  Jamais un ensemble en bloc ; version figée.
+- Faire taire une vérification (`# noqa`, `# type: ignore`, `eslint-disable`,
+  `# nosemgrep`) sans commentaire qui justifie l'exception ; l'exception est
+  signalée dans la PR.
+
+## Avant d'écrire du code
+
+- Lire la tâche et le code concerné avant de proposer quoi que ce soit.
+- Est-ce nécessaire ? Sinon, réutiliser ce qui existe dans le projet, puis ce que
+  fournissent Django, React ou Python, puis une dépendance déjà installée. Écrire du
+  neuf en dernier. Jamais une nouvelle dépendance pour quelques lignes.
+- Rien de plus que demandé. Ce qui est volontairement laissé de côté est dit en une
+  ligne.
+- Ne jamais retirer pour faire court : validation des saisies, gestion des erreurs,
+  sécurité, accessibilité, `tenant_id` et filtrage par locataire,
+  `transaction.atomic()`, champ `version`, journal d'audit, commentaires,
+  annotations de type, tests.
+- Les choix faits (ce qui est laissé de côté, pourquoi du code neuf ou une
+  dépendance) sont documentés dans la PR.
+
+## Conventions de code
+
+- Identifiants (variables, fonctions, classes, tables) en anglais.
+  Commentaires et docstrings <à adapter : langue(s) de l'équipe>, une seule
+  langue par fichier. Messages de commit et documentation en <à adapter : langue>.
+- Python : annotations de type obligatoires, ruff pour le lint et le formatage, mypy.
+- Frontend : TypeScript strict, eslint, prettier.
+- Aucune nouvelle dépendance sans justification explicite dans la pull request.
+- Un fichier de code qui dépasse environ 800 lignes (hors migrations, tests et code
+  repris) est signalé, avec une proposition de découpage par sujet métier. Ne
+  jamais découper juste pour passer sous ce seuil, ni retirer un commentaire ou une
+  vérification pour gagner des lignes.
+- Raccourci volontaire : marqueur `RACCOURCI (avant <étape>) : <limite>`, mentionné
+  dans la PR. Jamais de raccourci sur ce que la rubrique « Avant d'écrire du code »
+  interdit de retirer.
+
+## Tests
+
+- Tests avec pytest, sur PostgreSQL, jamais sur une base simplifiée. Tout service a
+  ses tests.
+- Un test vérifie ce que fait le code, pas comment il le fait.
+- Un test qui échoue n'est jamais supprimé, affaibli ni désactivé : on corrige le
+  code, ou on explique dans la PR pourquoi le test était faux.
+- Corriger un bug : le reproduire d'abord, puis écrire le test qui échoue avant la
+  correction.
+
+## Reprise d'un logiciel existant
+
+<à adapter : supprimer la rubrique si le projet ne reprend pas un logiciel existant.>
+
+- `legacy/` contient le logiciel d'origine, en lecture seule : ne jamais l'exécuter
+  en production ni le modifier.
+- Sa logique est réécrite dans les `services/` des modules concernés, validée par des
+  tests de caractérisation : un même dossier fictif produit le même résultat que
+  l'original.
+- Les valeurs propres à un client de l'original (fournisseurs, seuils, modèles) ne
+  sont jamais codées en dur : ce sont des réglages.
+
+## Git
+
+- Ne jamais committer sur `main`. Une branche par tâche :
+  `feat/...`, `fix/...`, `chore/...`, `docs/...`
+- Commits petits et ciblés, messages en <à adapter : langue> :
+  `feat(reports): ajoute l'export PDF`
+- Une PR = un sujet : plusieurs petites PR plutôt qu'une grosse.
+- Toute fusion dans `main` passe par une pull request relue par un autre membre.
+
+## Façon de travailler
+
+- Si tu ne sais pas à qui tu parles (ta mémoire ne le dit pas), demande-le au début de
+  la conversation et suis le skill `accueillir-un-membre`.
+- Ne crée ni ne modifie aucun fichier sans avoir présenté ton plan et obtenu une
+  validation explicite. Une question (« est-ce qu'on peut… ? ») appelle une
+  explication, pas une modification ni un envoi (push, ouverture de PR) : attendre
+  un accord explicite.
+- Le plan commence par reformuler la demande en trois parties (tâche, contexte,
+  scénarios de vérification), en proposant les scénarios manquants, puis liste ce
+  qui sera touché (code, tests, configuration, documentation).
+- Quand tu confies une tâche (à un autre agent, ou pour plus tard), rédige-la selon
+  `docs/guide-prompting.md`.
+- Après une modification, lance le lint et les tests, et corrige avant de rendre la main.
+- Prouve ce que tu affirmes : la commande réellement lancée et un extrait du
+  résultat. Distingue ce qui est vérifié, déduit ou supposé. Lance toi-même les
+  vérifications possibles au lieu de les demander.
+- Termine chaque tâche par ce qui n'a pas été vérifié et les risques à connaître.
+- Explique les choix non évidents : l'équipe doit comprendre le code qu'elle livre.
+- Une erreur répétée deux fois appelle un contrôle automatique (structure du code,
+  type, règle ruff ou CI, test) plutôt qu'une phrase de plus dans ce fichier.
+  Propose ces leçons sans les appliquer seul, sans aucune donnée personnelle.
+- Une décision importante se consigne selon la rubrique « Documentation du projet ».
+- Relire de préférence dans une nouvelle conversation, pas dans celle qui a écrit
+  le code.
+
+## Procédures
+
+Quand la situation se présente, suivre le skill correspondant (`.claude/skills/`).
+Avant d'annoncer les étapes d'un skill (dans un plan, un bilan ou une proposition),
+le lire : jamais de mémoire, car un résumé de mémoire peut contredire le skill et
+se propager une fois le plan validé.
+
+| Quand... | Suivre |
+|---|---|
+| Accueillir quelqu'un qui découvre le projet ou revient | `accueillir-un-membre` |
+| Préparer une modification de code | `preparer-une-modification` |
+| Corriger un bug, ou diagnostiquer un problème qui résiste (outil, poste, CI) | `corriger-un-bug` |
+| Écrire ou modifier des tests | `ecrire-des-tests` |
+| Créer ou modifier une table | `modeliser-les-donnees` |
+| Relire une PR | `relire-une-pr` |
+| Relire la structure d'une PR importante (proposée avant chaque PR, lancée après accord) | `relecture-structurelle` |
+| Préparer une PR | `preparer-la-pr` |
+| Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
+| Compter ses jetons Claude Code (à chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
+| Commencer ou terminer une étape | `docs/listes-de-controle.md` |
+
+Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
+change, vérifier que l'autre reste cohérent.
+
+Plusieurs règles et procédures s'inspirent de ressources publiques : chaque skill et
+document concerné cite ses sources, et `docs/outils.md` recense les outils évalués.

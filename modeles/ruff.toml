@@ -1,0 +1,48 @@
+# Configuration ruff commune au dépôt.
+# legacy/ contient le code d'un logiciel repris, en lecture seule : il n'est ni analysé ni
+# reformaté, en local comme en CI.
+extend-exclude = ["legacy"]
+
+# Applique aussi l'exclusion quand un outil passe les fichiers un par un
+# (pre-commit, éditeur), et pas seulement quand on lance `ruff check .`.
+force-exclude = true
+
+# Version de Python du projet (CLAUDE.md : Python 3.12).
+target-version = "py312"
+
+# Dossiers qui contiennent le code du projet : les imports de nos apps
+# (accounts, config...) sont alors rangés à part de ceux de Django et
+# des autres bibliothèques.
+# <à adapter : un dossier par projet Python du dépôt>
+src = ["backend"]
+
+[lint]
+# En plus des règles par défaut de ruff :
+#   - S : règles de sécurité (mot de passe en dur, commande système construite
+#     à partir d'une saisie, désérialisation dangereuse...) ;
+#   - PGH004 : un `# noqa` doit nommer la règle qu'il fait taire (`# noqa: S105`),
+#     jamais un `# noqa` seul qui ferait taire toutes les alertes de la ligne ;
+#   - RUF100 : un `# noqa` qui ne fait plus taire aucune alerte est refusé ;
+#   - TID251 : imports interdits, listés plus bas.
+# Rappel (CLAUDE.md) : toute exception porte un commentaire qui la justifie et
+# est signalée dans la PR.
+extend-select = ["S", "PGH004", "RUF100", "TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+# Le code de l'application n'importe jamais rien des tests : ils contiennent des
+# outils qui affaiblissent volontairement la base (pannes provoquées, regard du
+# propriétaire), réservés aux tests (skill ecrire-des-tests, « Provoquer une
+# panne », règle 4). Levée dans les dossiers de tests (plus bas).
+"tests".msg = "le code de l'application n'importe rien de tests/ (skill ecrire-des-tests)"
+
+[lint.per-file-ignores]
+# S101 interdit `assert`, que Python supprime en mode optimisé : à raison dans le
+# code de l'application. pytest, lui, repose entièrement sur `assert` : la règle
+# est donc levée dans les dossiers de tests, et seulement là. TID251 aussi : les
+# tests importent leurs outils communs (tests/fake_tenant.py...).
+"**/tests/**" = ["S101", "TID251"]
+# RUF012 demande d'annoter les listes déclarées comme attributs de classe.
+# Les migrations sont écrites par Django (`makemigrations`) avec de telles
+# listes (`dependencies`, `operations`) et ne se modifient pas à la main : la
+# règle y est levée, et seulement là.
+"**/migrations/**" = ["RUF012"]

@@ -1,0 +1,165 @@
+# Listes de contrôle par étape
+
+Ce qui doit être vrai pour qu'une étape soit terminée. Les décisions et leurs raisons
+sont dans les autres documents (index dans `docs/plan-et-decisions.md`) ; ce document
+dit seulement comment vérifier qu'elles sont appliquées.
+
+Dernière mise à jour : JJ/MM/AAAA.
+
+## Mode d'emploi
+
+- Lire la liste de l'étape **au début** de l'étape, puis avant de la déclarer terminée.
+- Une étape se clôt par une PR `docs: clôture de l'étape ...` qui coche les cases,
+  chacune avec sa preuve (commande et résultat, lien vers la PR, capture d'écran).
+- Une case non cochée est soit traitée, soit **explicitement repoussée** à une étape
+  nommée, avec sa raison.
+- À chaque clôture, lister les raccourcis prévus pour l'étape suivante :
+  `git grep -n "RACCOURCI (avant <étape>)" -- ':!docs/archives'` (les conversations
+  archivées citent le marqueur sans être du code). Chacun est traité ou repoussé.
+
+## Mise en place
+
+- [ ] `CLAUDE.md` adapté au projet ; skills de `.claude/skills/` relus ; tableau
+      « Procédures » cohérent avec les skills présents.
+- [ ] Hooks pre-commit installés sur chaque poste (`pre-commit install`).
+- [ ] Double authentification activée pour tous les membres.
+- [ ] Alertes Dependabot activées sur le dépôt.
+- [ ] Documents de `docs/` adaptés (repères `<à adapter>` traités).
+
+## Étape 1 : préalables
+
+- [ ] CI en place ; chaque vérification prouvée par un essai qui échoue.
+- [ ] Backend initialisé : démarre dans Docker, se connecte à sa base, répond sur une
+      adresse de santé ; une variable d'environnement absente fait refuser le
+      démarrage.
+- [ ] Deux comptes de base : le propriétaire (migrations) et l'application (lignes
+      seulement) ; les tests tournent avec le compte de l'application.
+- [ ] Modèle d'utilisateur propre au projet créé avant la première migration des
+      utilisateurs.
+- [ ] Connexion, sessions et API fermée par défaut (seules quelques adresses
+      publiques, sans donnée, vérifiées par un test).
+- [ ] (Plusieurs locataires) Isolation : accès filtré qui échoue sans locataire
+      courant, écritures vérifiées, Row-Level Security sur chaque table métier, un
+      test qui échoue si une table l'oublie.
+- [ ] Un service unique de visibilité, et un outil de test qui crée un jeu de données
+      fictif complet en une ligne.
+- [ ] Journal d'audit : on ne fait qu'y ajouter des lignes, dans la même transaction
+      que l'action, sans donnée personnelle.
+
+## <à adapter : étapes fonctionnelles du projet>
+
+## Démarrage du frontend
+
+- [ ] Système de design défini une fois dans la configuration de Tailwind : couleurs
+      (une seule couleur d'accent), police, tailles, espacements, arrondis.
+- [ ] Base de composants choisie avec la grille de `docs/outils.md`.
+- [ ] npm audit dans la CI.
+- [ ] Règles eslint : pas de `any`, pas de conversion forcée non vérifiée, cas
+      exhaustifs, pas de `console.log` dans le code livré.
+- [ ] Schéma OpenAPI de l'API activé en développement seulement.
+- [ ] Types de l'interface générés depuis le schéma de l'API, ou autre vérification
+      des données reçues.
+- [ ] Accessibilité : contraste, usage complet au clavier, libellés clairs, texte de
+      remplacement, respect du réglage « réduire les animations ».
+- [ ] Pages « introuvable » et « erreur du serveur ».
+- [ ] Chaque écran gère ses quatre états : chargement, vide, erreur, normal.
+- [ ] Avertissement « votre session expire dans 5 minutes » avant la coupure.
+- [ ] Les requêtes automatiques (rafraîchissement périodique) ne prolongent pas la
+      session.
+- [ ] Jeton anti-falsification (CSRF) relu après chaque connexion et renvoyé dans
+      l'en-tête prévu.
+- [ ] Polices hébergées avec l'application, jamais chargées chez un tiers.
+- [ ] Jamais de lorem, de « TODO », de lien vide ni de donnée inventée à l'écran (les
+      données de démonstration viennent de Faker).
+- [ ] Boutons « verbe + objet », un seul bouton principal par vue ; erreurs de
+      formulaire sous le champ, au plus tard à l'envoi, jamais pendant la frappe.
+- [ ] Skills d'interface créés (concevoir un écran, vérifier dans l'application avec
+      des captures, écrire du TypeScript) et ajoutés à la table « Procédures » de
+      `CLAUDE.md`.
+
+## IA dans le produit (si le produit utilise un modèle d'IA)
+
+- [ ] Evals : un jeu de cas fixes rejoué à chaque changement de modèle ou de
+      consigne, avec les cas interdits par la ligne rouge produit.
+- [ ] Injection de prompt : sources traitées comme des données, format de réponse
+      fixe, réponse vérifiée avant affichage.
+- [ ] Repli : si l'IA ne répond pas, dernier résultat affiché avec sa date.
+- [ ] Limites : taille maximale par demande, plafond de dépenses chez le fournisseur
+      avec alerte.
+- [ ] Mention « Contenu généré par IA », avec date, modèle et sources.
+- [ ] Test : aucune donnée nominative dans les demandes envoyées à l'IA.
+
+## MVP stress-testé
+
+On y entre quand le parcours complet du prototype fonctionne.
+
+- [ ] Charge : gros jeu de données fictif (milliers d'enregistrements), plusieurs
+      utilisateurs simultanés, rafale d'essais de connexion ; outil de charge choisi
+      avec la grille.
+- [ ] Cas limites : saisies invalides, champs vides, montants extrêmes, deux
+      personnes sur la même fiche, réseau coupé en pleine saisie.
+- [ ] Sécurité : Semgrep et pip-audit sans alerte en suspens ; isolation prouvée sur
+      tous les endpoints.
+- [ ] Reprise après incident : une sauvegarde réellement restaurée sur une machine
+      vierge ; une mise à jour annulée avec succès.
+- [ ] Ménage : raccourcis « avant MVP » traités ou repoussés ; décision sur un seuil
+      minimal de couverture des tests.
+
+## Pré-commercialisation
+
+- [ ] Audit complet du dépôt, sur une branche dédiée, avant le test d'intrusion.
+- [ ] Test d'intrusion externe.
+- [ ] Analyse des images Docker.
+- [ ] Images Docker et hooks pre-commit figés par empreinte (digest, commit), plus
+      seulement par étiquette.
+- [ ] Mots de passe : hachage Argon2, 12 caractères minimum.
+- [ ] Relecture complète des réglages de production.
+- [ ] Liste des licences et des sous-traitants établie à partir de `docs/outils.md`.
+- [ ] Éléments de `docs/conformite.md` et de `docs/securite.md` couverts.
+
+## Avant le pilote
+
+- [ ] Préproduction : copie identique avec données fictives ; chaque version y est
+      essayée avant installation.
+- [ ] Plan de retour arrière, base de données comprise.
+- [ ] Surveillance de disponibilité.
+- [ ] Suivi des erreurs sans aucune donnée personnelle (filtrage vérifié par un test,
+      ou outil hébergé par nous), avec assez d'informations pour reproduire un bug
+      avec des données fictives.
+- [ ] HTTPS partout. Derrière un proxy : en-têtes de proxy réglés (HTTPS, adresse IP
+      du poste pour la limitation des essais), avec un proxy qui écrase ceux venant
+      du client.
+- [ ] Mode débogage et réglages HTTPS : configuration d'installation vérifiée.
+- [ ] Emails authentifiés : SPF, DKIM, DMARC.
+- [ ] Double authentification des utilisateurs.
+- [ ] Alerte à l'administrateur en cas de rafale d'échecs de connexion.
+- [ ] Journal d'audit consultable ; durée de conservation décidée ; purge à
+      l'échéance par le compte propriétaire.
+- [ ] Test de sécurité automatique de l'application en fonctionnement.
+- [ ] Pages légales, cookies (seul le cookie de session, sans bandeau, à confirmer),
+      droits des personnes.
+- [ ] Migrations lancées par une tâche à part, seule à recevoir le mot de passe du
+      compte propriétaire ; propriétaire non super-administrateur.
+- [ ] Raccourcis « avant pilote » traités ou repoussés.
+
+## Déploiement
+
+- [ ] Mises à jour des installations sans intervention manuelle.
+- [ ] (Plusieurs locataires) Partage de connexions à la base compatible avec la
+      transmission du locataire courant.
+- [ ] Raccourcis « avant déploiement » traités ou repoussés.
+
+## Application de bureau (si prévue)
+
+- [ ] Composants évalués avec la grille de `docs/outils.md`.
+- [ ] Analyse des dépendances dans la CI.
+- [ ] Audit de sécurité si du code propre à l'application de bureau s'ajoute.
+
+## Sources d'inspiration
+
+Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
+
+- @paigethepm, « Vibe code your app, yes. But… » : liste de mise en production.
+- The SaaS Daddy (republié par Drip N Tech) : liste de sécurité.
+- JPLoft (@jploftofficial) : carrousel sur le passage d'un prototype en production.
+- taste-skill de Leon Lin (`Leonxlnx/taste-skill`, licence MIT) : règles de design.

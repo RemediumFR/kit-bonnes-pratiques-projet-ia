@@ -1,0 +1,150 @@
+# Environnement de travail et outils
+
+Comptes, vérifications automatiques, outils et cycle de travail. Complète
+`docs/plan-et-decisions.md`.
+
+À lire avant de configurer l'environnement, de proposer un outil ou une dépendance,
+et quand la CI échoue. À mettre à jour ici, et non dans `docs/plan-et-decisions.md`,
+à chaque outil ou dépendance évalué (grille, tableau), changement de la CI ou de
+l'environnement, nouvelle limite de la CI constatée.
+
+Dernière mise à jour : JJ/MM/AAAA.
+
+## Environnement
+
+- **GitHub** : <à adapter : organisation, dépôt, plan (le plan gratuit ne permet pas
+  de protéger `main` sur un dépôt privé)>.
+- **Protection de `main`** : hook local `no-commit-to-branch` qui refuse les commits
+  sur `main`, en attendant une règle côté GitHub.
+- **Double authentification** obligatoire pour tous les membres.
+- **Hooks pre-commit** (`.pre-commit-config.yaml`) : no-commit-to-branch, gitleaks,
+  ruff, end-of-file-fixer, trailing-whitespace, check-yaml, check-added-large-files
+  (500 Ko).
+- **Intégration continue** (GitHub Actions, à chaque PR, `.github/workflows/ci.yml`) :
+  - les hooks pre-commit sur tout le dépôt, et gitleaks sur tout l'historique ;
+  - Semgrep, avec envoi de statistiques coupé (`--metrics=off`) ;
+  - pour le backend : mypy strict, pytest avec mesure de la couverture (affichée,
+    sans seuil), `makemigrations --check`, `check --deploy`, pip-audit, construction
+    de l'image Docker ;
+  - pour les scripts des skills : mypy strict et pytest (job `skills`). Un nouveau
+    skill avec des scripts Python s'ajoute à la variable `SKILL_DIR` du job ;
+  - npm audit arrivera avec le frontend.
+
+  ruff et mypy refusent les exceptions sans code précis ou devenues inutiles
+  (`ruff.toml` : PGH004, RUF100). La règle TID251 refuse que le code de
+  l'application importe quoi que ce soit des dossiers `tests/`. Une alerte bloque la
+  fusion, sauf exception justifiée dans la PR. Les alertes Dependabot de GitHub sont
+  activées.
+
+  Mise en place progressive : chaque vérification arrive dans la PR qui crée ce
+  qu'elle vérifie, et elle est prouvée par un essai qui échoue (skill
+  `preparer-la-pr`).
+- **Versions figées** : actions GitHub officielles uniquement, figées par empreinte
+  de commit ; outils installés en version figée. Dépendances Python figées dans
+  `uv.lock`, seulement des versions publiées depuis au moins deux semaines
+  (`exclude-newer` dans `pyproject.toml`, date avancée volontairement dans une PR
+  `chore`).
+- **Outils des postes** : <à adapter : éditeur, Git, Docker Desktop, Claude Code.>
+
+### Conversations avec Claude Code
+
+- **Sur le poste** : Claude Code enregistre chaque conversation dans
+  `~/.claude/projects/<dossier du dépôt>/<session>.jsonl`. Fichier brut, en clair,
+  propre au poste : il contient aussi le contenu des fichiers lus et les résultats
+  des commandes (risque décrit dans `docs/securite.md`). Durée de conservation :
+  réglage personnel `cleanupPeriodDays` dans `~/.claude/settings.json` (jamais dans
+  le dépôt).
+- **Dans le dépôt** : une version lisible (messages, réponses, commandes résumées,
+  sans résultats ni contenu de fichiers) dans `docs/archives/conversations/`, pour
+  les membres qui l'ont choisi, à chaque préparation de PR. Procédure et script :
+  skill `archiver-les-conversations`.
+- **Lecture** : archive non normative. Claude ne la lit qu'à la demande d'un membre :
+  `.claude/settings.json` fait demander l'autorisation (`ask`) pour
+  `docs/archives/conversations/`, et interdit (`deny`) les autres documents
+  d'archive. Limite : un nouveau sous-dossier ou un fichier non Markdown ajouté
+  dans `docs/archives/` n'est pas interdit automatiquement ; ajouter sa règle `deny`
+  en même temps.
+
+### Comptage des jetons Claude Code
+
+- Chaque membre compte, à chaque préparation de PR, les jetons utilisés pour ce dépôt
+  sur son poste (skill `archiver-les-conversations`, section 5). Résultat dans
+  `docs/consommation-ia/<prénom>.csv`, avec le prix de chaque jour
+  (`docs/consommation-ia/tarifs.csv`, relevé sur la page officielle des tarifs
+  d'Anthropic, daté). Le coût affiché est celui de l'API : hypothétique avec un
+  abonnement forfaitaire.
+- Réglage personnel conseillé : `"cleanupPeriodDays": 3650` dans
+  `~/.claude/settings.json`, pour garder les conversations sur le poste.
+- `.gitignore` ignore tous les fichiers `.csv` : seuls ceux de
+  `docs/consommation-ia/` sont autorisés, par une exception commentée.
+
+### Limites connues de la CI
+
+À consulter quand la CI échoue ou se comporte de façon inattendue.
+
+| Limite | Conséquence | Que faire |
+|---|---|---|
+| Semgrep télécharge ses règles à chaque passage : seule la version du programme est figée | Une PR peut passer au rouge sans changement de code | Lire dans le journal du job le nom de la règle. Faille réelle : corriger. Fausse alerte : `# nosemgrep: <règle>` avec un commentaire qui justifie, signalé dans la PR. |
+| ruff et Semgrep sont indépendants : seul `# noqa` est contrôlé (PGH004, RUF100) | Une alerte Semgrep peut être tue sans nom de règle ni justification | Le relecteur cherche `nosemgrep` dans le diff de chaque PR. |
+| En CI, gitleaks scanne l'historique de toutes les branches | Un secret présent sur n'importe quelle branche fait passer toutes les PR au rouge ; une fausse alerte aussi | Vrai secret : le changer immédiatement et prévenir l'équipe. Fausse alerte : ajouter son empreinte dans `.gitleaksignore`, avec la raison dans la PR. |
+| Le plan gratuit de GitHub ne bloque pas la fusion d'une PR rouge sur un dépôt privé | Rien n'empêche techniquement de fusionner malgré une alerte | Règle d'équipe : PR rouge, pas de fusion. |
+| Un hook qui corrige tout seul (ruff, fin de fichier, espaces) fait échouer le job | CI rouge pour un correctif trivial | Sur son poste : `pre-commit run --all-files`, committer, pousser ; puis `pre-commit install` si ce n'était pas fait. |
+| `pre-commit run --all-files` ne voit que les fichiers déjà suivis par Git | Un fichier neuf échappe aux hooks lancés à la main | `pre-commit run --files <fichiers>` pour les nouveaux fichiers. |
+| Semgrep lancé en local dans Docker sous Windows peut ne jamais finir : il parcourt tout le dossier partagé, environnements `.venv` compris | Commande sans fin, conteneur qui continue de tourner | Masquer chaque `.venv` au conteneur (`-v /src/<dossier>/.venv`) ; toujours `--rm` et `--name` ; vérifier à la fin qu'aucun conteneur ne reste. |
+| Versions figées, sans mise à jour automatique | Les corrections de failles des nouvelles versions ne nous profitent pas | Mise à jour manuelle dans une PR `chore`, version publiée depuis au moins deux semaines ; pour une action GitHub, empreinte vérifiée avec `git ls-remote`. |
+
+## Cycle de travail
+
+Le cycle complet, les commandes et la résolution des problèmes sont décrits dans
+`docs/guide-git.md`. La façon de rédiger une demande à Claude Code est décrite dans
+`docs/guide-prompting.md`.
+
+## Évaluer un outil avant de l'adopter
+
+Un plugin, un MCP ou un skill s'exécute avec accès au dépôt : il s'évalue comme une
+nouvelle dépendance. Avant toute proposition, Claude Code applique cette grille et
+présente le résultat ; rien n'est installé sans accord explicite.
+
+1. **Qui le publie ?** Dépôt officiel de l'éditeur annoncé ? Auteur identifiable ?
+2. **Licence** compatible avec un usage commercial ?
+3. **Ce qu'il fait concrètement** : quels fichiers lit-il, lesquels modifie-t-il ?
+4. **Exécution et réseau** : lance-t-il des commandes ? Envoie-t-il des données à un
+   service tiers ? Lesquelles ?
+5. **Maintenance** : activité récente, contributeurs, problèmes signalés. Une
+   popularité affichée (étoiles GitHub) ne prouve rien.
+6. **Doublon** : fait-il mieux qu'un outil déjà présent ?
+7. **Coût.**
+8. **Étapes concernées**, jusqu'au déploiement.
+9. **Décision** : adopter, tester sur une branche dédiée, ou rejeter ; l'inscrire
+   dans le tableau ci-dessous.
+
+Règles d'installation :
+
+- Jamais un ensemble d'outils en bloc : on ne reprend que l'élément utile.
+- Version figée, sans mise à jour automatique.
+- Skills : format Agent Skills (dossier `.claude/skills/`). Un skill extérieur est
+  lu, puis recopié à la main, seulement si sa licence le permet (MIT, Apache-2.0…),
+  avec son fichier de licence, son auteur, sa source et sa version. Sans licence ou
+  avec une licence restrictive, on écrit le nôtre avec nos mots.
+
+## Outils retenus et écartés
+
+Point de départ repris du projet d'origine : à réévaluer avec la grille au moment de
+les adopter (licences et versions à confirmer).
+
+| Outil | Source, licence | Statut | Quand | Raison |
+|---|---|---|---|---|
+| Règles S de ruff, Semgrep, pip-audit, npm audit, alertes Dependabot | Officiels, open source | Retenus | Dès la CI (npm audit : avec le frontend) | Failles dans le code et les dépendances |
+| pytest-cov | PyPI, MIT | Retenu | Avec le backend | Mesure de la couverture des tests |
+| psycopg 3 | LGPL-3.0, usage commercial permis sans modification | Retenu | Avec le backend | Pilote PostgreSQL recommandé par Django |
+| pytest-django | pytest-dev, BSD-3-Clause | Retenu | Avec le backend | Tester Django avec pytest |
+| django-stubs | typeddjango, MIT | Retenu | Avec le backend | Pour que mypy comprenne Django |
+| Faker | joke2k, MIT | Retenu | Avec le backend | Données de test fictives, générées sur place, sans appel réseau ; outil de test uniquement |
+| `/code-review`, `/security-review`, `/simplify` | Intégrés à Claude Code | Retenus | Dès le départ | À utiliser avant tout outil extérieur qui ferait la même chose ; moments d'utilisation dans `preparer-la-pr` et `relire-une-pr`. `/simplify` modifie le code : lancé seulement après accord. |
+| Format Agent Skills | Anthropic, Apache-2.0 | Adopté | Dès le départ | Procédures de travail dans `.claude/skills/` |
+| CLI `npx skills` | Vercel Labs, MIT | Écarté | — | Télémétrie activée par défaut ; inutile (copie manuelle) |
+| security-audit-skill | Cloudflare, MIT | À tester | Avant la pré-commercialisation | Audit complet du dépôt avant le test d'intrusion |
+| StackHawk, ZAP | StackHawk (payant) ; ZAP (Apache-2.0) | À comparer | Avant le pilote | Test de sécurité automatique de l'application en fonctionnement |
+| Locust | locustio, MIT | Candidat | MVP stress-testé | Tests de charge |
+| shadcn/ui | shadcn, MIT | À évaluer | Démarrage du frontend | Base de composants de l'interface |
+| <à adapter : outils propres au projet> | | | | |

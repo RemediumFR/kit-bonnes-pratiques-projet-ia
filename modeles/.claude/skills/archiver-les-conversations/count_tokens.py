@@ -1,0 +1,626 @@
+"""Compte les jetons Claude Code utilisés pour ce dépôt, et leur coût au tarif de l'API.
+
+Claude Code enregistre chaque conversation sur le poste
+(~/.claude/projects/<dossier>/<session>.jsonl, et celles des sous-agents dans
+<session>/subagents/). Chaque réponse du modèle y porte un bloc `usage` : jetons
+d'entrée, d'écriture dans le cache (5 minutes ou 1 heure), de lecture du cache et
+de sortie.
+
+Ce script additionne ces jetons pour toutes les conversations de ce dépôt sur ce
+poste (dossier principal et copies de travail), et les enregistre dans le fichier
+du membre (docs/consommation-ia/<prénom>.csv) : une ligne par conversation, jour
+(UTC), modèle, vitesse et palier de prix, avec le prix de chaque type de jeton en
+vigueur ce jour-là (docs/consommation-ia/tarifs.csv) et le coût qui en découle.
+
+Le coût est hypothétique : l'abonnement Claude Team est un forfait, il n'est pas
+facturé au jeton. Aucun contenu de conversation n'est recopié, seulement des
+nombres.
+
+Usage (depuis la racine du dépôt ou d'une copie de travail) :
+    python .claude/skills/archiver-les-conversations/count_tokens.py --member <Prénom>
+    python .claude/skills/archiver-les-conversations/count_tokens.py --summary
+
+Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+import unicodedata
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+from export_conversations import default_source_dirs
+
+# Types de jetons, dans l'ordre des colonnes, et leur nom dans les fichiers CSV.
+TOKEN_TYPES: dict[str, str] = {
+    "input": "entree",
+    "cache_write_5m": "ecriture_cache_5min",
+    "cache_write_1h": "ecriture_cache_1h",
+    "cache_read": "lecture_cache",
+    "output": "sortie",
+}
+PRICE_COLUMNS = [f"prix_{label}" for label in TOKEN_TYPES.values()]
+TOKEN_COLUMNS = [f"jetons_{label}" for label in TOKEN_TYPES.values()]
+
+RATES_FILE = "tarifs.csv"
+RATE_COLUMNS = [
+    "modele",
+    "vitesse",
+    "palier_au_dela_de",
+    "valable_depuis",
+    *PRICE_COLUMNS,
+    "releve_le",
+    "source",
+]
+USAGE_COLUMNS = [
+    "session",
+    "jour",
+    "modele",
+    "vitesse",
+    "palier_au_dela_de",
+    "requetes",
+    *TOKEN_COLUMNS,
+    *PRICE_COLUMNS,
+    "cout_usd",
+]
+SPEEDS = {"standard", "fast"}
+
+# Messages produits par Claude Code lui-même, sans appel au modèle (0 jeton).
+IGNORED_MODELS = {"<synthetic>"}
+
+MILLION = Decimal(1_000_000)
+# Coût enregistré au millionième de dollar : les prix sont donnés par million de
+# jetons, un arrondi au centime effacerait les petites conversations.
+COST_STEP = Decimal("0.000001")
+
+# Un prénom : des lettres, éventuellement séparées par une espace, une apostrophe
+# ou un tiret (« Jean-Luc », « D'Arcy »). Rien qui puisse former un chemin.
+MEMBER_NAME = re.compile(r"[^\W\d_]+(?:[ '’-][^\W\d_]+)*")
+
+
+class CountError(Exception):
+    """Erreur à afficher telle quelle : le comptage s'arrête sans rien écrire."""
+
+
+@dataclass(frozen=True)
+class Rate:
+    """Prix d'un modèle, en dollars par million de jetons, pour une période et
+    un palier (taille de la requête au-delà de laquelle il s'applique)."""
+
+    model: str
+    speed: str
+    threshold: int
+    # date.min quand la colonne est vide : « depuis le début ».
+    valid_from: date
+    prices: Mapping[str, Decimal]
+    # Prix tels qu'écrits dans tarifs.csv, recopiés à l'identique.
+    raw_prices: Mapping[str, str]
+
+
+@dataclass
+class Request:
+    """Une requête au modèle : où elle a été faite, quand, et ses jetons."""
+
+    session: str
+    day: date
+    model: str
+    speed: str
+    tokens: dict[str, int]
+    # Cache écrit sans le détail 5 minutes / 1 heure : compté au tarif d'une heure.
+    cache_split_assumed: bool = False
+
+
+@dataclass
+class ReadReport:
+    """Ce que la lecture des conversations a constaté, pour l'afficher."""
+
+    unreadable_lines: int = 0
+    requests: list[Request] = field(default_factory=list)
+
+    @property
+    def assumed_one_hour(self) -> int:
+        """Requêtes (une fois les doublons retirés) sans détail du cache."""
+        return sum(r.cache_split_assumed for r in self.requests)
+
+
+def member_file_name(member: str) -> str:
+    """Nom du fichier d'un membre : son prénom en minuscules, sans accent."""
+    name = member.strip()
+    if not MEMBER_NAME.fullmatch(name):
+        raise CountError(
+            f"Prénom invalide : « {member} ». Lettres seulement, avec au besoin "
+            "une espace, une apostrophe ou un tiret."
+        )
+    ascii_name = (
+        unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+    )
+    slug = re.sub(r"[^a-z]+", "-", ascii_name.lower()).strip("-")
+    if not slug or f"{slug}.csv" == RATES_FILE:
+        raise CountError(f"Prénom inutilisable comme nom de fichier : « {member} ».")
+    return f"{slug}.csv"
+
+
+def _read_csv(path: Path, columns: list[str]) -> list[dict[str, str]]:
+    """Lit un fichier CSV dont les colonnes doivent être exactement `columns`."""
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames != columns:
+            raise CountError(
+                f"{path} : colonnes inattendues {reader.fieldnames}, "
+                f"attendu {columns}. Fichier laissé tel quel."
+            )
+        rows = list(reader)
+    for line, row in enumerate(rows, start=2):
+        # Une ligne trop courte donne des valeurs None, une trop longue une clé
+        # None : csv ne le signale pas lui-même.
+        if None in row or None in row.values():
+            raise CountError(f"{path.name}, ligne {line} : nombre de colonnes faux.")
+    return rows
+
+
+def _decimal(value: str, where: str) -> Decimal:
+    try:
+        number = Decimal(value)
+    except InvalidOperation as error:
+        raise CountError(f"{where} : « {value} » n'est pas un nombre.") from error
+    if not number.is_finite() or number < 0:
+        raise CountError(f"{where} : « {value} » doit être un nombre positif ou nul.")
+    return number
+
+
+def _day(value: str, where: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise CountError(
+            f"{where} : date « {value} » invalide (AAAA-MM-JJ)."
+        ) from error
+
+
+def load_rates(path: Path) -> list[Rate]:
+    """Lit et vérifie la table des tarifs."""
+    if not path.is_file():
+        raise CountError(
+            f"Table des tarifs introuvable : {path}. Lancer le script depuis la "
+            "racine du dépôt, ou indiquer le dossier avec --dir."
+        )
+    rates: list[Rate] = []
+    seen: set[tuple[str, str, int, date]] = set()
+    for line, row in enumerate(_read_csv(path, RATE_COLUMNS), start=2):
+        where = f"{path.name}, ligne {line}"
+        model, speed = row["modele"].strip(), row["vitesse"].strip()
+        if not model or not row["source"].strip():
+            raise CountError(f"{where} : modèle et source obligatoires.")
+        if speed not in SPEEDS:
+            raise CountError(
+                f"{where} : vitesse « {speed} » inconnue {sorted(SPEEDS)}."
+            )
+        if not row["palier_au_dela_de"].isdigit():
+            raise CountError(
+                f"{where} : palier « {row['palier_au_dela_de']} » invalide."
+            )
+        threshold = int(row["palier_au_dela_de"])
+        valid_from = (
+            _day(row["valable_depuis"], where) if row["valable_depuis"] else date.min
+        )
+        _day(row["releve_le"], where)
+        key = (model, speed, threshold, valid_from)
+        if key in seen:
+            raise CountError(f"{where} : tarif en double pour {model}.")
+        seen.add(key)
+        raw = {
+            kind: row[f"prix_{label}"].strip() for kind, label in TOKEN_TYPES.items()
+        }
+        prices = {kind: _decimal(value, where) for kind, value in raw.items()}
+        rates.append(Rate(model, speed, threshold, valid_from, prices, raw))
+    if not rates:
+        raise CountError(f"{path} : aucun tarif.")
+    # Chaque période d'un modèle a un tarif de base (palier 0), valable pour
+    # toutes les tailles de requête.
+    for model, speed, _, valid_from in seen:
+        if (model, speed, 0, valid_from) not in seen:
+            since = "le début" if valid_from == date.min else valid_from
+            raise CountError(
+                f"{path.name} : {model} ({speed}, depuis {since}) "
+                "n'a pas de tarif de base (palier 0)."
+            )
+    return rates
+
+
+def find_rate(
+    rates: Iterable[Rate], model: str, speed: str, day: date, prompt_tokens: int
+) -> Rate:
+    """Tarif en vigueur ce jour-là pour ce modèle, au palier de la requête."""
+    candidates = [
+        r
+        for r in rates
+        if r.model == model and r.speed == speed and r.valid_from <= day
+    ]
+    if not candidates:
+        raise CountError(
+            f"Aucun tarif pour le modèle {model} (vitesse {speed}) au {day} : "
+            f"ajouter sa ligne dans {RATES_FILE}, d'après la page officielle des "
+            "tarifs d'Anthropic."
+        )
+    latest = max(r.valid_from for r in candidates)
+    period = [r for r in candidates if r.valid_from == latest]
+    # Un palier s'applique aux requêtes plus grandes que lui (« au-delà de ») ;
+    # le palier 0 s'applique à toutes.
+    return max(
+        (r for r in period if r.threshold == 0 or prompt_tokens > r.threshold),
+        key=lambda r: r.threshold,
+    )
+
+
+def _count(container: Mapping[str, Any], key: str, where: str) -> int:
+    value = container.get(key)
+    if value is None:
+        return 0
+    # bool est un int en Python : on l'écarte explicitement.
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    raise CountError(f"{where} : « {key} » vaut {value!r}, nombre attendu.")
+
+
+def _session_of(entry: Mapping[str, Any], path: Path, source: Path) -> str:
+    """Conversation d'origine d'une requête.
+
+    Une conversation copiée (« fork ») reprend les messages de l'originale avec
+    leur `sessionId` d'origine ; un sous-agent porte celui de sa conversation.
+    À défaut, on se fie à l'emplacement du fichier : `<session>.jsonl`, ou un
+    fichier rangé sous le dossier `<session>/` (sous-agents).
+    """
+    session = entry.get("sessionId")
+    if isinstance(session, str) and session:
+        return session
+    return path.relative_to(source).parts[0].removesuffix(".jsonl")
+
+
+def _request_from(
+    entry: Mapping[str, Any], path: Path, source: Path, where: str
+) -> Request | None:
+    message = entry.get("message")
+    usage = message.get("usage") if isinstance(message, dict) else None
+    if not isinstance(message, dict) or not isinstance(usage, dict):
+        return None
+    model = message.get("model")
+    if model in IGNORED_MODELS:
+        return None
+    if not isinstance(model, str) or not model:
+        raise CountError(f"{where} : modèle absent d'une réponse.")
+    try:
+        moment = datetime.fromisoformat(str(entry.get("timestamp", "")))
+    except ValueError as error:
+        raise CountError(f"{where} : horodatage illisible.") from error
+    if moment.tzinfo is None:
+        raise CountError(f"{where} : horodatage sans fuseau horaire.")
+
+    cache_total = _count(usage, "cache_creation_input_tokens", where)
+    detail = usage.get("cache_creation")
+    if isinstance(detail, dict):
+        five = _count(detail, "ephemeral_5m_input_tokens", where)
+        hour = _count(detail, "ephemeral_1h_input_tokens", where)
+        if five + hour != cache_total:
+            raise CountError(
+                f"{where} : le détail du cache ne correspond pas à son total ; le "
+                "format des conversations a peut-être changé."
+            )
+    else:
+        # Sans détail, on retient le cache d'une heure, le plus cher : le coût
+        # n'est jamais sous-estimé. Le nombre de cas est affiché.
+        five, hour = 0, cache_total
+
+    speed = usage.get("speed") or "standard"
+    return Request(
+        session=_session_of(entry, path, source),
+        day=moment.astimezone(UTC).date(),
+        model=model,
+        speed=str(speed),
+        tokens={
+            "input": _count(usage, "input_tokens", where),
+            "cache_write_5m": five,
+            "cache_write_1h": hour,
+            "cache_read": _count(usage, "cache_read_input_tokens", where),
+            "output": _count(usage, "output_tokens", where),
+        },
+        cache_split_assumed=not isinstance(detail, dict) and cache_total > 0,
+    )
+
+
+def _entries(path: Path, report: ReadReport) -> Iterator[tuple[int, dict[str, Any]]]:
+    """Lignes d'un fichier de conversation, avec leur numéro ; une ligne
+    illisible est comptée dans le rapport puis ignorée."""
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for number, raw in enumerate(handle, start=1):
+            try:
+                entry = json.loads(raw)
+            except json.JSONDecodeError:
+                report.unreadable_lines += 1
+                continue
+            if isinstance(entry, dict):
+                yield number, entry
+
+
+def read_requests(files: list[tuple[Path, Path]]) -> ReadReport:
+    """Lit toutes les requêtes des conversations, chacune comptée une seule fois.
+
+    `files` : couples (dossier de conversations, fichier), dans l'ordre de
+    lecture. Une réponse peut être écrite plusieurs fois (diffusion en continu,
+    ou copie d'une conversation) : l'identifiant du message et celui de la
+    requête la désignent ; on garde sa dernière version, la plus complète.
+    """
+    report = ReadReport()
+    unique: dict[tuple[str, ...], Request] = {}
+    for source, path in files:
+        for number, entry in _entries(path, report):
+            where = f"{path}, ligne {number}"
+            request = _request_from(entry, path, source, where)
+            if request is None:
+                continue
+            message_id = entry["message"].get("id")
+            key = (
+                (str(message_id), str(entry.get("requestId")))
+                if message_id
+                else (str(path), str(number))
+            )
+            unique[key] = request
+    report.requests = list(unique.values())
+    if files and not report.requests:
+        raise CountError(
+            "Aucune utilisation de jetons trouvée dans les conversations : le format "
+            "des fichiers de Claude Code a peut-être changé."
+        )
+    return report
+
+
+RowKey = tuple[str, date, str, str, int]
+
+
+def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str, str]]:
+    """Regroupe les requêtes par conversation, jour, modèle, vitesse et palier.
+
+    Une même ligne a un seul tarif : le jour fixe la période, et le palier fait
+    partie de la clé.
+    """
+    groups: dict[RowKey, tuple[Rate, list[Request]]] = {}
+    for request in requests:
+        prompt = sum(v for k, v in request.tokens.items() if k != "output")
+        rate = find_rate(rates, request.model, request.speed, request.day, prompt)
+        key = (
+            request.session,
+            request.day,
+            request.model,
+            request.speed,
+            rate.threshold,
+        )
+        groups.setdefault(key, (rate, []))[1].append(request)
+
+    rows = []
+    for (session, day, model, speed, threshold), (rate, members) in groups.items():
+        tokens: Counter[str] = Counter()
+        for request in members:
+            tokens.update(request.tokens)
+        cost = (
+            sum(
+                (Decimal(tokens[kind]) * rate.prices[kind] for kind in TOKEN_TYPES),
+                Decimal(0),
+            )
+            / MILLION
+        )
+        row = {
+            "session": session,
+            "jour": day.isoformat(),
+            "modele": model,
+            "vitesse": speed,
+            "palier_au_dela_de": str(threshold),
+            "requetes": str(len(members)),
+            "cout_usd": str(cost.quantize(COST_STEP, rounding=ROUND_HALF_UP)),
+        }
+        for kind, label in TOKEN_TYPES.items():
+            row[f"jetons_{label}"] = str(tokens[kind])
+            row[f"prix_{label}"] = rate.raw_prices[kind]
+        rows.append(row)
+    return rows
+
+
+def _read_usage(path: Path) -> list[dict[str, str]]:
+    """Lit le fichier d'un membre et vérifie chaque ligne dès la lecture : la
+    suite (fusion, tri, totaux) peut alors se fier aux valeurs."""
+    rows = _read_csv(path, USAGE_COLUMNS)
+    for line, row in enumerate(rows, start=2):
+        where = f"{path.name}, ligne {line}"
+        if not (row["session"] and row["modele"] and row["vitesse"]):
+            raise CountError(f"{where} : session, modèle et vitesse obligatoires.")
+        _day(row["jour"], where)
+        for column in ("palier_au_dela_de", "requetes", *TOKEN_COLUMNS):
+            if not row[column].isdigit():
+                raise CountError(f"{where} : « {row[column]} » n'est pas un entier.")
+        for column in (*PRICE_COLUMNS, "cout_usd"):
+            _decimal(row[column], where)
+    return rows
+
+
+def _tokens_of(rows: Iterable[dict[str, str]]) -> int:
+    """Total des jetons de lignes déjà vérifiées."""
+    return sum(int(row[column]) for row in rows for column in TOKEN_COLUMNS)
+
+
+def merge(
+    existing: list[dict[str, str]], fresh: list[dict[str, str]]
+) -> tuple[list[dict[str, str]], list[str], list[str]]:
+    """Fusionne le fichier déjà enregistré avec le comptage du poste.
+
+    - Une conversation absente du poste (historique effacé, ou faite sur un autre
+      poste) garde ses lignes telles quelles.
+    - Une conversation présente est recalculée, sauf si le nouveau total est plus
+      petit que l'ancien : une partie de son historique a disparu du poste, et
+      l'ancien comptage, plus complet, est gardé.
+
+    Renvoie les lignes, les conversations gardées faute d'historique, et celles
+    protégées parce que leur historique est incomplet.
+    """
+    old: dict[str, list[dict[str, str]]] = defaultdict(list)
+    new: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in existing:
+        old[row["session"]].append(row)
+    for row in fresh:
+        new[row["session"]].append(row)
+    rows: list[dict[str, str]] = []
+    kept: list[str] = []
+    protected: list[str] = []
+    for session in old.keys() | new.keys():
+        if session not in new:
+            kept.append(session)
+            rows.extend(old[session])
+        elif session in old and _tokens_of(old[session]) > _tokens_of(new[session]):
+            protected.append(session)
+            rows.extend(old[session])
+        else:
+            rows.extend(new[session])
+    rows.sort(
+        key=lambda r: (
+            r["jour"],
+            r["session"],
+            r["modele"],
+            r["vitesse"],
+            int(r["palier_au_dela_de"]),
+        )
+    )
+    return rows, sorted(kept), sorted(protected)
+
+
+def write_rows(path: Path, rows: list[dict[str, str]]) -> None:
+    """Écrit le fichier d'un coup : un fichier à moitié écrit n'est jamais laissé."""
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=USAGE_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    temporary.replace(path)
+
+
+def summarize(directory: Path) -> list[str]:
+    """Totaux par membre et par mois, à partir des fichiers de tous les membres."""
+    lines = []
+    grand_total = Decimal(0)
+    files = sorted(p for p in directory.glob("*.csv") if p.name != RATES_FILE)
+    if not files:
+        raise CountError(f"Aucun fichier de membre dans {directory}.")
+    for path in files:
+        months: dict[str, dict[str, Decimal]] = defaultdict(
+            lambda: defaultdict(Decimal)
+        )
+        for row in _read_usage(path):
+            month = months[row["jour"][:7]]
+            for column in ("requetes", *TOKEN_COLUMNS, "cout_usd"):
+                month[column] += Decimal(row[column])
+        lines.append(f"{path.stem} :")
+        for name, month in sorted(months.items()):
+            tokens = " ; ".join(
+                f"{column.removeprefix('jetons_')} {int(month[column]):,}"
+                for column in TOKEN_COLUMNS
+            )
+            lines.append(
+                f"  {name} : {int(month['requetes']):,} requêtes ; {tokens} ; "
+                f"{month['cout_usd']:.2f} $"
+            )
+            grand_total += month["cout_usd"]
+    lines.append(f"Coût hypothétique total, tous membres : {grand_total:.2f} $")
+    return lines
+
+
+def count_member(args: argparse.Namespace) -> None:
+    """Compte les jetons du poste et met à jour le fichier du membre."""
+    target = args.dir / member_file_name(args.member)
+    rates = load_rates(args.dir / RATES_FILE)
+    sources: list[Path] = args.source or default_source_dirs(
+        # Le script vit dans le dépôt : on part de son propre dossier.
+        Path(__file__).resolve().parent
+    )
+    if not sources:
+        raise CountError("Aucun dossier de conversations trouvé.")
+    for source in sources:
+        if not source.is_dir():
+            raise CountError(f"Dossier de conversations introuvable : {source}")
+    existing = _read_usage(target) if target.exists() else []
+
+    # Fichiers listés une seule fois : ceux qu'on affiche sont ceux qu'on lit.
+    files = [(s, p) for s in sources for p in sorted(s.rglob("*.jsonl"))]
+    # Affichés à chaque comptage : un dossier manquant se voit aussitôt.
+    print("Dossiers de conversations lus :")
+    for source in sources:
+        count = sum(1 for s, _ in files if s == source)
+        print(f"  {source} ({count} fichier(s))")
+    report = read_requests(files)
+    fresh = build_rows(report.requests, rates)
+    rows, kept, protected = merge(existing, fresh)
+    write_rows(target, rows)
+
+    tokens: Counter[str] = Counter()
+    for request in report.requests:
+        tokens.update(request.tokens)
+    cost = sum((Decimal(r["cout_usd"]) for r in rows), Decimal(0))
+    print(f"{len(report.requests):,} requêtes lues sur ce poste :")
+    for kind, label in TOKEN_TYPES.items():
+        print(f"  {label:<20} {tokens[kind]:>15,} jetons")
+    if report.unreadable_lines:
+        print(f"{report.unreadable_lines} ligne(s) illisible(s) ignorée(s).")
+    if report.assumed_one_hour:
+        print(
+            f"{report.assumed_one_hour} requête(s) sans détail du cache, "
+            "comptée(s) au tarif du cache d'une heure."
+        )
+    if kept:
+        print(f"{len(kept)} conversation(s) absente(s) du poste, lignes gardées.")
+    if protected:
+        print(
+            f"Historique incomplet sur le poste, ancien comptage gardé : "
+            f"{', '.join(protected)}"
+        )
+    print(f"{target} : {len(rows)} ligne(s), coût hypothétique {cost:.2f} $")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--member", help="prénom du membre dont on compte les jetons")
+    action.add_argument(
+        "--summary", action="store_true", help="totaux par membre et par mois"
+    )
+    parser.add_argument(
+        "--dir",
+        type=Path,
+        default=Path("docs") / "consommation-ia",
+        help="dossier des tarifs et des comptages (par défaut : docs/consommation-ia)",
+    )
+    parser.add_argument(
+        "--source",
+        type=Path,
+        action="append",
+        help="dossier des conversations (par défaut : ceux de ce dépôt)",
+    )
+    args = parser.parse_args(argv)
+    try:
+        if args.summary:
+            print("\n".join(summarize(args.dir)))
+        else:
+            count_member(args)
+    except (CountError, RuntimeError, OSError) as error:
+        # RuntimeError : dépôt Git introuvable (default_source_dirs).
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,74 @@
+# Sécurité
+
+Mesures techniques de sécurité, risques connus des postes de travail, incidents de
+sécurité. Complète `docs/plan-et-decisions.md`. Les obligations légales sont dans
+`docs/conformite.md` ; les règles de sécurité du code sont dans `CLAUDE.md`
+(« Sécurité et données personnelles »).
+
+À lire avant de toucher une zone sensible (connexion, droits, saisies, requêtes en
+base, fichiers, services extérieurs, montants, données personnelles, secrets : la
+liste qui impose `/security-review` dans `CLAUDE.md`), et **tout de suite** en cas
+d'incident (secret exposé, accès suspect, fuite de données). À mettre à jour à chaque
+mesure décidée ou mise en place, risque identifié, incident ouvert ou clos.
+
+Frontière avec `docs/conformite.md` : quand la loi impose une mesure de sécurité,
+l'obligation est décrite là-bas et sa mise en œuvre technique ici, chacune renvoyant
+à l'autre.
+
+Dernière mise à jour : JJ/MM/AAAA.
+
+## En cas d'incident
+
+- **Secret exposé** (`.env` poussé sur GitHub, clé collée dans un message…) : le
+  changer immédiatement (le retirer de l'historique ne suffit pas), prévenir
+  l'équipe (`docs/guide-git.md`, « En cas de problème »), puis l'inscrire ci-dessous
+  dans « Incident en cours ».
+- **Fuite de données personnelles** : l'obligation de notification relève du RGPD
+  (`docs/conformite.md`) ; l'inscrire aussi ci-dessous.
+- Une entrée d'incident donne : la date, ce qui a été exposé (jamais la valeur du
+  secret ni la donnée elle-même), ce qui a été fait, qui doit encore agir, le statut.
+  Une fois clos, l'incident passe dans « Incidents clos ».
+
+## Incident en cours
+
+Aucun.
+
+## Mesures en place
+
+Choix et raisons : `docs/architecture.md` ; décisions produit :
+`docs/decisions-produit.md`. Chaque mesure dit quel test la vérifie.
+
+| Domaine | Mesure | Vérifiée par |
+|---|---|---|
+| <à adapter : par exemple isolation des données, compte de la base, accès à l'API, connexion, sessions, mots de passe, journal d'audit> | | |
+
+Limites connues : <à adapter : raccourcis en place (marqueurs `RACCOURCI`), ce que
+le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
+
+### Risques connus
+
+| Risque | Ce qui pourrait arriver | Conduite à tenir |
+|---|---|---|
+| <à adapter : risques relevés par les revues de sécurité, sous le seuil d'une correction> | | |
+
+## Mesures à mettre en place avant le premier client
+
+- OWASP Top 10, chiffrement, sauvegardes testées, analyse des dépendances et du code
+  dans la CI (`docs/outils.md`), test d'intrusion externe.
+
+## Risques connus des postes de travail
+
+- **Conversations avec Claude Code enregistrées en clair** : chaque conversation est
+  gardée sur le poste, non chiffrée, avec tout ce que Claude a lu ou affiché
+  (contenu de fichiers, `.env` compris s'il le lit, résultats de commandes).
+  Protection : les droits du compte de l'ordinateur. Leur version lisible archivée
+  dans le dépôt écarte les résultats et les contenus de fichiers, et passe gitleaks
+  et une recherche de données personnelles avant chaque commit (skill
+  `archiver-les-conversations`). Pistes : interdire à Claude de lire les `.env`,
+  chiffrer les disques des postes.
+- **Données client** : la règle « aucune donnée client dans une conversation avec une
+  IA » (`CLAUDE.md`) protège aussi les archives de conversations.
+
+## Incidents clos
+
+Aucun pour l'instant.

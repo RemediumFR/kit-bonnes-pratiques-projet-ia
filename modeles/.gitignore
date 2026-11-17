@@ -1,0 +1,107 @@
+# =============================================================================
+# Secrets et configuration locale
+# =============================================================================
+# Les secrets vivent dans .env, jamais dans Git. Seul le modèle est versionné.
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+
+# =============================================================================
+# Données locales
+# =============================================================================
+# Protection contre l'ajout accidentel de données (potentiellement nominatives).
+# Les données de test sont générées par Faker, jamais committées sous forme d'export.
+data/
+media/
+uploads/
+*.sql
+*.dump
+*.backup
+*.sqlite3
+*.db
+*.csv
+*.xlsx
+*.xls
+*.ods
+# Les migrations SQL éventuelles devront être réautorisées explicitement ici.
+# Exception (12/11/2026) : comptage des jetons Claude Code de l'équipe, des nombres
+# sans contenu ni donnée client (skill archiver-les-conversations, section 5).
+# Seulement ce dossier, sans ses sous-dossiers : « * » ne traverse pas les « / ».
+!docs/consommation-ia/*.csv
+
+# =============================================================================
+# Python
+# =============================================================================
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+ENV/
+
+# Paquetage
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
+
+# Tests, couverture, outils d'analyse
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+.hypothesis/
+
+# Django
+staticfiles/
+*.log
+
+# =============================================================================
+# Node / Vite / React
+# =============================================================================
+node_modules/
+.vite/
+*.tsbuildinfo
+.eslintcache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# =============================================================================
+# IDE et éditeurs
+# =============================================================================
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# =============================================================================
+# Système d'exploitation
+# =============================================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/

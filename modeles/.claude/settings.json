@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./docs/archives/*.md)"
+    ],
+    "ask": [
+      "Read(./docs/archives/conversations/**)"
+    ]
+  }
+}

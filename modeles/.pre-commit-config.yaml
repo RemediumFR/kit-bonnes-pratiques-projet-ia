@@ -1,0 +1,60 @@
+# Vérifications exécutées automatiquement à chaque commit.
+# Installation (une fois par poste) :
+#     pip install pre-commit
+#     pre-commit install
+# Lancer sur tout le dépôt : pre-commit run --all-files
+#
+# <à adapter : exclusions ^legacy/ à retirer si le projet ne reprend pas le
+# code d'un logiciel existant>
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # Interdit de committer directement sur main : tout passe par une PR.
+      - id: no-commit-to-branch
+        args: [--branch, main]
+      - id: check-yaml
+      # legacy/ (code d'un logiciel repris) est en lecture seule : on ne le modifie pas.
+      - id: end-of-file-fixer
+        exclude: ^legacy/
+      - id: trailing-whitespace
+        exclude: ^legacy/
+      # Bloque les gros fichiers (exports, dumps...) au-delà de 500 Ko.
+      - id: check-added-large-files
+        args: [--maxkb=500]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.0
+    hooks:
+      # Lint (avec corrections automatiques), puis formatage.
+      # legacy/ (code d'un logiciel repris) est en lecture seule : on ne le reformate pas.
+      - id: ruff-check
+        args: [--fix]
+        exclude: ^legacy/
+      - id: ruff-format
+        exclude: ^legacy/
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      # Détecte les secrets (mots de passe, clés d'API...) avant le commit.
+      # Ne regarde que les fichiers sélectionnés pour le commit (--staged) :
+      # utile sur les postes, inopérant en CI où rien n'est sélectionné.
+      - id: gitleaks
+
+      # Même outil, même version, pour la CI : scanne tout l'historique du
+      # dépôt, y compris un secret ajouté puis retiré dans un commit suivant.
+      # Étape « manual » : ne tourne jamais au commit, seulement sur demande
+      # (pre-commit run --hook-stage manual gitleaks-historique).
+      - id: gitleaks
+        alias: gitleaks-historique
+        name: Detect hardcoded secrets (tout l'historique)
+        entry: gitleaks git --redact --verbose
+        stages: [manual]
+        # Tourne même si aucun fichier n'est sélectionné : sans cela,
+        # pre-commit sauterait le hook en CI (« no files to check »).
+        always_run: true
+        # Affiche le nombre de commits scannés, même quand tout va bien : la
+        # preuve dans le journal de la CI que le scan a réellement eu lieu.
+        verbose: true

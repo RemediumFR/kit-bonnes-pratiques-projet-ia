@@ -1,0 +1,12 @@
+# Fichiers que Semgrep n'analyse pas.
+# Ce fichier remplace la liste par défaut de Semgrep : tout ce qui doit être
+# ignoré est listé ici.
+
+# Fichiers déjà ignorés par Git (environnements virtuels, caches, node_modules...).
+:include .gitignore
+
+# Code d'un logiciel repris, en lecture seule : sa logique est réécrite dans services/,
+# il n'est jamais corrigé sur place.
+# La barre initiale limite l'exclusion au dossier legacy/ de la racine : sans
+# elle, tout dossier nommé legacy, à n'importe quelle profondeur, serait ignoré.
+/legacy/
