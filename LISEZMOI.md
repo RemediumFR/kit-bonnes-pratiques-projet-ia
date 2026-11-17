@@ -13,6 +13,7 @@ Dernière mise à jour : 17/11/2026.
 | `modeles/` | Les fichiers prêts à copier à la racine du nouveau dépôt : règles pour Claude, procédures (skills), configuration, CI, documents. |
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `LISEZMOI.md` | Ce mode d'emploi. |
+| `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, noms propres, inventaire, repères. |
 
 **Statut.** Le kit est mis à jour en trois lots à partir de l'état du projet
 d'origine au 17/11/2026. Le lot 1 (tronc commun et catalogue) et le lot 2 (backend
