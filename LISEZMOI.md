@@ -161,10 +161,6 @@ que le module n'est pas là, retirer le renvoi ou le garder comme rappel.
 feuille de route, le contenu de ses documents. La liste complète, avec les raisons,
 est dans `INVENTAIRE.md`, section 4.
 
-**En attente.** La section « Publication » du skill `preparer-la-pr` est une version
-courte : l'ordre de publication définitif est en cours de réécriture dans le projet
-d'origine (`INVENTAIRE.md`, sections 8 et 10).
-
 ## Origine
 
 Les règles et procédures s'inspirent de ressources publiques, citées dans chaque

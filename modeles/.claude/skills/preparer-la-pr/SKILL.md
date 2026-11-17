@@ -137,35 +137,60 @@ dans les scénarios de vérification de la PR.
 
 ## 6. Publication
 
-> **Section en attente.** L'ordre de publication est en cours de réécriture dans le
-> projet d'origine (`INVENTAIRE.md` du kit, section 8). Ce qui suit est la version
-> courte du tronc commun, à remplacer quand la version définitive sera importée.
+L'ordre complet, de la demande d'accord au second envoi. C'est le seul endroit qui
+le donne : `CLAUDE.md`, `docs/guide-git.md` et les skills des modules y renvoient.
+Les étapes marquées d'un module ne valent que si ce module est installé ; leur
+détail est dans le skill du module, leur place dans l'ordre est ici.
 
-1. **Demande d'accord** : présenter le titre, la description et le texte prévu pour
-   `docs/bienvenue.md` (section 4). Ne rien pousser et n'ouvrir aucune PR sans
-   accord explicite. Ne jamais fusionner, ni activer la fusion automatique.
-   Rappeler à l'humain de choisir « Squash and merge » au moment de fusionner
-   (GitHub propose « Create a merge commit » par défaut).
-2. **Un seul accord couvre toute la suite**, dans cet ordre, pour éviter un second
+Avec le module « mode boosté », l'ordre de l'étape 3 reste le même ; les différences
+(pas de demande d'accord, contrôle de la pile juste avant l'envoi, renommage en fin
+de chaîne) sont dans le skill `travailler-en-mode-booste`, et nulle part ailleurs.
+
+1. **Contrôle de la pile, juste avant de demander l'accord** (module « PR
+   empilées »). Après un `git fetch`, le contrôle dit où est le haut de la pile sur
+   GitHub et si la branche est posée dessus ; sa sortie est recopiée dans la
+   demande d'accord. Si la branche n'est pas en haut de la pile, ne pas demander
+   l'accord d'envoyer : proposer de la reposer, puis relancer les tests et le
+   contrôle. Si le contrôle n'a pas pu se faire, jamais de demande d'accord sans
+   lui. Une branche préparée hors du haut de la pile ne se voit sinon qu'après
+   l'ouverture, d'où une repose, un envoi forcé et un conflit dans
+   `docs/bienvenue.md`.
+2. **Demande d'accord** : présenter le titre, la description, la sortie du contrôle
+   s'il y en a un, et le texte prévu pour `docs/bienvenue.md` (section 4). Ne rien
+   pousser et n'ouvrir aucune PR sans accord explicite. Ne jamais fusionner, ni
+   activer la fusion automatique. Rappeler à l'humain de choisir « Squash and
+   merge » au moment de fusionner (GitHub propose « Create a merge commit » par
+   défaut).
+3. **Un seul accord couvre toute la suite**, dans cet ordre, pour éviter un second
    échange :
    1. envoi de la branche (`git push -u origin <branche>` au premier envoi) ;
-   2. ouverture de la PR ;
+   2. ouverture de la PR, qui vise `main`, ou la branche du haut de la pile si
+      l'équipe empile ses PR ;
    3. renommage de la conversation : « PR #N : sujet », sujet en minuscules
       (exemple : « PR #19 : export PDF des rapports »). On retrouve ainsi la
-      conversation d'une PR dans la liste des sessions. Si la conversation porte
-      déjà une PR, ajouter le nouveau numéro et le nouveau sujet à la suite ;
-      mieux, un nouveau sujet s'ouvre dans une nouvelle conversation
-      (`docs/guide-prompting.md`, « Une conversation par sujet ») ;
-   4. `docs/bienvenue.md` : la ligne préparée en section 4, avec le vrai numéro,
+      conversation d'une PR dans la liste des sessions, et l'export qui suit porte
+      ce nom. Si la conversation porte déjà une PR, ajouter le nouveau numéro et le
+      nouveau sujet à la suite, dans l'ordre d'ouverture (« PR #19, #38 : export
+      PDF, nommage des conversations ») ; mieux, un nouveau sujet s'ouvre dans une
+      nouvelle conversation (`docs/guide-prompting.md`, « Une conversation par
+      sujet ») ;
+   4. archive des conversations, si le membre les archive, avec sa vérification
+      (module « conversations et jetons », skill `archiver-les-conversations`),
+      dans un commit à part ;
+   5. comptage des jetons pour tous les membres (même module, même skill), dans un
+      commit à part ;
+   6. `docs/bienvenue.md` : la ligne préparée en section 4, avec le vrai numéro,
       dans un commit à part (`docs: ajoute la PR #N à bienvenue.md`) ;
-   5. second envoi (`git push`, normal).
+   7. second envoi (`git push`, normal).
 
-Les modules complètent cet ordre, chacun à sa place : contrôle de la pile avant la
-demande d'accord (module « PR empilées ») ; archive des conversations et comptage
-des jetons entre le renommage et `docs/bienvenue.md`, chacun dans son commit
-(module « conversations et jetons ») ; forme imposée des commandes d'envoi (module
-« garde-fous de Claude Code ») ; envoi sans demande d'accord sur un plan validé
-(module « mode boosté »).
+   Avec le module « garde-fous de Claude Code », chaque envoi et l'ouverture de la
+   PR se lancent seuls, sur une ligne simple, la description passant par
+   `--body-file <fichier>` : le hook de garde refuse toute autre forme.
+
+   S'arrêter et demander seulement si la vérification des données personnelles de
+   l'archive affiche une valeur inconnue, ou si le contrôle des autres PR refuse
+   l'archive. Un seul export par PR, après son ouverture : il contient la
+   conversation jusqu'à l'ouverture.
 
 ## Sources d'inspiration
 

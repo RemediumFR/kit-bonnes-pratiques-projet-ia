@@ -289,7 +289,7 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
 |---|---|
 | Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | écrite dans le projet d'origine (sa PR #74) et importée au lot 1 |
 | Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | à corriger |
-| Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | réécriture en cours dans le projet d'origine ; le kit porte une version courte marquée « en attente » (section 10) |
+| Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | tranché dans le projet d'origine (sa PR #75, ouverte, pas encore fusionnée) : l'ordre n'est écrit que dans la préparation de la PR, le mode boosté ne garde que ses différences ; importé au lot 1 |
 | Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | correction en cours dans la source, pas encore committée |
 
 ## 9. Scénarios de vérification de la mise à jour
@@ -317,7 +317,7 @@ précisions :
 |---|---|
 | skill `accueillir-un-membre` | noté « rien » en section 3, mais modifié : il s'appuie désormais sur les rubriques de la nouvelle page d'accueil |
 | skills `corriger-un-bug`, `relecture-structurelle` | comparés à la source : rien à reprendre |
-| skill `preparer-la-pr`, section « Publication » | **reportée** : l'ordre de publication est en cours de réécriture dans le projet d'origine. Le kit porte une version courte (accord, envoi, ouverture, renommage, page d'accueil, second envoi), marquée « en attente », à remplacer par la version définitive |
+| skill `preparer-la-pr`, section « Publication » | importée de la PR #75 du projet d'origine (commit `5065dce`, PR ouverte, pas encore fusionnée : à recomparer si sa relecture la change). L'ordre complet est dans le tronc commun, les étapes des modules marquées comme telles. **Reporté** au lot 3 : le détail du contrôle de la pile (commande, codes de sortie) et la forme imposée des envois, avec leurs modules |
 | skill `preparer-une-modification` | base de la branche et vérification du logiciel repris : renvois courts ; le détail (contrôle de la pile, méthode de vérification) est **reporté** aux modules « PR empilées » et « reprise d'un logiciel existant » (lot 3) |
 | `docs/guide-prompting.md` | les chiffres de l'audit des jetons et les quatre lignes du registre des erreurs ne sont pas repris (section 4) ; deux lignes d'exemple généralisées |
 | `docs/guide-git.md` | « PR empilées » : inchangée, **reportée** au lot 3 |
