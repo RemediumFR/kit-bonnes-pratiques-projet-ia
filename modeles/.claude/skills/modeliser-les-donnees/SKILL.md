@@ -10,11 +10,14 @@ Parcourir chaque point, l'annoncer dans le plan, puis le reprendre dans la rubri
 
 ## Isolation et traçabilité
 
-- (Plusieurs locataires) Le modèle hérite du modèle de base multi-locataire et porte
-  un `tenant_id`.
+- (Plusieurs locataires) Le modèle hérite du modèle de base multi-locataire
+  (`TenantScopedModel`, `tenants/models.py`) et porte un `tenant_id`.
 - Les requêtes passent par le manager filtré par locataire ; jamais de
   `.objects.all()` non filtré.
-- La politique de Row-Level Security PostgreSQL couvre la nouvelle table.
+- La politique de Row-Level Security PostgreSQL couvre la nouvelle table :
+  `tenant_row_security("<app>_<table>")` dans la migration qui la crée
+  (`tenants/row_security.py`) ; sinon `tests/tenants/test_row_level_security.py`
+  échoue.
 - Fiche modifiable par plusieurs utilisateurs : champ `version` (verrouillage
   optimiste).
 - Consultation et modification d'une donnée sensible (`CLAUDE.md`) : inscrites au

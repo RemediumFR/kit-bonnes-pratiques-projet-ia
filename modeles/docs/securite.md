@@ -42,6 +42,7 @@ Choix et raisons : `docs/architecture.md` ; décisions produit :
 |---|---|---|
 | <à adapter : par exemple isolation des données, compte de la base, accès à l'API, connexion, sessions, mots de passe, journal d'audit> | | |
 | Compte de la base (module backend) | L'application se connecte avec un compte qui ne peut que lire et écrire des lignes ; le propriétaire des tables ne sert qu'aux migrations | `backend/tests/test_database.py` |
+| Isolation entre locataires (module « plusieurs entreprises clientes ») | Données lues et écrites seulement dans le locataire courant, par le code (manager filtré, écritures vérifiées) puis par la base (Row-Level Security sur chaque table de données métier) | `backend/tests/tenants/` |
 | Journal du serveur de base (module backend) | Ni texte ni détail des requêtes refusées (`log_min_error_statement=panic`, `log_error_verbosity=terse`) : une saisie refusée n'y laisse pas ses valeurs | `backend/tests/test_database.py` |
 
 Limites connues : <à adapter : raccourcis en place (marqueurs `RACCOURCI`), ce que
@@ -52,6 +53,9 @@ le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
 | Risque | Ce qui pourrait arriver | Conduite à tenir |
 |---|---|---|
 | <à adapter : risques relevés par les revues de sécurité, sous le seuil d'une correction> | | |
+| Row-Level Security (module « plusieurs entreprises clientes ») : elle arrête un oubli de filtre, pas une injection SQL | Le compte de l'application peut réécrire lui-même le réglage du locataire courant : une injection SQL pourrait choisir un autre locataire. | Jamais de SQL construit par concaténation (`CLAUDE.md`) ; l'ORM et les requêtes paramétrées restent la protection contre l'injection. |
+| Row-Level Security : point de sauvegarde manuel annulé après la sortie d'un locataire | `transaction.savepoint()` ouvert dans un locataire, puis `savepoint_rollback()` après en être sorti : l'annulation ramène ce locataire sur la connexion. Le filtre du code refuse toujours, mais du SQL brut verrait ce locataire. | Ne pas gérer de point de sauvegarde à la main : `transaction.atomic()` s'emboîte correctement avec `tenant_context` (rappel dans `backend/tenants/context.py`). |
+| Row-Level Security : fonction de connexion exécutée avec les droits du propriétaire | Une modification maladroite de la fonction qui donne le locataire d'un email tournerait avec tous les droits, et le propriétaire est super-administrateur sur les postes et en CI. | Relire toute modification de cette fonction avec ce risque en tête ; au déploiement, propriétaire non super-administrateur. |
 
 Un risque accepté s'écrit avec sa date, son décideur, la raison, et la condition qui
 le ferait revoir (« à revoir si un poste devient partagé »). Une mesure ou un

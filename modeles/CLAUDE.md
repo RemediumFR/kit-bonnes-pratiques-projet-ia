@@ -101,18 +101,23 @@ Dans chaque app Django, la logique métier vit dans `services/`.
 
 <à adapter : garder la partie « entre locataires » si une même installation sert
 plusieurs entreprises clientes (les « locataires ») ; sinon la supprimer, ainsi que
-les mentions de `tenant_id` dans les skills.>
+les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 
 - Tout modèle contenant des données métier hérite du modèle de base multi-locataire
-  et porte un `tenant_id`.
-- Toute requête sur ces données passe par le manager filtré par locataire. Jamais de
-  `.objects.all()` non filtré sur une donnée métier.
-- La Row-Level Security PostgreSQL sert de seconde barrière, jamais de seule barrière.
+  (`TenantScopedModel`, `backend/tenants/models.py`) et porte un `tenant_id`.
+- Toute requête sur ces données passe par le manager filtré par locataire, qui
+  échoue sans locataire courant. Jamais de `.objects.all()` non filtré sur une
+  donnée métier ; hors requête, le locataire s'ouvre par `tenant_context(...)`.
+- La Row-Level Security PostgreSQL sert de seconde barrière, jamais de seule
+  barrière : chaque table de données métier reçoit sa règle dans la migration qui
+  la crée (`tenant_row_security(...)`), et un test échoue si elle manque. Choix et
+  limites : `docs/architecture.md`, « Isolation entre locataires ».
 - Chaque nouvel endpoint a un test prouvant qu'un utilisateur du locataire A ne peut
   ni lire ni modifier une donnée du locataire B.
 - Un service unique décide quelles données un utilisateur voit selon son rôle
   (<à adapter : par exemple administrateur, tout ; utilisateur, ce qui lui est
-  confié>). Écrans, recherche, exports, notifications et documents l'appellent tous.
+  confié>). Écrans, recherche, exports, notifications et documents l'appellent tous
+  (modèle : `backend/tenants/services/visibility.py`).
 - Chaque endpoint a des tests prouvant qu'un utilisateur ne lit ni ne modifie ce qui
   est hors de sa portée. Hors de portée : 404, jamais 403.
 
@@ -212,13 +217,21 @@ les mentions de `tenant_id` dans les skills.>
 
 <à adapter : supprimer la rubrique si le projet ne reprend pas un logiciel existant.>
 
-- `legacy/` contient le logiciel d'origine, en lecture seule : ne jamais l'exécuter
-  en production ni le modifier.
+- `legacy/` contient une copie du logiciel d'origine, sans secret, en lecture
+  seule : ne jamais l'exécuter en production ni la modifier (les hooks, ruff et
+  Semgrep l'excluent). L'original continue de tourner chez son utilisateur, sans
+  modification, pendant toute la construction.
+- Un inventaire du logiciel repris (`docs/inventaire-<logiciel>.md`) dit où se
+  trouve chaque chose, le nom de chaque champ dans l'original, ce qui est repris,
+  ce qui ne l'est pas (remplacé par le nouveau socle) et les défauts relevés.
 - Sa logique est réécrite dans les `services/` des modules concernés, validée par des
   tests de caractérisation : un même dossier fictif produit le même résultat que
-  l'original.
-- Les valeurs propres à un client de l'original (fournisseurs, seuils, modèles) ne
-  sont jamais codées en dur : ce sont des réglages.
+  l'original, aux écarts voulus près (défauts de l'original, inscrits dans
+  l'inventaire). Vérification ciblée : skill `preparer-une-modification`.
+- Les valeurs propres à un client de l'original (fournisseurs, seuils, modèles de
+  documents) ne sont jamais codées en dur : ce sont des réglages (par locataire
+  s'il y en a plusieurs), avec les valeurs de l'original pour le premier client.
+  Les modèles de documents repris restent sous réserve de leurs droits.
 
 ## Git
 
@@ -308,10 +321,11 @@ se propager une fois le plan validé.
 | Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |
 | Écrire du TypeScript ou du React (module interface) | `ecrire-du-typescript` |
 | Vérifier un écran dans un vrai navigateur, avant la PR (module interface) | `verifier-dans-l-application` |
+| Revoir des ressources repérées en veille, ou un outil vu en ligne (module veille) | `revue-des-ressources` |
 
 <à adapter : retirer les lignes des modules absents, et ajouter une ligne par skill
-des autres modules installés (PR empilées : `completer-une-pr-empilee` ; veille :
-`revue-des-ressources` ; mode boosté : `travailler-en-mode-booste`).>
+des autres modules installés (PR empilées : `completer-une-pr-empilee` ; mode
+boosté : `travailler-en-mode-booste`).>
 
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.

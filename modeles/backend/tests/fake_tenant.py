@@ -31,6 +31,11 @@ Règles :
 Un test dédié (`tests/test_fake_tenant.py`) vérifie ce que l'outil crée, et que
 Faker parle bien la langue réglée.
 
+Avec le module « plusieurs entreprises clientes », le locataire se crée par
+`new_tenant` (tenants/services/tenants.py), et les tests de tests/tenants/
+attendent ces champs : `tenant`, `password`, `admin`, `member`, `other_member`,
+`assistant` (qui assiste `member`), `users`, `records`, `member_records`.
+
 <à adapter : modèles, rôles et données du projet ; renommer « tenant » si le
 projet n'a pas plusieurs locataires.>
 """

@@ -138,6 +138,17 @@ On y entre quand le parcours complet du prototype fonctionne.
 - [ ] Suivi des erreurs sans aucune donnée personnelle (filtrage vérifié par un test,
       ou outil hébergé par nous), avec assez d'informations pour reproduire un bug
       avec des données fictives.
+- [ ] Journal de PostgreSQL sans le texte des requêtes refusées
+      (`log_min_error_statement = panic`, `log_error_verbosity = terse`) sur
+      chaque serveur qui recevra des données réelles : déjà en place sur les bases
+      Docker des postes et en CI (module backend).
+- [ ] Réponses de l'API marquées `Cache-Control: no-store` par le backend : ni le
+      navigateur ni un proxy ne gardent une fiche après la déconnexion. L'interface
+      le demande déjà (`cache: "no-store"`, skill `ecrire-du-typescript`) ; le
+      backend le garantit pour tout appelant.
+- [ ] Journaux d'accès du serveur web et du proxy sans les paramètres d'adresse
+      (une recherche y placerait un nom ou un email), ou recherche envoyée dans le
+      corps de la requête.
 - [ ] HTTPS partout. Derrière un proxy : en-têtes de proxy réglés (HTTPS, adresse IP
       du poste pour la limitation des essais), avec un proxy qui écrase ceux venant
       du client.
@@ -154,7 +165,10 @@ On y entre quand le parcours complet du prototype fonctionne.
       d'explication ; suppression du compte possible depuis l'application ; aucun
       texte provisoire à l'écran.
 - [ ] Pages légales, cookies (seul le cookie de session, sans bandeau, à confirmer),
-      droits des personnes.
+      droits des personnes : archivage puis suppression à l'échéance, lignes du
+      journal d'audit comprises (protégées, et que le compte de l'application ne
+      peut pas effacer).
+- [ ] Guide RGPD de la CNIL pour les développeurs relu, liste de contrôle tirée.
 - [ ] Migrations lancées par une tâche à part, seule à recevoir le mot de passe du
       compte propriétaire ; propriétaire non super-administrateur.
 - [ ] Raccourcis « avant pilote » traités ou repoussés.

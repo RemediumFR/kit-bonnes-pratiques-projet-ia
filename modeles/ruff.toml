@@ -32,7 +32,11 @@ extend-select = ["S", "PGH004", "RUF100", "TID251"]
 # `config` (réglages de Django, créé par `django-admin startproject config`) est
 # un dossier du projet : ses imports sont rangés avec ceux de nos apps, même
 # avant que `startproject` y ait créé `__init__.py` (état des fichiers du kit).
-known-first-party = ["config"]
+# `accounts` (utilisateurs) et `records` (donnée métier d'exemple) : apps citées
+# par les modèles du module « plusieurs entreprises clientes » (tenants/), pas
+# encore créées ; remplacer `records` par l'app réelle, ou retirer les deux
+# avec le module.
+known-first-party = ["config", "accounts", "records"]
 
 [lint.flake8-tidy-imports.banned-api]
 # Le code de l'application n'importe jamais rien des tests : ils contiennent des

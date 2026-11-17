@@ -83,6 +83,12 @@ données), et vérifier :
   administrateur voit tout son locataire »> ;
 - une donnée hors de portée renvoie 404, jamais 403.
 
+Avec le module « plusieurs entreprises clientes », les barrières elles-mêmes (accès
+filtré, écritures vérifiées, Row-Level Security, service de visibilité) ont leurs
+tests dans `tests/tenants/` ; un test d'endpoint vérifie seulement que l'endpoint
+s'appuie sur elles. Un test qui ouvre un locataire (`tenant_context`) a accès à la
+base : le marquer `django_db`.
+
 ## Cas limites à parcourir
 
 Pour chaque fonctionnalité, se demander lesquels s'appliquent :

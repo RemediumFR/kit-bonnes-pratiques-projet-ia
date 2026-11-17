@@ -332,7 +332,6 @@ Renvois du tronc commun vers ce qui n'existe pas encore dans le kit :
 |---|---|---|
 | skill `completer-une-pr-empilee`, contrôle de la pile | `CLAUDE.md`, skills `relire-une-pr` et `preparer-une-modification`, `docs/guide-git.md` | lot 3 |
 | skill `travailler-en-mode-booste`, hooks de Claude Code | `CLAUDE.md`, `docs/guide-prompting.md`, `docs/guide-git.md`, `docs/securite.md` | lot 3 |
-| skill `revue-des-ressources` | `CLAUDE.md` | lot 3 |
 | `.rgignore` | `BONNES-PRATIQUES.md` | lot 3 |
 
 `.gitleaksignore` et le hook Git `pre-push` sont cités sans être fournis : le projet
@@ -340,6 +339,8 @@ les crée lui-même (`LISEZMOI.md`, « Ce que le kit ne contient pas »).
 
 Les deux renvois du lot 2 (skills de l'interface ; `pyproject.toml` et
 `docker-compose.yml`) sont résolus par le lot 2 et retirés du tableau.
+Le renvoi au skill `revue-des-ressources` est résolu par le lot 3B et retiré du
+tableau.
 
 ### Lot 2 : backend et interface (17/11/2026)
 
@@ -429,3 +430,65 @@ de l'interface depuis `011c6ed`, repris ou non :
 | `docs/outils.md` | outils évalués repris (agent `lecteur`, QA-swarm, `claude-code-setup`, Find Skills, skills d'Emil Kowalski, Strix), sans les chiffres de coût ; « Vérification de la version au démarrage » et « Avancée express » **reportées** au lot 3D |
 | `docs/listes-de-controle.md` | compte de démonstration (pré-commercialisation), usage sur mobile (avant le pilote) repris ; cases propres au projet non reprises |
 | `docs/journal-des-problemes.md`, `docs/questions-ouvertes.md`, `docs/securite.md`, `docs/bienvenue.md` | entrées propres au projet (section 4) : rien à reprendre sur la forme |
+
+### Lot 3B : modules légers (17/11/2026)
+
+État lu : le projet d'origine au commit `112d92c` (haut de sa pile, PR #86), par
+`git show`, sans toucher à son arbre de travail. Noms propres et mots du métier
+remplacés par les noms génériques du kit (`tenant_id`, locataire, `make_tenant`,
+préfixe `APP_`) ; le réglage de connexion de la Row-Level Security devient
+`app.current_tenant_id`. Décisions du 17/11/2026 : les extraits de code vont dans
+une app `backend/tenants/` ; les tests de la source sont repris généralisés, avec
+des modèles d'exemple (`accounts.User`, `records.Record`) marqués à adapter ; le
+code du journal d'audit et du verrouillage optimiste n'est pas copié, seules leurs
+règles sont comparées.
+
+#### Lignes de la section 3
+
+| Module, élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| Plusieurs entreprises clientes : règles d'isolation | rubrique « Isolation des données » de `modeles/CLAUDE.md` reliée aux fichiers ; catalogue complété (connexion qui demande le locataire à la base, un seul point de création, aucun accès à tous les locataires, fermé par défaut, modèles fournis) |
+| modèle de base et manager filtrés | `backend/tenants/models.py` (`Tenant`, `TenantScopedModel`, `TenantScopedManager`, `TenantScopedQuerySet`, écritures vérifiées), `errors.py`, `context.py` (locataire courant, transmis à la base), `apps.py`. **Ajoutés** : `middleware.py`, réécrit sans le modèle d'utilisateur de la source (qui le rangeait avec ses comptes), et `services/tenants.py` (`new_tenant`) |
+| seconde barrière en base | `backend/tenants/row_security.py` (`tenant_row_security`), migrations `0001_initial` (écrite comme `makemigrations`) et `0002_tenant_row_security` ; section « Isolation entre locataires » de `docs/architecture.md` ; trois risques dans `docs/securite.md`. **Non repris** : les fonctions de la base qui donnent le locataire d'un email à la connexion (SQL propre au modèle d'utilisateur de la source) : décrites dans `docs/architecture.md`, à écrire par le projet (`LISEZMOI.md`) |
+| service unique de visibilité | `backend/tenants/services/visibility.py`, modèle à adapter (rôles d'exemple : administrateur, membre, assistant) |
+| tests d'isolation | `backend/tests/tenants/` : `test_tenant_context.py` (tel quel), `test_tenant_scoped_models.py` et `test_row_level_security.py` (généralisés), `test_visibility.py` (squelette). Le test de la source qui passait par une vraie connexion HTTP est remplacé par deux tests du middleware (`RequestFactory`). Champs attendus du jeu fictif listés dans `tests/fake_tenant.py`. **Non lancés** dans le kit, faute de projet Django : ruff seulement |
+| Données personnelles : données fictives | déjà dans `CLAUDE.md` et le catalogue : rien à reprendre |
+| journal d'audit | code non copié (décision du 17/11/2026) ; règles comparées : deux précisions ajoutées au catalogue (action refusée sans ligne ; connexion refusée inscrite dans le locataire du compte visé) ; suppression à l'échéance avec les lignes du journal, case « avant le pilote » |
+| verrouillage optimiste | code non copié ; une précision ajoutée au catalogue (toute écriture sur la fiche passe par la version) |
+| journaux de la base sans valeurs | fait au lot 2 ; case « avant le pilote » ajoutée pour chaque serveur qui recevra des données réelles |
+| réponses non mises en cache | report du lot 2 traité : catalogue (rubrique « Interface ») et case « avant le pilote » (`Cache-Control: no-store` côté backend) ; ajoutée aussi : journaux d'accès sans paramètres d'adresse |
+| `check_personal_data.py` | **reporté** au lot 3C, avec le dossier du skill `archiver-les-conversations` qui le contient ; aucune mention ajoutée ici, pour ne pas renvoyer vers un fichier absent |
+| `docs/conformite.md` | comparé : aide à l'analyse d'impact (AIPD) pour les clients et durées fixées par la réglementation du secteur ajoutées ; obligations propres au métier de la source non reprises (section 4) ; guide RGPD de la CNIL, case « avant le pilote » |
+| Reprise d'un logiciel existant : code d'origine en lecture seule | rubrique de `modeles/CLAUDE.md` complétée (copie sans secret, original qui continue de tourner, inventaire du logiciel repris) |
+| tests de comparaison | rubrique et catalogue : écarts voulus (défauts de l'original) ; vérification ciblée en quatre points dans le skill `preparer-une-modification` (report du lot 1 traité) |
+| valeurs propres au premier client en réglages | rubrique : par locataire s'il y en a plusieurs, valeurs de l'original pour le premier client, droits des modèles de documents |
+| exclusions `legacy/` | déjà dans `.pre-commit-config.yaml`, `ruff.toml` et `.semgrepignore`, repérées par un commentaire. **Pas déplacées** (report du lot 1) : pre-commit, ruff et Semgrep ne lisent chacun qu'un fichier, à la racine ; même raison qu'au lot 2 pour le bloc ruff |
+| Veille : skill `revue-des-ressources` | créé, généralisé : ni captures, ni comptes suivis, ni dates ni numéros de PR de la veille de la source ; outil de transcription cité en exemple ; surfaces de l'application sans le document propre à la source ; recueil des faits possible par l'agent `lecteur`. Ligne ajoutée au tableau « Procédures » de `modeles/CLAUDE.md`, pratique ajoutée au catalogue (section 9). **Reporté** au lot 3D : la phrase qui renvoie au skill `avancer-en-express` |
+
+#### Lignes des sections 5 et 6
+
+| Ligne | Ce qui a été fait |
+|---|---|
+| 5 | aucune ligne ne concerne ces modules |
+| 6, Sécurité et données personnelles : « réponses non mises en cache » | ajoutée (ligne précédente) |
+
+#### Section 7
+
+- **Hypothèses d'organisation** : le module « plusieurs entreprises clientes » exige
+  le backend et suppose un modèle d'utilisateur qui hérite de `TenantScopedModel` ;
+  dit dans `LISEZMOI.md` (tableau des blocs, étape 7).
+- **Liens croisés de la CI** : aucun nouveau. Les tests de `tests/tenants/` tournent
+  avec `ci-backend.yml` une fois les apps d'exemple remplacées.
+- Les autres points (modules liés, paires à mettre à jour, hooks) concernent les
+  lots 3C et 3D.
+
+#### Autres fichiers touchés
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/ruff.toml` | `accounts` et `records` ajoutés à `known-first-party` : sans eux, ruff range mal les imports des modèles du module tant que ces apps n'existent pas (même raison que `config` au lot 2) |
+| skills `modeliser-les-donnees`, `ecrire-des-tests` | renvois vers `tenant_row_security` et `tests/tenants/` |
+| `LISEZMOI.md` | tableau des blocs, retrait d'un module, étape 7, repères (99 lignes dans 42 fichiers), renvois |
+
+Non fait dans cette PR : relecture indépendante par un sous-agent (écartée par la
+décision du 17/11/2026).

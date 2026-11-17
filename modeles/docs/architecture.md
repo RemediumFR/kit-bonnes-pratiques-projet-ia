@@ -53,9 +53,9 @@ quelle PR, puis un tableau :
 Une décision revue plus tard ne s'efface pas : sa ligne dit ce qui l'a remplacée, et
 la nouvelle décision va dans une nouvelle section datée. Exemples de sujets :
 « Isolation des données », « Connexion et sessions », « Journal d'audit », « Socle de
-l'interface », « Schéma OpenAPI ». Les deux sections qui suivent accompagnent les
-fichiers du module backend du kit : les dater et les garder si le projet les
-installe, les retirer sinon.
+l'interface », « Schéma OpenAPI ». Les trois sections qui suivent accompagnent les
+fichiers des modules du kit (backend ; backend et interface ; plusieurs entreprises
+clientes) : les dater et les garder si le projet les installe, les retirer sinon.
 
 ## Droits limités du compte de la base (JJ/MM/AAAA, mise en place)
 
@@ -78,6 +78,24 @@ Prises en reliant le backend et l'interface (modules backend et interface du kit
 |---|---|---|
 | **Schéma écrit dans un fichier committé, jamais servi** | L'interface tire ses types de l'API ; servir le schéma décrirait l'API à qui le demande. | `python manage.py export_openapi --output ../frontend/openapi.json` ; `npm run api:generate` en tire les types et les schémas de vérification (`frontend/openapi-ts.config.ts`). Les deux fichiers sont committés. |
 | **Vérifié « à jour » des deux côtés** | Un schéma oublié laisserait l'interface typée contre une API qui n'existe plus. | `ci-backend.yml` compare le schéma à celui que produit l'API ; `ci-frontend.yml` régénère les types et refuse toute différence. |
+
+## Isolation entre locataires (JJ/MM/AAAA, mise en place)
+
+Prises en installant le module « plusieurs entreprises clientes » du kit
+(`backend/tenants/`). Deux barrières : le code, puis la base ; la règle de
+`CLAUDE.md` veut que la base ne soit jamais la seule. Risques connus :
+`docs/securite.md`.
+
+| Décision | Contexte | Conséquences |
+|---|---|---|
+| **Un locataire courant, et un accès filtré qui échoue sans lui** (`tenants/context.py`, `tenants/models.py`) | Passer le locataire à la main dans chaque requête a été écarté : un seul oubli suffirait. | Le middleware fixe le locataire de l'utilisateur connecté ; hors requête, `tenant_context(...)`. Toute donnée métier hérite de `TenantScopedModel` : son manager par défaut ne voit que le locataire courant, et échoue sans lui au lieu de tout renvoyer. Deux locataires emboîtés sont refusés. |
+| **Les écritures aussi sont vérifiées** | Les clés étrangères de la base sont vérifiées sans la Row-Level Security : un lien vers une ligne d'un autre locataire passerait. | `save()`, `update()`, `bulk_create()` et `bulk_update()` refusent une ligne d'un autre locataire, un changement de locataire et un lien vers une ligne absente du locataire courant (même message qu'elle existe ailleurs ou non) ; une valeur calculée par la base (`F()`) dans un lien est refusée ; `bulk_create(update_conflicts=True)` aussi, car il modifierait une ligne d'un autre locataire. |
+| **Une règle de Row-Level Security par table de données métier** (`tenants/row_security.py`) | Le filtre du code peut être oublié, ou contourné par du SQL écrit à la main. | La règle ne laisse lire, modifier, supprimer ou écrire que les lignes du locataire courant ; sans locataire courant, aucune. Posée dans la migration qui crée la table (`tenant_row_security(...)`) ; un test échoue si une table l'oublie (`tests/tenants/test_row_level_security.py`). Pas de `FORCE` : le propriétaire, qui lance les migrations, n'y est pas soumis. |
+| **Locataire transmis par un réglage de la connexion** (`app.current_tenant_id`) | La base ne connaît pas le locataire courant du code. | Écrit à l'entrée de `tenant_context`, effacé à la sortie, même en cas d'erreur ; une connexion ouverte en cours de route le reçoit à son ouverture. Le nom du réglage ne change jamais (écrit dans les règles des bases existantes). **Contraintes** : pas de point de sauvegarde manuel annulé après la sortie d'un locataire ; pas de partage de connexions par transaction (PgBouncer en mode « transaction ») sans revoir ce choix. Coût : deux petits allers-retours avec la base par requête. |
+| **La connexion demande le locataire à la base** | Avec la Row-Level Security, la connexion ne voit aucun utilisateur avant de connaître son locataire. | Une fonction de la base renvoie seulement le locataire d'un email (ou d'un identifiant) ; le code ouvre ensuite ce locataire et lit l'utilisateur. Elle s'exécute avec les droits du propriétaire (`SECURITY DEFINER`) : chemin de recherche figé, droit d'exécution réservé au compte de l'application, tests dédiés. Le kit ne la fournit pas : elle dépend du modèle des utilisateurs. |
+| **Aucun accès du code ne lit tous les locataires** | Un manager « sans filtre » serait le premier oubli venu. | Une opération qui porte réellement sur tous les locataires (maintenance) passe par le compte propriétaire, comme les migrations. |
+| **Un seul point de création d'un locataire** (`tenants/services/tenants.py`, `new_tenant`) | La base n'accepte d'écrire un locataire que lorsqu'il est le locataire courant. | `new_tenant` ouvre le locataire, puis l'écrit dans une transaction avec ce que le bloc crée ; commande d'administration et tests l'utilisent. |
+| **Dans un locataire, un seul service décide qui voit quoi** (`services/visibility.py`) | Une règle de visibilité recopiée écran par écran finit par diverger. | Écrans, recherche, exports, notifications et documents l'appellent ; fermé par défaut (rôle inconnu, compte désactivé : rien) ; hors de portée, 404. |
 
 ## Principes de données
 

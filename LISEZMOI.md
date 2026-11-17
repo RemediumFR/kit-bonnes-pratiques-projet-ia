@@ -16,10 +16,11 @@ Dernière mise à jour : 17/11/2026.
 | `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, noms propres, inventaire, repères. |
 
 **Statut.** Le kit est mis à jour en trois lots à partir de l'état du projet
-d'origine au 17/11/2026. Le lot 1 (tronc commun et catalogue) et le lot 2 (backend
-et interface) sont faits. Les autres modules présents dans `modeles/` sont encore
-dans leur état du 12/11/2026 ; ils seront mis à jour ou créés au lot 3 (tableau
-ci-dessous). La plupart de ces pratiques
+d'origine au 17/11/2026. Le lot 1 (tronc commun et catalogue), le lot 2 (backend
+et interface) et la partie B du lot 3 (modules « plusieurs entreprises clientes »,
+« données personnelles », « reprise d'un logiciel existant », « veille ») sont
+faits. Les autres modules sont encore dans leur état du 12/11/2026, ou à créer
+(tableau ci-dessous). La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée.
 
@@ -36,11 +37,12 @@ une feuille de route par étapes.
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, jeu de données fictif en squelette) | à jour (lot 2) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API, captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` | à jour (lot 2) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` | à jour (lot 2) ; seulement si les deux modules sont présents |
-| Plusieurs entreprises clientes | rubrique « Isolation des données » de `CLAUDE.md` | état du 12/11, lot 3 |
-| Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md` | état du 12/11, lot 3 |
+| Plusieurs entreprises clientes (exige le backend) | rubrique « Isolation des données » de `CLAUDE.md` ; dans `backend/` : `tenants/` (locataire, modèle de base et manager filtrés, locataire courant et son middleware, Row-Level Security et ses migrations, création d'un locataire, service de visibilité à adapter) et `tests/tenants/` (tests à adapter : contexte, écritures vérifiées, Row-Level Security, visibilité) ; `accounts` et `records` dans `known-first-party` de `ruff.toml` ; section « Isolation entre locataires » de `docs/architecture.md`, lignes du module dans `docs/securite.md` | à jour (lot 3B) |
+| Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes) | à jour (lot 3B) ; `check_personal_data.py` arrive avec le module « conversations et jetons » |
 | Conversations et jetons | skill `archiver-les-conversations` et ses scripts, `.claude/settings.json`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` ; job `skills` de `ci.yml` | en retard sur la source, lot 3 |
-| Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, exclusions `legacy/` | état du 12/11, lot 3 |
-| PR empilées, garde-fous de Claude Code, mode boosté, veille | rien encore ; le tronc commun y renvoie | à créer, lot 3 |
+| Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
+| Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
+| PR empilées, garde-fous de Claude Code, mode boosté | rien encore ; le tronc commun y renvoie | à créer, lot 3 |
 
 ## Installer le kit dans un nouveau projet
 
@@ -57,7 +59,7 @@ une feuille de route par étapes.
    |---|---|---|
    | Tout projet (bibliothèque, scripts, outil interne) | le tronc commun | les autres blocs du tableau ci-dessus ; dans `CLAUDE.md`, les rubriques « Architecture », « Structure du dépôt », « Isolation des données », « Sécurité et données personnelles », « Tests » et « Reprise d'un logiciel existant », à réécrire en quelques lignes pour le projet |
    | Site internet sans base de données | le tronc commun ; le module interface | comme ci-dessus ; le module backend et le pont ; le bloc ruff de `.pre-commit-config.yaml`, la partie Python de `.gitignore`, `p/python` et `p/django` dans `ci-socle.yml` ; le relais vers le backend dans `frontend/vite.config.ts` ; la configuration `backend` de `.claude/launch.json` ; les adresses de connexion de `frontend/e2e/fakeApi.ts` si le site n'en a pas |
-   | Application web de gestion (Django, PostgreSQL, React) | tout ; « plusieurs entreprises clientes » et « reprise d'un logiciel existant » seulement si le projet en a besoin | les rubriques de `CLAUDE.md` et les exclusions `legacy/` des modules non retenus |
+   | Application web de gestion (Django, PostgreSQL, React) | tout ; « plusieurs entreprises clientes » et « reprise d'un logiciel existant » seulement si le projet en a besoin | les rubriques de `CLAUDE.md` et les exclusions `legacy/` des modules non retenus ; sans plusieurs entreprises clientes : `backend/tenants/`, `backend/tests/tenants/`, `accounts` et `records` de `ruff.toml`, la section « Isolation entre locataires » de `docs/architecture.md` et les lignes du module dans `docs/securite.md` |
 
    Les fichiers d'un module sont dans son dossier (`backend/`, `frontend/`), ou
    portent son nom (`ci-backend.yml`, `ci-frontend.yml`). Les lignes propres à un
@@ -94,7 +96,11 @@ une feuille de route par étapes.
    Ninja), que lisent la commande `export_openapi` et `tests/test_openapi.py` ;
    sans le pont avec l'interface, retirer ces deux fichiers. Copier
    `database/migrations/app_account_privileges.py` comme migration de la première
-   app, puis le supprimer. Compléter `tests/fake_tenant.py`. Décrire le démarrage
+   app, puis le supprimer. Compléter `tests/fake_tenant.py`. Avec le module
+   « plusieurs entreprises clientes » : ajouter `tenants` à `INSTALLED_APPS` et
+   `tenants.middleware.CurrentTenantMiddleware` à `MIDDLEWARE`, créer les apps
+   `accounts` (utilisateurs héritant de `TenantScopedModel`) et celle des données
+   métier (`records` dans les exemples), puis adapter les tests de `tests/tenants/`. Décrire le démarrage
    dans le `README` (« Démarrer l'application »). Les tests de `tests/` passent
    alors contre la base de `docker compose up -d db`, migrée par
    `python manage.py migrate --database owner`.
@@ -129,7 +135,7 @@ une feuille de route par étapes.
 
 ## Les repères à adapter
 
-95 lignes à repère dans 38 fichiers de `modeles/`. Pour les compter :
+99 lignes à repère dans 42 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -175,6 +181,10 @@ git grep -c "<à adapter" -- modeles
 | `ruff.toml` | 1 | Dossiers des projets Python du dépôt. |
 | `docs/conformite.md` | 1 | Réglementations du secteur. |
 | `.claude/skills/archiver-les-conversations/export_conversations.py` | 1 | Nom du fichier personnel de mots à masquer. |
+| `backend/tenants/services/visibility.py` | 1 | Modèles, rôles et règle de visibilité ; emplacement du service. |
+| `backend/tests/tenants/test_tenant_scoped_models.py` | 1 | Modèles d'exemple et leurs champs, attributs du jeu fictif. |
+| `backend/tests/tenants/test_row_level_security.py` | 1 | Tables attendues, tables où l'on ne fait qu'ajouter, table des deux tests en SQL brut. |
+| `backend/tests/tenants/test_visibility.py` | 1 | Rôles, attributs du jeu fictif, emplacement du service. |
 
 `frontend/package.json` et `.claude/launch.json` sont en JSON, qui n'admet pas de
 commentaire : leur nom de projet (`projet-frontend`), leurs versions et leurs ports
@@ -200,15 +210,16 @@ module n'est pas là, retirer le renvoi ou le garder comme rappel.
 
 - skill `completer-une-pr-empilee` et contrôle de la pile (PR empilées) ;
 - skill `travailler-en-mode-booste` et hooks de Claude Code (garde-fous et mode
-  boosté) ; skill `revue-des-ressources` (veille) ;
+  boosté) ;
 - `.rgignore` (conversations et jetons).
 
 **Ce que le projet crée lui-même**, en suivant le catalogue :
 
 - le code du backend au-delà des modèles du kit : `manage.py` et `config/`
   (`startproject`), réglages qui lisent leurs variables avec `config/env.py`,
-  déclaration de l'API, apps, jeu de données fictif complet ; modèle de base
-  multi-locataire et Row-Level Security si le projet en a besoin (lot 3) ;
+  déclaration de l'API, apps, jeu de données fictif complet ; avec plusieurs
+  entreprises clientes, la fonction de la base qui donne le locataire d'un email
+  à la connexion (`docs/architecture.md`, « Isolation entre locataires ») ;
 - le code de l'interface : `index.html`, `src/` (cadre, client de l'API, système de
   design), `package-lock.json` (par `npm install`) ;
 - `backend/uv.lock` (par `uv lock`) ;

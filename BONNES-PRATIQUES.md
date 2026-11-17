@@ -16,8 +16,10 @@ Dernière mise à jour : 17/11/2026.
   l'équipe**. À considérer comme une base solide, mais pas encore éprouvée par une
   relecture humaine.
 - **Mise à jour en trois lots.** Ce catalogue est à jour pour le tronc commun
-  (lot 1), le backend et l'interface (lot 2). Les pratiques des modules à la carte et
-  des garde-fous (lot 3) sont marquées « à venir » là où elles manquent.
+  (lot 1), le backend et l'interface (lot 2), et les modules « plusieurs entreprises
+  clientes », « données personnelles », « reprise d'un logiciel existant » et
+  « veille » (lot 3B). Les pratiques des autres modules et des garde-fous (lot 3)
+  sont marquées « à venir » là où elles manquent.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
@@ -426,7 +428,11 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   logique est réécrite et validée par des tests de caractérisation (un même dossier
   fictif produit le même résultat) ; les valeurs propres à un client (fournisseurs,
   seuils, modèles) deviennent des réglages, jamais des valeurs en dur.
-  (`CLAUDE.md`, « Reprise »)
+  Un inventaire du logiciel repris dit où se trouve chaque chose, ce qui est repris
+  ou non, et ses défauts, qui deviennent des écarts voulus des tests. Chaque reprise
+  se vérifie de façon ciblée, jamais en entier : pour chaque champ, où l'original le
+  recueille et où il l'utilise ; un champ utilisé mais jamais recueilli est un
+  défaut. (`CLAUDE.md`, « Reprise » ; skill `preparer-une-modification`)
 
 ## 6. Tests
 
@@ -523,7 +529,8 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
 - **Verrouillage optimiste** sur une fiche modifiable par plusieurs personnes : un
   champ `version`, une modification faite sur une version dépassée est refusée (409)
   au lieu d'écraser celle d'un collègue ; la ligne est verrouillée pendant
-  l'écriture (`select_for_update`).
+  l'écriture (`select_for_update`). Toute écriture sur la fiche (modification,
+  archivage, changement de responsable) passe par la version et l'augmente.
 - **Saisie limitée à une liste blanche de champs** : un champ protégé (locataire,
   propriétaire, type, version, identifiant) envoyé dans la saisie est refusé.
 - **Règles essentielles vérifiées aussi par la base** (contraintes) : elles tiennent
@@ -588,6 +595,10 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
 - **Aucune donnée personnelle dans l'adresse de la page** (le texte d'une recherche
   compris) ni dans le stockage du navigateur : les serveurs écrivent les adresses
   dans leurs journaux, le navigateur garde son historique et son stockage.
+- **Aucune réponse de l'API gardée en cache** : l'interface la demande sans cache
+  (`cache: "no-store"`) et le backend la marque `Cache-Control: no-store` pour tout
+  appelant ; sinon une fiche resterait lisible sur un poste partagé après la
+  déconnexion.
 - **Une seule personne connectée pour tous les onglets** : un onglet qui découvre
   qu'elle a changé se met d'accord avec les autres ; une session expirée masque la
   page sous la fenêtre de reconnexion, sans rien montrer de ce qu'elle contenait.
@@ -605,7 +616,9 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
 
 - **Toute consultation ou modification d'un dossier client y est inscrite**, dans la
   même transaction que l'action : une action qui ne peut pas laisser de trace n'a
-  pas lieu (prouvé par une panne provoquée).
+  pas lieu (prouvé par une panne provoquée). Une action refusée (400, 404) n'y
+  laisse aucune ligne ; une connexion refusée y est inscrite dans le locataire du
+  compte visé, sans auteur, et un email inconnu n'est inscrit nulle part.
 - **Seulement un code d'action et des identifiants**, aucune donnée personnelle ;
   liste fermée d'actions, vérifiée aussi par la base.
 - **On ne fait qu'y ajouter des lignes** : la migration retire au compte de
@@ -635,7 +648,19 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
 - **Dans un locataire, un seul service décide qui voit quoi** (par exemple :
   administrateur, tout ; utilisateur, ce qui lui est confié ; assistant, ce qui
   est confié aux personnes qu'il assiste). Écrans, recherche, exports, notifications et documents l'appellent
-  tous, et chaque endpoint a ses tests par rôle.
+  tous, et chaque endpoint a ses tests par rôle. Fermé par défaut : un rôle inconnu
+  ou un compte désactivé ne voit rien.
+- **La connexion demande le locataire à la base** : avant de le connaître, elle ne
+  voit aucun utilisateur ; une fonction de la base renvoie le locataire d'un email,
+  et rien d'autre. Aucun accès du code ne lit tous les locataires : la maintenance
+  passe par le compte propriétaire.
+- **Un seul point de création d'un locataire**, qui l'ouvre avant de l'écrire.
+- **Modèles fournis** (module « plusieurs entreprises clientes ») :
+  `backend/tenants/` (modèle de base et manager filtrés, locataire courant et
+  middleware, Row-Level Security, création d'un locataire, service de visibilité à
+  adapter) et leurs tests dans `backend/tests/tenants/`. Décisions et limites :
+  `docs/architecture.md`, « Isolation entre locataires » ; risques :
+  `docs/securite.md`.
 
 ## 8. Données et migrations
 
@@ -727,6 +752,14 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   7. Coût.
   8. Phases concernées.
   9. Décision, inscrite dans un tableau « outils retenus et écartés » avec sa raison.
+- **Revue de veille** (module « veille », skill `revue-des-ressources`) : une
+  ressource vue en ligne (vidéo, capture, article, outil) se recueille avec sa
+  source, se classe (à intégrer, à prévoir, à écarter, outil à vérifier), se revoit
+  un point à la fois avec le membre, qui décide ; les outils sont évalués avec la
+  grille sans rien installer, par des sous-agents qui étiquettent chaque fait
+  (vérifié, déduit, non trouvé) ; chaque décision va à une seule place, avec son
+  crédit. Le nom d'un outil cité dans une vidéo est souvent approximatif : vérifier
+  son identité exacte avant de l'évaluer.
 - **Règles d'installation** : jamais un ensemble d'outils en bloc ; version figée ;
   accord explicite. Un skill extérieur est lu puis recopié à la main seulement si sa
   licence le permet (avec licence, auteur, source, version) ; sinon on écrit le

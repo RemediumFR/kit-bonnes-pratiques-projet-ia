@@ -40,10 +40,20 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   documentation. C'est le périmètre réel de la tâche.
 - Identifier ce qui peut casser au-delà des fichiers modifiés.
 
-Si la tâche reprend une fonctionnalité d'un logiciel existant, le vérifier de façon
-ciblée, jamais en entier : pour chaque champ ou règle repris, où l'original le
-recueille-t-il, et où l'utilise-t-il ? Le détail est dans le module « reprise d'un
-logiciel existant ».
+Si la tâche reprend une fonctionnalité d'un logiciel existant (module « reprise
+d'un logiciel existant »), le vérifier de façon ciblée, jamais en entier :
+
+1. Partir de l'inventaire du logiciel repris (`CLAUDE.md`, « Reprise d'un logiciel
+   existant ») : où se trouve chaque chose, et le nom de chaque champ dans
+   l'original.
+2. Pour chaque champ ou règle repris, deux questions. Où l'original le
+   recueille-t-il (écrans, formulaires) ? Où l'utilise-t-il (code, documents
+   produits) ? Une recherche suffit : `git grep -n "<clé>" -- legacy/`.
+3. Un champ utilisé mais jamais recueilli, ou recueilli dans un autre format que
+   celui qu'affiche un document, est un défaut de l'original : il va dans
+   l'inventaire, et devient un écart voulu dans les tests de caractérisation.
+4. Si la recherche porte sur beaucoup de champs, la confier à un sous-agent en
+   lecture seule, qui ne rapporte que ses constats.
 
 Tout choix de type, de liste ou de règle que ni le logiciel repris, ni la loi, ni
 une décision consignée n'imposent devient un point de `docs/points-a-valider.md`,
