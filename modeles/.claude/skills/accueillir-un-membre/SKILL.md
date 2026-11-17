@@ -1,6 +1,6 @@
 ---
 name: accueillir-un-membre
-description: À suivre au début d'une conversation quand on ne sait pas encore à qui l'on parle (la mémoire de Claude ne le dit pas), ou quand quelqu'un dit qu'il découvre le projet, revient après une absence ou veut faire le point. Demander qui parle, adapter le niveau d'explication, rappeler ce que la personne a validé et proposer une seule prochaine action.
+description: À suivre au début d'une conversation quand on ne sait pas encore à qui l'on parle (la mémoire de Claude ne le dit pas), ou quand quelqu'un dit qu'il découvre le projet, revient après une absence ou veut faire le point. Demander qui parle, adapter le niveau d'explication, rappeler ce que la personne a manqué depuis son absence et proposer une seule prochaine action.
 ---
 
 # Accueillir un membre de l'équipe
@@ -45,8 +45,9 @@ vont jamais. Un nouveau membre ou un changement de rôle s'y ajoute dans une PR
 Ne pas réciter un texte qui a pu vieillir : vérifier avec `git log` et `gh pr list`
 ce qui est fusionné et ce qui attend une relecture. Puis dire, en quelques lignes :
 
-- **ce que la personne a validé** : partir de `docs/bienvenue.md`, rubrique « Ce qui a
-  déjà été validé », et le compléter avec les PR fusionnées depuis ;
+- **ce que la personne a manqué** : partir de `docs/bienvenue.md`, rubriques « Où en
+  est le projet » et « Depuis la dernière étape close », et le compléter avec les PR
+  fusionnées ou ouvertes depuis ;
 - **ce qui l'attend** : PR à relire, étape en cours de la feuille de route
   (`docs/plan-et-decisions.md`) et, pour son rôle, la liste concernée de
   `docs/listes-de-controle.md`.

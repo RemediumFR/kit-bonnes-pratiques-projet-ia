@@ -1,6 +1,6 @@
 ---
 name: preparer-la-pr
-description: À suivre pour préparer une pull request du projet, dès que le code et ses tests sont au vert. Simplification proposée avec un avis, revues, vérifications finales, raccourcis, cohérence des règles, puis description remplie à partir du modèle du dépôt. Rien n'est poussé ni ouvert sans accord.
+description: À suivre pour préparer une pull request du projet, dès que le code et ses tests sont au vert. Simplification proposée avec un avis, revues, vérifications finales, raccourcis, cohérence des règles, description remplie à partir du modèle du dépôt, puis publication (envoi, ouverture, page d'accueil). Rien n'est poussé ni ouvert sans accord.
 ---
 
 # Préparer la PR
@@ -28,6 +28,14 @@ expliquent un choix, les vérifications et les tests ne sont jamais retirés
 hooks avant les revues : une revue doit porter sur un code qui fonctionne.
 
 ## 2. Revues
+
+**Avant de proposer ou de lancer une revue**, écrire dans le message où l'on en est
+de l'ordre ci-dessous : la dernière étape faite (ou écartée par l'humain), et la
+prochaine. Ne jamais lancer `/security-review` tant que `/simplify` et la relecture
+structurelle ne sont, pour cette PR, ni faits ni écartés par l'humain. Le modèle de
+PR reprend ces trois cases, dans cet ordre : le relecteur humain voit l'ordre suivi.
+(Ajouté après deux ordres inversés dans le projet d'origine : une revue de sécurité
+lancée avant la relecture structurelle est à refaire.)
 
 Sur le code tel qu'il sortira de l'étape 1 : une revue faite avant une
 simplification serait à refaire. Dans cet ordre (décidé le 11/11/2026) : la
@@ -58,7 +66,9 @@ au plus un tour supplémentaire (le second `/simplify`, la relecture des correct
 de sécurité). Ce tour n'est jamais déclenché automatiquement : il est proposé avec
 un avis et lancé après accord de l'humain. Si une correction en entraîne encore une
 autre, s'arrêter et le signaler dans la rubrique « Non vérifié / risques » de la
-PR : la relecture humaine tranche, elle reste le dernier filet (`CLAUDE.md`).
+PR : la relecture humaine tranche, elle reste le dernier filet (`CLAUDE.md`). Pour
+un membre qui relit lui-même ses PR, ce filet est sa propre relecture d'ensemble,
+avant de fusionner (`docs/guide-git.md`, « Faire relire »).
 
 ## 3. Vérifications finales
 
@@ -83,7 +93,9 @@ dans les scénarios de vérification de la PR.
 ## 4. Contrôles
 
 - Les cases « Points d'attention pour le relecteur » du modèle
-  `.github/pull_request_template.md` : chacune vérifiée avant d'être cochée.
+  `.github/pull_request_template.md` : chacune vérifiée avant d'être cochée. Une case
+  sans objet est cochée, avec « sans objet » et pourquoi : une case vide veut dire
+  « pas encore vérifié ».
 - Raccourcis ajoutés : `git grep -n "RACCOURCI"` sur les fichiers modifiés, hors
   `docs/archives/` (les conversations archivées citent le marqueur).
 - Liste de contrôle de l'étape en cours : les cases concernées sont satisfaites.
@@ -93,16 +105,21 @@ dans les scénarios de vérification de la PR.
   `docs/plan-et-decisions.md`, chaque tâche remise à plus tard dans la liste de
   contrôle de l'étape concernée, le statut de l'étape à jour dans la feuille de
   route. Rien ne vit seulement dans la description de la PR.
-- `docs/bienvenue.md` : si la PR est importante (même critère que la relecture
-  structurelle) ou change ce qu'un nouvel arrivant doit savoir, la mettre à jour dans
-  la PR elle-même, selon le mode d'emploi en tête du document : ajouter la PR à « Ce
-  qui a déjà été validé » et ajuster « Ce qui t'attend ». Ces changements n'arrivent
-  dans `main` qu'à la fusion, donc au bon moment.
-- Conversations avec Claude Code : si le membre a choisi de les archiver (mémoire de
-  Claude ; sinon lui demander), exporter celles de la branche avec le skill
-  `archiver-les-conversations`, les vérifier, et les committer à part dans la PR.
-- Jetons Claude Code : pour **tous** les membres, les compter avec le skill
-  `archiver-les-conversations` (section 5), et committer le fichier à part dans la PR.
+- `docs/bienvenue.md` : décider si la PR demande une entrée (PR importante, même
+  critère que la relecture structurelle, ou qui change ce qu'un nouvel arrivant doit
+  savoir) et en préparer le texte selon le mode d'emploi en tête du document : le
+  lien vers la PR sur la ligne de son étape dans « Où en est le projet », une seule
+  ligne dans « Depuis la dernière étape close », jamais de récit, et « Ce qui
+  t'attend » ajusté ; une PR de clôture d'étape résume l'étape en une ligne et vide
+  « Depuis la dernière étape close ». Rien n'est écrit dans le fichier ici : le
+  texte est présenté avec la description, puis committé à l'ouverture de la PR,
+  avec son vrai numéro (section 6). Écrite plus tôt, l'entrée n'a pas de numéro, et
+  sur une branche à reposer elle fait un conflit. Ces changements n'arrivent dans
+  `main` qu'à la fusion, donc au bon moment.
+- Conversations et jetons Claude Code (module « conversations et jetons ») : rien à
+  faire ici. Ils sont archivés et comptés à l'ouverture de la PR, sous le même
+  accord (section 6). Vérifier seulement que le membre a dit s'il archive ses
+  conversations (mémoire de Claude ; sinon lui demander).
 
 ## 5. Description
 
@@ -120,11 +137,35 @@ dans les scénarios de vérification de la PR.
 
 ## 6. Publication
 
-- Présenter le titre et la description à l'humain.
-- Ne rien pousser et n'ouvrir aucune PR sans son accord explicite. Ne jamais fusionner,
-  ni activer la fusion automatique.
-- Rappeler à l'humain de choisir « Squash and merge » au moment de fusionner (GitHub
-  propose « Create a merge commit » par défaut).
+> **Section en attente.** L'ordre de publication est en cours de réécriture dans le
+> projet d'origine (`INVENTAIRE.md` du kit, section 8). Ce qui suit est la version
+> courte du tronc commun, à remplacer quand la version définitive sera importée.
+
+1. **Demande d'accord** : présenter le titre, la description et le texte prévu pour
+   `docs/bienvenue.md` (section 4). Ne rien pousser et n'ouvrir aucune PR sans
+   accord explicite. Ne jamais fusionner, ni activer la fusion automatique.
+   Rappeler à l'humain de choisir « Squash and merge » au moment de fusionner
+   (GitHub propose « Create a merge commit » par défaut).
+2. **Un seul accord couvre toute la suite**, dans cet ordre, pour éviter un second
+   échange :
+   1. envoi de la branche (`git push -u origin <branche>` au premier envoi) ;
+   2. ouverture de la PR ;
+   3. renommage de la conversation : « PR #N : sujet », sujet en minuscules
+      (exemple : « PR #19 : export PDF des rapports »). On retrouve ainsi la
+      conversation d'une PR dans la liste des sessions. Si la conversation porte
+      déjà une PR, ajouter le nouveau numéro et le nouveau sujet à la suite ;
+      mieux, un nouveau sujet s'ouvre dans une nouvelle conversation
+      (`docs/guide-prompting.md`, « Une conversation par sujet ») ;
+   4. `docs/bienvenue.md` : la ligne préparée en section 4, avec le vrai numéro,
+      dans un commit à part (`docs: ajoute la PR #N à bienvenue.md`) ;
+   5. second envoi (`git push`, normal).
+
+Les modules complètent cet ordre, chacun à sa place : contrôle de la pile avant la
+demande d'accord (module « PR empilées ») ; archive des conversations et comptage
+des jetons entre le renommage et `docs/bienvenue.md`, chacun dans son commit
+(module « conversations et jetons ») ; forme imposée des commandes d'envoi (module
+« garde-fous de Claude Code ») ; envoi sans demande d'accord sur un plan validé
+(module « mode boosté »).
 
 ## Sources d'inspiration
 

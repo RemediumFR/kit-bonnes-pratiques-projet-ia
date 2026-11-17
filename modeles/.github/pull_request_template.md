@@ -1,4 +1,6 @@
-<!-- Une rubrique sans objet n'est pas supprimée : écrire « sans objet » et pourquoi. -->
+<!-- Une rubrique sans objet n'est pas supprimée : écrire « sans objet » et pourquoi.
+     Une case sans objet est cochée, avec « sans objet » et pourquoi : une case vide
+     veut dire « pas encore vérifié ». -->
 
 ## Pour relire cette PR avec Claude Code
 1. Dans le terminal de VS Code : `git fetch`, puis `git switch <nom de la branche>`.
@@ -42,8 +44,12 @@ Ce qui n'a pas pu être vérifié, et les risques à connaître.
 - [ ] Tests ajoutés et au vert
 - [ ] Aucune vérification désactivée sans justification (`noqa`, `type: ignore`, `eslint-disable`)
 - [ ] Nouvelle dépendance évaluée avec la grille de `docs/outils.md`, ou aucune
-- [ ] `/security-review` lancé si la PR touche une zone sensible (connexion, droits,
-      saisies, requêtes en base, fichiers, services extérieurs, montants, données personnelles)
+- [ ] Revues dans l'ordre du skill `preparer-la-pr` (« 2. Revues ») :
+  - [ ] `/simplify` : fait, ou écarté (raison)
+  - [ ] Relecture structurelle : faite, non utile (critère non rempli), ou écartée (raison)
+  - [ ] `/security-review` **en dernier**, après les deux cases ci-dessus, si la PR touche
+        une zone sensible (connexion, droits, saisies, requêtes en base, fichiers, services
+        extérieurs, montants, données personnelles)
 - [ ] Si `CLAUDE.md` ou un skill est modifié, l'autre a été vérifié
 
 <!-- Remarques de relecture : un cas concret par remarque, et sa gravité :

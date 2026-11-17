@@ -36,7 +36,13 @@ Le rapport est rédigé en français et remis à l'humain : ne rien publier sur 
   - les tests testent le comportement, sur PostgreSQL ;
   - chaque scénario de vérification est prouvé ;
   - les raccourcis sont marqués `RACCOURCI` et aucun ne porte sur ce qu'on ne retire
-    jamais.
+    jamais ;
+  - **cohérence métier** (premier filtre avant le responsable métier,
+    `docs/guide-git.md`, « Faire relire ») : ce que fait le code correspond aux
+    pratiques du métier, au logiciel repris s'il y en a un, et aux points déjà
+    tranchés de `docs/points-a-valider.md`. Un doute qu'on ne peut pas trancher
+    n'est pas une remarque : le rapport propose une nouvelle question pour le
+    responsable métier (numéro suivant, avec le nom de qui la signale).
 
 ## 4. Rédiger le rapport
 
@@ -52,6 +58,8 @@ Le rapport est rédigé en français et remis à l'humain : ne rien publier sur 
   faudrait peut-être » sans cas concret.
 - Une relecture sans remarque est un résultat valable : ne pas en inventer.
 - Terminer par ce qui n'a pas été relu en détail, s'il y en a.
+- Les corrections retenues vont dans la branche de la PR relue, même si d'autres PR
+  sont empilées au-dessus (skill `completer-une-pr-empilee`, module « PR empilées »).
 
 ## Sources d'inspiration
 
