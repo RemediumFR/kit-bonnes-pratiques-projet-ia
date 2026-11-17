@@ -3,125 +3,16 @@
 from __future__ import annotations
 
 import json
-import re
-import shutil
-import subprocess
-from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import export_conversations as ec
 import pytest
+from conftest import MEMBER, SIGNED_S3, write_jsonl
 
-MEMBER = "Camille"
-
-
-def claude_folder_name(path: Path) -> str:
-    """Nom du dossier où Claude Code range les conversations lancées dans `path`.
-
-    Règle de Claude Code : chaque caractère autre qu'une lettre ou un chiffre du
-    chemin devient « - ».
-    """
-    return re.sub(r"[^A-Za-z0-9]", "-", str(path.resolve()))
-
-
-def git(*args: str) -> None:
-    """Lance Git pour préparer un dépôt de test."""
-    executable = shutil.which("git")
-    assert executable is not None, "Git est nécessaire à ces tests"
-    # Arguments fixes écrits dans le test, sans shell : rien d'extérieur ne peut
-    # modifier la commande (règle ruff S603 levée pour cette ligne).
-    subprocess.run([executable, *args], check=True, capture_output=True)  # noqa: S603
-
-
-@pytest.fixture
-def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Dossier personnel fictif, et Git isolé de la configuration du poste."""
-    home = tmp_path / "maison"
-    home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))
-    # Git ne lit ni la configuration du poste ni celle du membre (signature des
-    # commits, crochets...), et ne remonte pas au-dessus du dossier de test.
-    empty_config = tmp_path / "gitconfig-vide"
-    empty_config.write_text("", encoding="utf-8")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty_config))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
-    for variable in ("GIT_AUTHOR", "GIT_COMMITTER"):
-        monkeypatch.setenv(f"{variable}_NAME", MEMBER)
-        monkeypatch.setenv(f"{variable}_EMAIL", "camille@example.test")
-    return home
-
-
-@pytest.fixture(autouse=True)
-def empty_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Dossier personnel vide pour chaque test : la liste de mots à masquer du
-    poste (dans le dossier personnel) ne doit pas changer le résultat."""
-    home = tmp_path / "maison-vide"
-    home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))
-
-
-@dataclass
-class FakeRepository:
-    """Dépôt fictif : ses copies (dossier principal et copies de travail) et les
-    dossiers de conversations qu'un export doit lire."""
-
-    checkouts: dict[str, Path]
-    expected_sources: list[Path]
-
-
-@pytest.fixture
-def repository(tmp_path: Path, fake_home: Path) -> FakeRepository:
-    """Dépôt fictif avec deux copies de travail, et ses dossiers de conversations.
-
-    Les dossiers de conversations sont ceux que Claude Code créerait : un pour le
-    dossier principal, un par copie de travail, un pour une copie supprimée depuis,
-    et un pour un autre projet du poste, qui ne doit pas être lu.
-    """
-    main = tmp_path / "Depot"
-    git("init", "--quiet", str(main))
-    git("-C", str(main), "commit", "--quiet", "--allow-empty", "-m", "initial")
-    worktrees = main / ".claude" / "worktrees"
-    first = worktrees / "premiere"
-    second = worktrees / "seconde"
-    git("-C", str(main), "worktree", "add", "--quiet", "-b", "premiere", str(first))
-    git("-C", str(main), "worktree", "add", "--quiet", "-b", "seconde", str(second))
-
-    projects = fake_home / ".claude" / "projects"
-    expected = [
-        projects / claude_folder_name(main),
-        projects / claude_folder_name(first),
-        projects / claude_folder_name(second),
-        projects / (claude_folder_name(main) + "--claude-worktrees-supprimee"),
-    ]
-    for folder in [*expected, projects / claude_folder_name(tmp_path / "Autre")]:
-        folder.mkdir(parents=True)
-    return FakeRepository(
-        checkouts={"main": main, "first": first, "second": second},
-        expected_sources=expected,
-    )
-
-
-@pytest.mark.parametrize("start", ["main", "first", "second"])
-def test_default_sources_cover_main_folder_and_all_worktrees(
-    repository: FakeRepository, start: str
-) -> None:
-    # Le script est lancé depuis le dossier principal ou depuis une copie de
-    # travail : il doit lire les mêmes dossiers dans tous les cas.
-    sources = ec.default_source_dirs(repository.checkouts[start])
-
-    assert sorted(sources) == sorted(repository.expected_sources)
-
-
-def test_default_sources_outside_a_repository_is_an_error(
-    tmp_path: Path, fake_home: Path
-) -> None:
-    outside = tmp_path / "pas-un-depot"
-    outside.mkdir()
-    with pytest.raises(RuntimeError):
-        ec.default_source_dirs(outside)
+# Dossier personnel vide pour chaque test de ce fichier (`empty_home`,
+# conftest.py).
+pytestmark = pytest.mark.usefixtures("empty_home")
 
 
 def test_export_shows_folders_read(
@@ -148,91 +39,6 @@ def test_missing_source_folder_is_an_error(tmp_path: Path) -> None:
 
     assert code == 1
     assert not out.exists()
-
-
-def write_jsonl(path: Path, entries: list[dict[str, object]]) -> Path:
-    path.write_text(
-        "\n".join(json.dumps(e, ensure_ascii=False) for e in entries) + "\n",
-        encoding="utf-8",
-    )
-    return path
-
-
-@pytest.fixture
-def conversation_file(tmp_path: Path) -> Path:
-    ts = "2026-11-09T10:00:00.000Z"
-    entries: list[dict[str, object]] = [
-        {"type": "custom-title", "customTitle": "Réglage de l'équipe"},
-        {
-            "type": "user",
-            "timestamp": ts,
-            "message": {
-                "content": "<system-reminder>RAPPEL INTERNE</system-reminder>"
-                "Peux-tu vérifier la CI ?"
-            },
-        },
-        {
-            "type": "user",
-            "isMeta": True,
-            "timestamp": ts,
-            "message": {"content": "META"},
-        },
-        {
-            "type": "assistant",
-            "timestamp": "2026-11-09T10:01:00.000Z",
-            "message": {
-                "content": [
-                    {"type": "thinking", "thinking": "RAISONNEMENT INTERNE"},
-                    {"type": "text", "text": "Je regarde."},
-                    {
-                        "type": "tool_use",
-                        "name": "Bash",
-                        "input": {"command": "git status", "description": "État"},
-                    },
-                    {
-                        "type": "tool_use",
-                        "name": "Write",
-                        "input": {"file_path": "docs/a.md", "content": "CONTENU ÉCRIT"},
-                    },
-                ]
-            },
-        },
-        {
-            "type": "user",
-            "timestamp": "2026-11-09T10:02:00.000Z",
-            "message": {
-                "content": [{"type": "tool_result", "content": "RÉSULTAT DE COMMANDE"}]
-            },
-        },
-        {
-            "type": "attachment",
-            "timestamp": "2026-11-09T10:03:00.000Z",
-            "attachment": {
-                "type": "queued_command",
-                "prompt": "Mets en pause",
-                "origin": "{'kind': 'human'}",
-            },
-        },
-        {
-            "type": "user",
-            "timestamp": "2026-11-09T10:04:00.000Z",
-            "message": {
-                "content": "<task-notification>FIN DE TÂCHE</task-notification>"
-            },
-        },
-        {
-            "type": "assistant",
-            "isSidechain": True,
-            "timestamp": "2026-11-09T10:05:00.000Z",
-            "message": {"content": [{"type": "text", "text": "SOUS-AGENT"}]},
-        },
-        {
-            "type": "assistant",
-            "timestamp": "2026-11-09T10:06:00.000Z",
-            "message": {"content": [{"type": "text", "text": "C'est en pause."}]},
-        },
-    ]
-    return write_jsonl(tmp_path / "abcdef12-3456.jsonl", entries)
 
 
 def test_export_keeps_exchanges_and_drops_internal_content(
@@ -408,171 +214,519 @@ def test_export_has_no_trailing_whitespace(tmp_path: Path) -> None:
     assert all(line == line.rstrip() for line in lines)
 
 
-# Liens signés fictifs : la signature donne un accès temporaire au fichier, elle
-# ne doit jamais arriver dans le dépôt.
-SIGNED_S3 = (
-    "https://bucket-fictif.s3.amazonaws.com/fichier.pdf?X-Amz-Algorithm=AWS4-HMAC"
-    "&X-Amz-Credential=FAUSSECLE&X-Amz-Signature=abc123"
-)
-SIGNED_GOOGLE = "https://storage.googleapis.com/seau/doc.txt?X-Goog-Credential=faux&X-Goog-Signature=def"
-SIGNED_AZURE = "https://compte.blob.core.windows.net/c/doc.txt?sv=2024&sig=SIGNATURE"
-PLAIN_LINK = "https://docs.djangoproject.com/fr/5.2/?q=signature"
+# --- Sous-agents -------------------------------------------------------------
+#
+# Claude Code range la trace d'un sous-agent à côté de sa conversation, dans
+# `<conversation>/subagents/agent-<id>.jsonl`. Dans la conversation, le résultat
+# du lancement porte l'identifiant du sous-agent (`toolUseResult.agentId`).
+
+SESSION = "cafe0123-4567-89ab-cdef-0123456789ab"
+AGENT_ID = "a1b2c3d4e5f6a7b8c"
+DESCRIPTION = "Chercher les usages de tenant_id"
+MODEL = "claude-haiku-5-5"
 
 
-def test_signed_links_are_removed_everywhere(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    ts = "2026-11-09T10:00:00.000Z"
-    write_jsonl(
-        tmp_path / "liens000-0000.jsonl",
+def agent_launch(
+    agent_id: str, description: str = DESCRIPTION
+) -> list[dict[str, object]]:
+    """Lancement d'un sous-agent dans la conversation, puis son résultat."""
+    return [
+        {
+            "type": "assistant",
+            "timestamp": "2026-11-14T09:01:00.000Z",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "toolu_1",
+                        "name": "Agent",
+                        "input": {
+                            "description": description,
+                            "prompt": "Consigne",
+                            "subagent_type": "Explore",
+                        },
+                    }
+                ]
+            },
+        },
+        {
+            "type": "user",
+            "timestamp": "2026-11-14T09:05:00.000Z",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": "toolu_1",
+                        "content": [{"type": "text", "text": "RAPPORT RENDU"}],
+                    }
+                ]
+            },
+            "toolUseResult": {
+                "agentId": agent_id,
+                "description": description,
+                "prompt": "Consigne",
+                "resolvedModel": MODEL,
+                "status": "completed",
+            },
+        },
+    ]
+
+
+def parent_conversation(
+    folder: Path, agent_id: str = AGENT_ID, description: str = DESCRIPTION
+) -> Path:
+    """Conversation fictive qui lance un sous-agent, puis continue."""
+    folder.mkdir(parents=True, exist_ok=True)
+    return write_jsonl(
+        folder / f"{SESSION}.jsonl",
         [
+            {"type": "custom-title", "customTitle": "Recherche dans le code"},
             {
                 "type": "user",
-                "timestamp": ts,
-                "message": {"content": f"Voici le rapport : [rapport]({SIGNED_S3})"},
+                "timestamp": "2026-11-14T09:00:00.000Z",
+                "message": {"content": "Où est utilisé tenant_id ?"},
             },
+            *agent_launch(agent_id, description),
             {
                 "type": "assistant",
-                "timestamp": ts,
+                "timestamp": "2026-11-14T09:06:00.000Z",
+                "message": {"content": [{"type": "text", "text": "Trois usages."}]},
+            },
+        ],
+    )
+
+
+def subagent_trace(
+    folder: Path, agent_id: str = AGENT_ID, report: str = "Rapport : trois usages."
+) -> Path:
+    """Trace fictive d'un sous-agent, rangée comme le fait Claude Code."""
+    traces = folder / SESSION / "subagents"
+    traces.mkdir(parents=True, exist_ok=True)
+    common = {"isSidechain": True, "agentId": agent_id, "sessionId": SESSION}
+    return write_jsonl(
+        traces / f"agent-{agent_id}.jsonl",
+        [
+            {
+                **common,
+                "type": "user",
+                "timestamp": "2026-11-14T09:01:05.000Z",
+                "message": {
+                    "role": "user",
+                    "content": "Trouve les usages de tenant_id.",
+                },
+            },
+            {
+                **common,
+                "type": "assistant",
+                "timestamp": "2026-11-14T09:02:00.000Z",
                 "message": {
                     "content": [
-                        {
-                            "type": "text",
-                            "text": f"Lu : {SIGNED_GOOGLE} et {PLAIN_LINK}",
-                        },
+                        {"type": "thinking", "thinking": "RAISONNEMENT DU SOUS-AGENT"},
+                        {"type": "text", "text": "Je cherche."},
                         {
                             "type": "tool_use",
-                            "name": "Bash",
-                            "input": {"command": f'curl -s "{SIGNED_AZURE}"'},
+                            "name": "Grep",
+                            "input": {"pattern": "tenant_id"},
                         },
                     ]
                 },
             },
-        ],
-    )
-    out = tmp_path / "out"
-
-    assert (
-        ec.main(["--member", MEMBER, "--dest", str(out), "--source", str(tmp_path)])
-        == 0
-    )
-
-    (written,) = out.iterdir()
-    text = written.read_text(encoding="utf-8")
-    for secret in ["X-Amz", "X-Goog", "sig=", "FAUSSECLE", "abc123", "SIGNATURE"]:
-        assert secret not in text, secret
-    assert "[rapport](lien-signe-retire-de-l-archive)" in text
-    assert text.count("lien-signe-retire-de-l-archive") == 3
-    # Un lien ordinaire est gardé, même si le mot « signature » y figure.
-    assert PLAIN_LINK in text
-    assert "3 lien(s) signé(s) retiré(s)" in capsys.readouterr().out
-
-
-def test_words_listed_on_the_member_computer_are_masked(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    mask_file = Path.home() / ".claude" / ec.MASK_FILE_NAME
-    mask_file.parent.mkdir()
-    mask_file.write_text(
-        "# Un mot ou une expression par ligne.\n\nVillefictive\n", encoding="utf-8"
-    )
-    ts = "2026-11-09T10:00:00.000Z"
-    write_jsonl(
-        tmp_path / "masque00-0000.jsonl",
-        [
-            {"type": "custom-title", "customTitle": "Réunion à Villefictive"},
             {
+                **common,
                 "type": "user",
-                "timestamp": ts,
-                "message": {
-                    "content": "J'habite VILLEFICTIVE, quartier Villefictive-Est."
-                },
-            },
-            {
-                "type": "assistant",
-                "timestamp": ts,
+                "timestamp": "2026-11-14T09:03:00.000Z",
                 "message": {
                     "content": [
-                        {
-                            "type": "text",
-                            # Écrit dans une commande : « \n » en toutes lettres,
-                            # collé au mot, qui ne commence donc pas un mot.
-                            "text": r"Noté : villefictive, écrit printf '\nVillefictive'.",
-                        }
+                        {"type": "tool_result", "content": "RÉSULTAT DU SOUS-AGENT"}
                     ]
                 },
             },
+            {
+                **common,
+                "type": "assistant",
+                "timestamp": "2026-11-14T09:04:00.000Z",
+                "message": {"content": [{"type": "text", "text": report}]},
+            },
+        ],
+    )
+
+
+def run_export(*sources: Path, dest: Path, extra: list[str] | None = None) -> int:
+    return ec.main(
+        ["--member", MEMBER, "--dest", str(dest)]
+        + [arg for source in sources for arg in ("--source", str(source))]
+        + (extra or [])
+    )
+
+
+PARENT_FILE = "2026-11-14_recherche-dans-le-code_cafe0123.md"
+SUBAGENT_FILE = f"2026-11-14_recherche-dans-le-code_cafe0123_sous-agent-{AGENT_ID}.md"
+
+
+def test_subagent_work_is_exported_next_to_its_conversation(tmp_path: Path) -> None:
+    source = tmp_path / "conversations"
+    parent_conversation(source)
+    subagent_trace(source)
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out) == 0
+
+    assert sorted(p.name for p in out.iterdir()) == [PARENT_FILE, SUBAGENT_FILE]
+    text = (out / SUBAGENT_FILE).read_text(encoding="utf-8")
+    for kept in [
+        f"# Sous-agent : {DESCRIPTION}",
+        "## Claude (consigne) — 2026-11-14 09:01 UTC",
+        "Trouve les usages de tenant_id.",
+        "## Sous-agent — 2026-11-14 09:02 UTC",
+        "Je cherche.",
+        "> Outil `Grep`",
+        "Rapport : trois usages.",
+        # D'où il vient : sa conversation et le modèle qui l'a fait tourner.
+        SESSION,
+        "Recherche dans le code",
+        MODEL,
+    ]:
+        assert kept in text, kept
+    for dropped in ["RAISONNEMENT DU SOUS-AGENT", "RÉSULTAT DU SOUS-AGENT"]:
+        assert dropped not in text, dropped
+
+
+def test_conversation_links_each_subagent_where_it_was_launched(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "conversations"
+    parent_conversation(source)
+    subagent_trace(source)
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out) == 0
+
+    text = (out / PARENT_FILE).read_text(encoding="utf-8")
+    link = next(line for line in text.splitlines() if f"`{AGENT_ID}`" in line)
+    assert SUBAGENT_FILE in link
+    assert DESCRIPTION in link
+    # Au moment du lancement : après l'appel, avant la suite de la conversation.
+    assert (
+        text.index("> Outil `Agent`") < text.index(link) < text.index("Trois usages.")
+    )
+    # Le rapport rendu à Claude est un résultat d'outil : jamais dans l'export.
+    assert "RAPPORT RENDU" not in text
+
+
+def test_missing_subagent_trace_is_reported_without_failing(tmp_path: Path) -> None:
+    # Trace effacée du poste, ou conversation copiée d'un autre poste.
+    source = tmp_path / "conversations"
+    parent_conversation(source)
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out) == 0
+
+    assert [p.name for p in out.iterdir()] == [PARENT_FILE]
+    text = (out / PARENT_FILE).read_text(encoding="utf-8")
+    link = next(line for line in text.splitlines() if f"`{AGENT_ID}`" in line)
+    assert "trace absente du poste" in link
+
+
+def test_subagent_export_is_redacted_like_its_conversation(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mask_file = Path.home() / ".claude" / "projet-mots-a-masquer.txt"
+    mask_file.parent.mkdir()
+    mask_file.write_text("Villefictive\n", encoding="utf-8")
+    source = tmp_path / "conversations"
+    description = "Chercher Villefictive"
+    parent_conversation(source, description=description)
+    subagent_trace(source, report=f"Vu à Villefictive : {SIGNED_S3}")
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out) == 0
+
+    files = sorted(out.iterdir())
+    assert len(files) == 2
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        assert "villefictive" not in text.lower(), path.name
+        assert "villefictive" not in path.name.lower()
+        assert "X-Amz" not in text
+    subagent_text = next(p for p in files if "sous-agent" in p.name).read_text(
+        encoding="utf-8"
+    )
+    assert "Vu à [retiré] : lien-signe-retire-de-l-archive" in subagent_text
+    assert "1 lien(s) signé(s) retiré(s)" in capsys.readouterr().out
+
+
+def test_subagents_come_from_the_copy_that_is_kept(tmp_path: Path) -> None:
+    # Conversation passée du dossier principal à une copie de travail : seule la
+    # copie la plus complète est exportée, avec les sous-agents de son dossier.
+    complete = tmp_path / "principal"
+    partial = tmp_path / "copie"
+    parent_conversation(complete)
+    subagent_trace(complete, report="Rapport complet.")
+    partial.mkdir()
+    write_jsonl(
+        partial / f"{SESSION}.jsonl",
+        [
+            {
+                "type": "user",
+                "timestamp": "2026-11-14T09:00:00.000Z",
+                "message": {"content": "Où est utilisé tenant_id ?"},
+            },
+            *agent_launch(AGENT_ID),
+        ],
+    )
+    subagent_trace(partial, report="Rapport partiel.")
+    out = tmp_path / "out"
+
+    assert run_export(partial, complete, dest=out) == 0
+
+    subagent_text = (out / SUBAGENT_FILE).read_text(encoding="utf-8")
+    assert "Rapport complet." in subagent_text
+    assert "Rapport partiel." not in subagent_text
+
+
+def test_session_option_also_exports_its_subagents(tmp_path: Path) -> None:
+    source = tmp_path / "conversations"
+    parent_conversation(source)
+    subagent_trace(source)
+    write_jsonl(source / "bbbbbbbb-0000.jsonl", exchanges(2))
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out, extra=["--session", "cafe0123"]) == 0
+
+    assert sorted(p.name for p in out.iterdir()) == [PARENT_FILE, SUBAGENT_FILE]
+
+
+def test_new_export_replaces_previous_subagent_files(tmp_path: Path) -> None:
+    source = tmp_path / "conversations"
+    parent_conversation(source)
+    subagent_trace(source)
+    out = tmp_path / "out"
+    out.mkdir()
+    stale = out / f"2026-11-01_ancien-titre_cafe0123_sous-agent-{AGENT_ID}.md"
+    stale.write_text("ancien", encoding="utf-8")
+
+    assert run_export(source, dest=out) == 0
+    assert run_export(source, dest=out) == 0
+
+    assert sorted(p.name for p in out.iterdir()) == [PARENT_FILE, SUBAGENT_FILE]
+
+
+@pytest.mark.parametrize(
+    "agent_id",
+    # Les vrais identifiants : minuscules et chiffres. Une majuscule désignerait
+    # sous Windows le même fichier qu'en minuscules ; un « _ » ferait passer le
+    # fichier pour celui d'une autre conversation (relevé par une revue de sécurité).
+    ["../../hors-du-dossier", "a/b", "", "a" * 200, "x_aaaaaaaa", "ABCDEF"],
+)
+def test_unusable_subagent_id_never_becomes_a_file_name(
+    tmp_path: Path, agent_id: str
+) -> None:
+    # L'identifiant vient d'un fichier lu sur le poste : il ne doit jamais faire
+    # écrire ou lire en dehors des dossiers prévus.
+    source = tmp_path / "conversations"
+    parent_conversation(source, agent_id=agent_id)
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out) == 0
+
+    assert [p.name for p in out.iterdir()] == [PARENT_FILE]
+    assert not (tmp_path / "hors-du-dossier.md").exists()
+    text = (out / PARENT_FILE).read_text(encoding="utf-8")
+    assert "identifiant de sous-agent illisible" in text
+
+
+# --- Corrections relevées par une revue de sécurité ----------------------------
+
+
+def test_null_character_cannot_hide_a_masked_word_or_a_signed_link(
+    tmp_path: Path,
+) -> None:
+    # Un caractère nul au milieu d'un mot (texte collé depuis un PDF, par
+    # exemple) ne doit pas le faire échapper au nettoyage, puis réapparaître.
+    mask_file = Path.home() / ".claude" / "projet-mots-a-masquer.txt"
+    mask_file.parent.mkdir()
+    mask_file.write_text("Villefictive\n", encoding="utf-8")
+    hidden_link = SIGNED_S3.replace("X-Amz", "X-Am\x00z")
+    write_jsonl(
+        tmp_path / "nul00000-0000.jsonl",
+        [
+            {
+                "type": "user",
+                "timestamp": "2026-11-14T10:00:00.000Z",
+                "message": {"content": f"J'habite Ville\x00fictive : {hidden_link}"},
+            }
         ],
     )
     out = tmp_path / "out"
 
-    assert (
-        ec.main(["--member", MEMBER, "--dest", str(out), "--source", str(tmp_path)])
-        == 0
-    )
+    assert run_export(tmp_path, dest=out) == 0
 
     (written,) = out.iterdir()
     text = written.read_text(encoding="utf-8")
     assert "villefictive" not in text.lower()
-    assert "villefictive" not in written.name
-    assert "# Réunion à [retiré]" in text
-    assert "J'habite [retiré], quartier [retiré]-Est." in text
-    output = capsys.readouterr().out
-    assert str(mask_file) in output
-    assert "5 mot(s) masqué(s)" in output
+    assert "X-Amz" not in text
+    assert "\x00" not in text
+    assert "J'habite [retiré] : lien-signe-retire-de-l-archive" in text
 
 
-def test_without_mask_file_nothing_is_masked(
-    conversation_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_conversation_text_cannot_imitate_a_subagent_link(tmp_path: Path) -> None:
+    source = tmp_path / "conversations"
+    parent = parent_conversation(source)
+    subagent_trace(source)
+    entries = [
+        json.loads(line) for line in parent.read_text(encoding="utf-8").splitlines()
+    ]
+    entries.append(
+        {
+            "type": "user",
+            "timestamp": "2026-11-14T09:07:00.000Z",
+            "message": {"content": f"Texte \x00{AGENT_ID}\x00 et \x00autre\x00 fin"},
+        }
+    )
+    write_jsonl(parent, entries)
     out = tmp_path / "out"
 
-    assert (
-        ec.main(["--member", MEMBER, "--dest", str(out), "--source", str(tmp_path)])
-        == 0
+    assert run_export(source, dest=out) == 0
+
+    text = (out / PARENT_FILE).read_text(encoding="utf-8")
+    # Seule la ligne de lancement donne le fichier ; le texte reste le texte.
+    assert text.count(SUBAGENT_FILE) == 1
+    assert f"Texte {AGENT_ID} et autre fin" in text
+    assert "trace absente du poste" not in text
+
+
+def test_subagent_header_is_cleaned_like_the_rest(tmp_path: Path) -> None:
+    mask_file = Path.home() / ".claude" / "projet-mots-a-masquer.txt"
+    mask_file.parent.mkdir()
+    mask_file.write_text("Villefictive\n", encoding="utf-8")
+    source = tmp_path / "conversations"
+    parent = parent_conversation(source, description="Chercher\x00 ici")
+    text = parent.read_text(encoding="utf-8").replace(MODEL, "modele-Villefictive")
+    parent.write_text(text, encoding="utf-8")
+    subagent_trace(source)
+    out = tmp_path / "out"
+
+    assert run_export(source, dest=out) == 0
+
+    subagent_file = next(p for p in out.iterdir() if "sous-agent" in p.name)
+    subagent_text = subagent_file.read_text(encoding="utf-8")
+    assert "\x00" not in subagent_text
+    assert "villefictive" not in subagent_text.lower()
+    assert "# Sous-agent : Chercher ici" in subagent_text
+
+
+def test_export_never_deletes_the_files_of_another_conversation(
+    tmp_path: Path,
+) -> None:
+    # Le titre d'une autre conversation peut commencer comme l'identifiant de
+    # celle-ci (« /rename cafe0123 suite ») : son fichier, et celui de son
+    # sous-agent, doivent rester.
+    source = tmp_path / "conversations"
+    parent_conversation(source)
+    subagent_trace(source)
+    out = tmp_path / "out"
+    out.mkdir()
+    others = [
+        "2026-11-13_cafe0123-suite_11111111.md",
+        "2026-11-13_cafe0123-suite_11111111_sous-agent-a0b1c2.md",
+        "2026-11-13_cafe0123-suite_11111111_partie-2.md",
+        "notes_cafe0123.md",
+    ]
+    for name in others:
+        (out / name).write_text("autre", encoding="utf-8")
+
+    assert run_export(source, dest=out) == 0
+
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        [*others, PARENT_FILE, SUBAGENT_FILE]
     )
 
-    (written,) = out.iterdir()
-    assert "[retiré]" not in written.read_text(encoding="utf-8")
-    assert "Aucune liste de mots à masquer" in capsys.readouterr().out
+
+# --- Bilan de l'export et conversations encore actives ---
 
 
-def redacted(text: str, words: list[str] | None = None) -> tuple[str, int, int]:
-    """Nettoie un texte seul, comme l'export le fait pour chaque ligne."""
-    conversation = ec.Conversation("id", "titre", "", "", [ec.Block("x", "", [text])])
-    links, masked = ec.redact(conversation, words or [])
-    return conversation.blocks[0].lines[0], links, masked
-
-
-@pytest.mark.parametrize(
-    "link",
-    [
-        # Google Cloud Storage, ancienne signature (encore la valeur par défaut
-        # de la bibliothèque Python de Google).
-        (
-            "https://storage.googleapis.com/b/o.pdf?Expires=1700000000"
-            "&GoogleAccessId=sa%40p.iam.gserviceaccount.com&Signature=AbC%2Bxyz"
-        ),
-        # Amazon S3, ancienne signature : identifiant de clé en clair.
-        "https://b.s3.amazonaws.com/f.pdf?AWSAccessKeyId=FAUSSECLE&Expires=1&Signature=x",
-        # Amazon CloudFront.
-        "https://d111.cloudfront.net/f.pdf?Expires=1&Signature=x&Key-Pair-Id=K2FAUX",
-        # Azure, lien copié depuis du HTML ou du XML.
-        "https://compte.blob.core.windows.net/c/d.txt?sv=2024&amp;sig=SIGNATURE",
-    ],
-)
-def test_other_signed_link_formats_are_removed(link: str) -> None:
-    text, links, _ = redacted(f"Lien : {link} fin")
-
-    assert text == "Lien : lien-signe-retire-de-l-archive fin"
-    assert links == 1
-
-
-def test_longer_expression_is_masked_before_shorter_word() -> None:
-    # Ordre naturel d'une liste : le prénom seul, puis le nom complet.
-    text, _, masked = redacted(
-        "Rendez-vous avec Marie Dupont, puis Marie.", ["Marie", "Marie Dupont"]
+def simple_conversation(folder: Path, session: str, title: str, last: datetime) -> Path:
+    """Une conversation fictive d'un échange, dont le dernier message date de
+    `last`."""
+    folder.mkdir(parents=True, exist_ok=True)
+    at = last.isoformat().replace("+00:00", "Z")
+    return write_jsonl(
+        folder / f"{session}.jsonl",
+        [
+            {"type": "custom-title", "customTitle": title},
+            {"type": "user", "timestamp": at, "message": {"content": "Question"}},
+            {
+                "type": "assistant",
+                "timestamp": at,
+                "message": {"content": [{"type": "text", "text": "Réponse."}]},
+            },
+        ],
     )
 
-    assert text == "Rendez-vous avec [retiré], puis [retiré]."
-    assert masked == 2
+
+def test_report_names_only_what_changed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source, dest = tmp_path / "conversations", tmp_path / "archives"
+    old = datetime(2026, 11, 1, 10, 0, tzinfo=UTC)
+    simple_conversation(source, "aaaa0000", "Inchangee", old)
+    renamed = simple_conversation(source, "bbbb0000", "Ancien titre", old)
+    growing = simple_conversation(source, "cccc0000", "Qui continue", old)
+    run_export(source, dest=dest)
+    capsys.readouterr()
+
+    # Titre changé, conversation qui continue, nouvelle conversation.
+    renamed.write_text(
+        renamed.read_text(encoding="utf-8").replace("Ancien titre", "Nouveau titre"),
+        encoding="utf-8",
+    )
+    with growing.open("a", encoding="utf-8") as handle:
+        handle.write(
+            json.dumps(
+                {
+                    "type": "user",
+                    "timestamp": "2026-11-01T11:00:00Z",
+                    "message": {"content": "Encore une question"},
+                }
+            )
+            + "\n"
+        )
+    simple_conversation(source, "dddd0000", "Toute neuve", old)
+    run_export(source, dest=dest)
+
+    output = capsys.readouterr().out
+    assert "Bilan : 2 nouveau(x), 1 mis à jour, 1 inchangé(s), 1 retiré(s)" in output
+    assert "Nouveau : 2026-11-01_nouveau-titre_bbbb0000.md" in output
+    assert "Nouveau : 2026-11-01_toute-neuve_dddd0000.md" in output
+    assert "Mis à jour : 2026-11-01_qui-continue_cccc0000.md" in output
+    assert "Retiré : 2026-11-01_ancien-titre_bbbb0000.md" in output
+    assert "inchangee" not in output.lower().split("bilan")[1]
+
+
+def test_a_conversation_with_a_recent_message_is_reported_as_active(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "conversations"
+    now = datetime.now(UTC)
+    simple_conversation(source, "aaaa0000", "En cours", now - timedelta(minutes=10))
+    simple_conversation(source, "bbbb0000", "Finie", now - timedelta(hours=20))
+
+    run_export(source, dest=tmp_path / "archives")
+
+    output = capsys.readouterr().out
+    assert "peut-être encore en cours" in output
+    assert "« En cours » (aaaa0000)" in output
+    assert "Finie" not in output
+
+
+def test_no_active_conversation_no_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "conversations"
+    simple_conversation(
+        source, "aaaa0000", "Finie", datetime.now(UTC) - timedelta(minutes=31)
+    )
+
+    run_export(source, dest=tmp_path / "archives")
+
+    assert "encore en cours" not in capsys.readouterr().out

@@ -8,17 +8,20 @@ de sortie.
 
 Ce script additionne ces jetons pour toutes les conversations de ce dépôt sur ce
 poste (dossier principal et copies de travail), et les enregistre dans le fichier
-du membre (docs/consommation-ia/<prénom>.csv) : une ligne par conversation, jour
-(UTC), modèle, vitesse et palier de prix, avec le prix de chaque type de jeton en
-vigueur ce jour-là (docs/consommation-ia/tarifs.csv) et le coût qui en découle.
+du membre (docs/consommation-ia/<prénom>.csv) : une ligne par conversation, branche
+Git, jour (UTC), modèle, vitesse et palier de prix, avec le prix de chaque type de
+jeton en vigueur ce jour-là (docs/consommation-ia/tarifs.csv) et le coût qui en
+découle. La branche est celle où la requête a eu lieu : une branche correspond à
+une PR.
 
 Le coût est hypothétique : l'abonnement Claude Team est un forfait, il n'est pas
 facturé au jeton. Aucun contenu de conversation n'est recopié, seulement des
-nombres.
+nombres et des noms de branche.
 
 Usage (depuis la racine du dépôt ou d'une copie de travail) :
-    python .claude/skills/archiver-les-conversations/count_tokens.py --member <Prénom>
+    python .claude/skills/archiver-les-conversations/count_tokens.py --member Camille
     python .claude/skills/archiver-les-conversations/count_tokens.py --summary
+    python .claude/skills/archiver-les-conversations/count_tokens.py --by-branch
 
 Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 """
@@ -39,7 +42,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from export_conversations import default_source_dirs
+from conversation_folders import default_source_dirs
+from stack_check import StackCheckError, check_archive_target
 
 # Types de jetons, dans l'ordre des colonnes, et leur nom dans les fichiers CSV.
 TOKEN_TYPES: dict[str, str] = {
@@ -64,6 +68,7 @@ RATE_COLUMNS = [
 ]
 USAGE_COLUMNS = [
     "session",
+    "branche",
     "jour",
     "modele",
     "vitesse",
@@ -73,7 +78,18 @@ USAGE_COLUMNS = [
     *PRICE_COLUMNS,
     "cout_usd",
 ]
+# Ancien format, sans la branche : encore lu, réécrit au format
+# actuel au comptage suivant. Ses lignes ont une branche vide (inconnue).
+LEGACY_USAGE_COLUMNS = [c for c in USAGE_COLUMNS if c != "branche"]
 SPEEDS = {"standard", "fast"}
+
+# Regroupements de l'affichage par branche. Le fichier garde le nom brut de la
+# branche : la règle de regroupement peut changer sans perte d'information.
+UNKNOWN_BRANCH = "(branche inconnue)"
+OUTSIDE_PR = "(hors PR : HEAD ou copie de travail claude/...)"
+# Les copies de travail de Claude Code ont une branche `claude/...` : aucune PR
+# n'en part. Les renommer au début (SKILL.md, section 5).
+WORKTREE_BRANCH_PREFIX = "claude/"
 
 # Messages produits par Claude Code lui-même, sans appel au modèle (0 jeton).
 IGNORED_MODELS = {"<synthetic>"}
@@ -112,6 +128,8 @@ class Request:
     """Une requête au modèle : où elle a été faite, quand, et ses jetons."""
 
     session: str
+    # Branche Git au moment de la requête ; vide si Claude Code ne l'a pas notée.
+    branch: str
     day: date
     model: str
     speed: str
@@ -150,11 +168,19 @@ def member_file_name(member: str) -> str:
     return f"{slug}.csv"
 
 
-def _read_csv(path: Path, columns: list[str]) -> list[dict[str, str]]:
-    """Lit un fichier CSV dont les colonnes doivent être exactement `columns`."""
+def _read_csv(
+    path: Path, columns: list[str], legacy: list[str] | None = None
+) -> list[dict[str, str]]:
+    """Lit un fichier CSV dont les colonnes doivent être exactement `columns`.
+
+    `legacy` : ancien jeu de colonnes encore accepté ; les colonnes qui lui
+    manquent reçoivent une valeur vide.
+    """
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
-        if reader.fieldnames != columns:
+        if reader.fieldnames != columns and (
+            legacy is None or reader.fieldnames != legacy
+        ):
             raise CountError(
                 f"{path} : colonnes inattendues {reader.fieldnames}, "
                 f"attendu {columns}. Fichier laissé tel quel."
@@ -165,6 +191,8 @@ def _read_csv(path: Path, columns: list[str]) -> list[dict[str, str]]:
         # None : csv ne le signale pas lui-même.
         if None in row or None in row.values():
             raise CountError(f"{path.name}, ligne {line} : nombre de colonnes faux.")
+        for column in columns:
+            row.setdefault(column, "")
     return rows
 
 
@@ -286,6 +314,23 @@ def _session_of(entry: Mapping[str, Any], path: Path, source: Path) -> str:
     return path.relative_to(source).parts[0].removesuffix(".jsonl")
 
 
+def _branch_of(entry: Mapping[str, Any], where: str) -> str:
+    """Branche Git où la requête a eu lieu, vide si elle n'est pas notée.
+
+    Une conversation copiée garde la branche de chaque message d'origine
+    (constaté dans le projet d'origine).
+    """
+    branch = entry.get("gitBranch")
+    if branch is None:
+        return ""
+    if not isinstance(branch, str):
+        raise CountError(
+            f"{where} : branche Git illisible ; le format des conversations a "
+            "peut-être changé."
+        )
+    return branch
+
+
 def _request_from(
     entry: Mapping[str, Any], path: Path, source: Path, where: str
 ) -> Request | None:
@@ -323,6 +368,7 @@ def _request_from(
     speed = usage.get("speed") or "standard"
     return Request(
         session=_session_of(entry, path, source),
+        branch=_branch_of(entry, where),
         day=moment.astimezone(UTC).date(),
         model=model,
         speed=str(speed),
@@ -383,14 +429,16 @@ def read_requests(files: list[tuple[Path, Path]]) -> ReadReport:
     return report
 
 
-RowKey = tuple[str, date, str, str, int]
+RowKey = tuple[str, str, date, str, str, int]
 
 
 def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str, str]]:
-    """Regroupe les requêtes par conversation, jour, modèle, vitesse et palier.
+    """Regroupe les requêtes par conversation, branche, jour, modèle, vitesse et
+    palier.
 
     Une même ligne a un seul tarif : le jour fixe la période, et le palier fait
-    partie de la clé.
+    partie de la clé. Une conversation qui change de branche a une ligne par
+    branche : son coût est réparti entre elles.
     """
     groups: dict[RowKey, tuple[Rate, list[Request]]] = {}
     for request in requests:
@@ -398,6 +446,7 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
         rate = find_rate(rates, request.model, request.speed, request.day, prompt)
         key = (
             request.session,
+            request.branch,
             request.day,
             request.model,
             request.speed,
@@ -406,7 +455,8 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
         groups.setdefault(key, (rate, []))[1].append(request)
 
     rows = []
-    for (session, day, model, speed, threshold), (rate, members) in groups.items():
+    for key, (rate, members) in groups.items():
+        session, branch, day, model, speed, threshold = key
         tokens: Counter[str] = Counter()
         for request in members:
             tokens.update(request.tokens)
@@ -419,6 +469,7 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
         )
         row = {
             "session": session,
+            "branche": branch,
             "jour": day.isoformat(),
             "modele": model,
             "vitesse": speed,
@@ -435,8 +486,9 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
 
 def _read_usage(path: Path) -> list[dict[str, str]]:
     """Lit le fichier d'un membre et vérifie chaque ligne dès la lecture : la
-    suite (fusion, tri, totaux) peut alors se fier aux valeurs."""
-    rows = _read_csv(path, USAGE_COLUMNS)
+    suite (fusion, tri, totaux) peut alors se fier aux valeurs. Un fichier à
+    l'ancien format (sans la branche) est accepté : branche vide."""
+    rows = _read_csv(path, USAGE_COLUMNS, legacy=LEGACY_USAGE_COLUMNS)
     for line, row in enumerate(rows, start=2):
         where = f"{path.name}, ligne {line}"
         if not (row["session"] and row["modele"] and row["vitesse"]):
@@ -491,6 +543,7 @@ def merge(
         key=lambda r: (
             r["jour"],
             r["session"],
+            r["branche"],
             r["modele"],
             r["vitesse"],
             int(r["palier_au_dela_de"]),
@@ -509,14 +562,19 @@ def write_rows(path: Path, rows: list[dict[str, str]]) -> None:
     temporary.replace(path)
 
 
+def _member_files(directory: Path) -> list[Path]:
+    """Fichiers de comptage de tous les membres (tout sauf la table des tarifs)."""
+    files = sorted(p for p in directory.glob("*.csv") if p.name != RATES_FILE)
+    if not files:
+        raise CountError(f"Aucun fichier de membre dans {directory}.")
+    return files
+
+
 def summarize(directory: Path) -> list[str]:
     """Totaux par membre et par mois, à partir des fichiers de tous les membres."""
     lines = []
     grand_total = Decimal(0)
-    files = sorted(p for p in directory.glob("*.csv") if p.name != RATES_FILE)
-    if not files:
-        raise CountError(f"Aucun fichier de membre dans {directory}.")
-    for path in files:
+    for path in _member_files(directory):
         months: dict[str, dict[str, Decimal]] = defaultdict(
             lambda: defaultdict(Decimal)
         )
@@ -539,6 +597,37 @@ def summarize(directory: Path) -> list[str]:
     return lines
 
 
+def branch_label(branch: str) -> str:
+    """Nom affiché d'une branche : `HEAD` (aucune branche) et les copies de
+    travail `claude/...` ne correspondent à aucune PR."""
+    if not branch:
+        return UNKNOWN_BRANCH
+    if branch == "HEAD" or branch.startswith(WORKTREE_BRANCH_PREFIX):
+        return OUTSIDE_PR
+    return branch
+
+
+def by_branch(directory: Path) -> list[str]:
+    """Totaux par branche Git (donc par PR), tous membres confondus, du plus
+    coûteux au moins coûteux, à partir des fichiers de tous les membres."""
+    totals: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    for path in _member_files(directory):
+        for row in _read_usage(path):
+            total = totals[branch_label(row["branche"])]
+            total["requetes"] += Decimal(row["requetes"])
+            total["jetons"] += _tokens_of([row])
+            total["cout_usd"] += Decimal(row["cout_usd"])
+    lines = ["Par branche, tous membres :"]
+    for name, total in sorted(totals.items(), key=lambda t: (-t[1]["cout_usd"], t[0])):
+        lines.append(
+            f"  {name} : {int(total['requetes']):,} requêtes ; "
+            f"{int(total['jetons']):,} jetons ; {total['cout_usd']:.2f} $"
+        )
+    grand_total = sum((t["cout_usd"] for t in totals.values()), Decimal(0))
+    lines.append(f"Coût hypothétique total, tous membres : {grand_total:.2f} $")
+    return lines
+
+
 def count_member(args: argparse.Namespace) -> None:
     """Compte les jetons du poste et met à jour le fichier du membre."""
     target = args.dir / member_file_name(args.member)
@@ -552,6 +641,9 @@ def count_member(args: argparse.Namespace) -> None:
     for source in sources:
         if not source.is_dir():
             raise CountError(f"Dossier de conversations introuvable : {source}")
+    # Avant d'écrire : aucune autre PR ouverte ne doit porter de comptage absent
+    # de cette branche (stack_check.py).
+    check_archive_target(args.dir)
     existing = _read_usage(target) if target.exists() else []
 
     # Fichiers listés une seule fois : ceux qu'on affiche sont ceux qu'on lit.
@@ -597,6 +689,11 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument(
         "--summary", action="store_true", help="totaux par membre et par mois"
     )
+    action.add_argument(
+        "--by-branch",
+        action="store_true",
+        help="totaux par branche Git (donc par PR), tous membres",
+    )
     parser.add_argument(
         "--dir",
         type=Path,
@@ -613,9 +710,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.summary:
             print("\n".join(summarize(args.dir)))
+        elif args.by_branch:
+            print("\n".join(by_branch(args.dir)))
         else:
             count_member(args)
-    except (CountError, RuntimeError, OSError) as error:
+    except (CountError, StackCheckError, RuntimeError, OSError) as error:
         # RuntimeError : dépôt Git introuvable (default_source_dirs).
         print(error, file=sys.stderr)
         return 1

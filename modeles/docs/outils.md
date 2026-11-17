@@ -32,8 +32,13 @@ Dernière mise à jour : JJ/MM/AAAA.
   - interface (`ci-frontend.yml`) : `npm ci`, signatures des paquets, npm audit,
     TypeScript, eslint, Prettier, Vitest, types de l'API à jour (avec le backend),
     construction, Playwright avec axe aux trois tailles, captures jointes ;
-  - pour les scripts des skills : mypy strict et pytest (job `skills`). Un nouveau
-    skill avec des scripts Python s'ajoute à la variable `SKILL_DIR` du job.
+  - scripts des skills (`ci-skills.yml`, module « conversations et jetons ») : mypy
+    strict et pytest sur `.claude/skills/archiver-les-conversations/`, sans
+    environnement de projet (`uv run --no-project`, pytest et mypy en version
+    figée dans le fichier), donc sans le module backend. Mêmes commandes sur un
+    poste : skill `archiver-les-conversations`, section 6. Un nouveau skill avec
+    des scripts Python s'ajoute en étapes à part (chaque dossier a son
+    `conftest.py`, et mypy refuse deux modules du même nom dans un seul passage).
 
   ruff et mypy refusent les exceptions sans code précis ou devenues inutiles
   (`ruff.toml` : PGH004, RUF100). La règle TID251 refuse que le code de
@@ -53,35 +58,109 @@ Dernière mise à jour : JJ/MM/AAAA.
 
 ### Conversations avec Claude Code
 
+Module « conversations et jetons ». Les conversations avec Claude Code sont la
+source des documents du dépôt ; elles doivent pouvoir être relues pour vérifier
+l'origine d'une décision.
+
 - **Sur le poste** : Claude Code enregistre chaque conversation dans
-  `~/.claude/projects/<dossier du dépôt>/<session>.jsonl`. Fichier brut, en clair,
-  propre au poste : il contient aussi le contenu des fichiers lus et les résultats
-  des commandes (risque décrit dans `docs/securite.md`). Durée de conservation :
-  réglage personnel `cleanupPeriodDays` dans `~/.claude/settings.json` (jamais dans
-  le dépôt).
+  `~/.claude/projects/<dossier du dépôt>/<session>.jsonl` (sous Windows,
+  `%USERPROFILE%\.claude\...`). Fichier brut, en clair, propre au poste : il contient
+  aussi le contenu des fichiers lus et les résultats des commandes (risque décrit
+  dans `docs/securite.md`). Conservation limitée par défaut (durée à vérifier dans
+  la documentation de Claude Code) ; réglage personnel `cleanupPeriodDays` dans
+  `~/.claude/settings.json` (jamais dans le dépôt).
 - **Dans le dépôt** : une version lisible (messages, réponses, commandes résumées,
   sans résultats ni contenu de fichiers) dans `docs/archives/conversations/`, pour
-  les membres qui l'ont choisi, à chaque préparation de PR. Procédure et script :
-  skill `archiver-les-conversations`.
+  les membres qui l'ont choisi, à l'ouverture de chaque PR. Le travail de chaque
+  sous-agent y a son propre fichier, relié à sa conversation, pour pouvoir
+  l'auditer. Procédure et scripts : skill `archiver-les-conversations`.
 - **Lecture** : archive non normative. Claude ne la lit qu'à la demande d'un membre :
   `.claude/settings.json` fait demander l'autorisation (`ask`) pour
-  `docs/archives/conversations/`, et interdit (`deny`) les autres documents
-  d'archive. Limite : un nouveau sous-dossier ou un fichier non Markdown ajouté
-  dans `docs/archives/` n'est pas interdit automatiquement ; ajouter sa règle `deny`
-  en même temps.
+  `docs/archives/conversations/`, et interdit (`deny`) le reste des archives. Limite :
+  un nouveau sous-dossier ou un fichier non Markdown ajouté dans `docs/archives/`
+  n'est pas interdit automatiquement ; ajouter sa règle `deny` en même temps.
+- **Recherche** : la règle `ask` ne regarde que le dossier donné à l'outil de
+  recherche. Une recherche lancée sur `docs/` ou sur tout le dépôt descendait donc
+  dans les archives sans rien demander, et des lignes de conversations archivées
+  sont remontées dans une réponse (constaté dans le projet d'origine). Le fichier
+  `.rgignore`, à la racine, fait ignorer `docs/archives/` par ripgrep, le moteur de
+  l'outil de recherche ; une recherche lancée exprès dans le dossier des archives
+  fonctionne encore. Essai à refaire à l'installation : un fichier temporaire placé
+  dans les archives n'est plus trouvé par une recherche sur `docs/`. Limites qui
+  restent :
+  - l'outil qui liste les fichiers (Glob) affiche encore les noms des archives, pas
+    leur contenu ;
+  - les commandes du terminal (`grep`, `cat`) ne lisent pas `.rgignore` : seule la
+    règle de `CLAUDE.md` les arrête ;
+  - un filtre d'exclusion de l'outil de recherche se lit à partir de la racine du
+    dépôt, pas du dossier cherché : écrire `!docs/archives/**`, pas `!archives/**`.
+- **Effet sur VS Code** : sa recherche (Ctrl+Maj+F) et son ouverture rapide (Ctrl+P)
+  reposent aussi sur ripgrep et lisent `.rgignore` : les archives n'y apparaissent
+  plus par défaut. Elles restent dans l'explorateur de fichiers. Pour chercher
+  dedans : désactiver l'interrupteur « Utiliser les paramètres d'exclusion et les
+  fichiers à ignorer », dans le champ « fichiers à exclure » du panneau de recherche.
+- **Branche d'archivage et moment** : l'export et le comptage réécrivent des
+  fichiers partagés par toutes les PR en ne connaissant que la branche ouverte.
+  Avant d'écrire, ils demandent à GitHub (`gh`) les PR ouvertes et refusent si
+  l'une d'elles porte des archives ou des comptages absents de la branche
+  (`stack_check.py`) ; sans réponse de GitHub, ils refusent aussi. Pas de filtre par
+  date de modification des conversations : une copie de dossier la change sans
+  changer le contenu, et le bilan compare le contenu. L'archive et le comptage se
+  font à l'ouverture de la PR, sous l'accord de publier (skill `preparer-la-pr`,
+  section 6) : un seul export par PR, et pas de second échange. Avec le module
+  « PR empilées », le même contrôle se fait aussi avant de demander l'accord
+  d'envoyer (`stack_status.py`, même dossier), pour reposer la branche avant
+  l'ouverture plutôt qu'après.
+- **Pourquoi pas les fichiers bruts** : volumineux (plusieurs dizaines de Mo par
+  mois et par personne dans le projet d'origine, des fichiers bien au-delà des
+  500 Ko qu'acceptent les hooks), illisibles, et chargés d'instructions internes et
+  de contenus de fichiers inutiles pour relire une décision.
 
 ### Comptage des jetons Claude Code
 
-- Chaque membre compte, à chaque préparation de PR, les jetons utilisés pour ce dépôt
-  sur son poste (skill `archiver-les-conversations`, section 5). Résultat dans
-  `docs/consommation-ia/<prénom>.csv`, avec le prix de chaque jour
+Même module.
+
+- **Contexte** : <à adapter : avec un abonnement Claude Team, l'organisation ne voit
+  pas les jetons utilisés par chaque membre ; vérifier ce que montrent les tableaux
+  de claude.ai et ce que permet l'offre de l'équipe>. L'envoi automatique par
+  OpenTelemetry demande un serveur de supervision joignable par tous les postes.
+- **Décision** : chaque membre compte, à l'ouverture de chaque PR, les jetons
+  utilisés pour ce dépôt sur son poste, à partir des conversations enregistrées
+  (skill `archiver-les-conversations`, section 5). Le résultat va dans
+  `docs/consommation-ia/<prénom>.csv` : par conversation, branche, jour, modèle et
+  type de jeton, avec le prix de chaque type en vigueur ce jour-là
   (`docs/consommation-ia/tarifs.csv`, relevé sur la page officielle des tarifs
-  d'Anthropic, daté). Le coût affiché est celui de l'API : hypothétique avec un
+  d'Anthropic, daté) et le coût au tarif de l'API. Ce coût est hypothétique avec un
   abonnement forfaitaire.
-- Réglage personnel conseillé : `"cleanupPeriodDays": 3650` dans
-  `~/.claude/settings.json`, pour garder les conversations sur le poste.
-- `.gitignore` ignore tous les fichiers `.csv` : seuls ceux de
-  `docs/consommation-ia/` sont autorisés, par une exception commentée.
+- **Conséquences** :
+  - réglage personnel conseillé à chaque membre, pour garder les conversations sur le
+    poste : `"cleanupPeriodDays": 3650` dans `~/.claude/settings.json` ;
+  - ne sont pas comptés : les conversations sur claude.ai (hors Claude Code), ni le
+    travail fait sur un poste où le comptage n'est pas lancé ;
+  - le format des conversations n'est pas garanti par Anthropic : le script s'arrête
+    avec un message clair plutôt que de compter zéro ;
+  - `.gitignore` ignore tous les fichiers `.csv` (protection contre un export de
+    données committé par erreur) : seuls ceux de `docs/consommation-ia/`, sans ses
+    sous-dossiers, sont autorisés, par une exception commentée ;
+  - plus tard, l'envoi automatique par OpenTelemetry (liste de contrôle
+    « Pré-commercialisation »).
+- **Répartition par branche, donc par PR** :
+  - chaque ligne du fichier d'un membre porte la branche Git où ses requêtes ont eu
+    lieu (champ `gitBranch` des conversations) ; une conversation qui change de
+    branche a une ligne par branche. `--by-branch` affiche les totaux par branche,
+    tous membres, sans rien écrire ;
+  - une colonne dans les fichiers plutôt qu'un affichage relu depuis le poste : le
+    résultat couvre toute l'équipe et survit à l'effacement de l'historique.
+    L'ancien format (sans la colonne) est relu, ses lignes en « branche inconnue »,
+    puis réécrit au comptage suivant ;
+  - le lien branche → numéro de PR reste hors du script de comptage (`gh pr list`,
+    skill `archiver-les-conversations`, section 5) ;
+  - `HEAD` et les copies de travail `claude/...` sont regroupées « hors PR » à
+    l'affichage, le fichier gardant le nom brut. Aucune PR ne part d'une branche
+    `claude/...` : on la renomme au nom de la future PR dès le début.
+- **Audit ponctuel** : où part le coût, et quels leviers le réduisent. Méthode dans
+  `docs/consommation-ia/modele-audit.md` ; les leçons de l'audit du projet
+  d'origine sont dans `docs/guide-prompting.md` (« Niveaux d'effort », repères).
 
 ### Limites connues de la CI
 

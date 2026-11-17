@@ -1,0 +1,8 @@
+# Fichiers que ripgrep ignore par défaut : l'outil de recherche de Claude Code,
+# et la recherche de VS Code (Ctrl+Maj+F, Ctrl+P), qui reposent sur lui.
+# Une recherche lancée exprès dans un de ces dossiers les lit encore.
+# Détail et limites : docs/outils.md, « Conversations avec Claude Code ».
+
+# Archives : jamais une référence (CLAUDE.md). Le préfixe **/ couvre aussi les
+# copies du dépôt dans les worktrees de Claude Code (.claude/worktrees/).
+**/docs/archives/
