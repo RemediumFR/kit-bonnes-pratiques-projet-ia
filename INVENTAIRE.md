@@ -287,9 +287,9 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
 
 | Point | État au 17/11/2026 |
 |---|---|
-| Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | règle à écrire |
+| Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | écrite dans le projet d'origine (sa PR #74) et importée au lot 1 |
 | Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | à corriger |
-| Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | à comparer, puis à n'écrire qu'une fois |
+| Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | réécriture en cours dans le projet d'origine ; le kit porte une version courte marquée « en attente » (section 10) |
 | Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | correction en cours dans la source, pas encore committée |
 
 ## 9. Scénarios de vérification de la mise à jour
@@ -304,3 +304,38 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
    et aucun renvoi ne pointe vers un fichier absent.
 6. Un module retiré ne laisse pas de trace : une installation « site internet » ne
    parle ni de Django ni d'isolation entre entreprises.
+
+## 10. Avancement
+
+### Lot 1 : tronc commun et catalogue (17/11/2026)
+
+État lu : le projet d'origine après sa PR #74 (page d'accueil courte), commit
+`011c6ed`. Chaque ligne « Tronc commun » de la section 3 est traitée, avec ces
+précisions :
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `accueillir-un-membre` | noté « rien » en section 3, mais modifié : il s'appuie désormais sur les rubriques de la nouvelle page d'accueil |
+| skills `corriger-un-bug`, `relecture-structurelle` | comparés à la source : rien à reprendre |
+| skill `preparer-la-pr`, section « Publication » | **reportée** : l'ordre de publication est en cours de réécriture dans le projet d'origine. Le kit porte une version courte (accord, envoi, ouverture, renommage, page d'accueil, second envoi), marquée « en attente », à remplacer par la version définitive |
+| skill `preparer-une-modification` | base de la branche et vérification du logiciel repris : renvois courts ; le détail (contrôle de la pile, méthode de vérification) est **reporté** aux modules « PR empilées » et « reprise d'un logiciel existant » (lot 3) |
+| `docs/guide-prompting.md` | les chiffres de l'audit des jetons et les quatre lignes du registre des erreurs ne sont pas repris (section 4) ; deux lignes d'exemple généralisées |
+| `docs/guide-git.md` | « PR empilées » : inchangée, **reportée** au lot 3 |
+| `docs/outils.md` | sections « Conversations » et « Comptage des jetons » inchangées, **reportées** au lot 3 |
+| `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` | les lignes propres à un module sont repérées par un commentaire, pas encore déplacées : les modules n'ont pas de dossier à part. Déplacement **reporté** aux lots 2 (bloc ruff, partie Python et Node de `.gitignore`, ligne de l'interface dans `.gitattributes`, résultats de Playwright) et 3 (exclusions `legacy/`) |
+| `.github/workflows/ci-socle.yml` | créé. L'ancien `ci.yml` reste en place, avec un avertissement en tête : il sert de source aux jobs `backend` (lot 2) et `skills` (lot 3). **À supprimer à la fin du lot 3** |
+| `modeles/CLAUDE.md` | rubriques du tronc commun mises à jour ; les rubriques des modules (architecture, isolation, sécurité, reprise) sont inchangées, **reportées** aux lots 2 et 3 |
+
+Renvois du tronc commun vers ce qui n'existe pas encore dans le kit :
+
+| Renvoi | Cité par | Arrive au |
+|---|---|---|
+| skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` | `CLAUDE.md` | lot 2 |
+| skill `completer-une-pr-empilee`, contrôle de la pile | `CLAUDE.md`, skills `relire-une-pr` et `preparer-une-modification`, `docs/guide-git.md` | lot 3 |
+| skill `travailler-en-mode-booste`, hooks de Claude Code | `CLAUDE.md`, `docs/guide-prompting.md`, `docs/guide-git.md`, `docs/securite.md` | lot 3 |
+| skill `revue-des-ressources` | `CLAUDE.md` | lot 3 |
+| `.rgignore` | `BONNES-PRATIQUES.md` | lot 3 |
+| `pyproject.toml`, `docker-compose.yml` | `BONNES-PRATIQUES.md`, `docs/outils.md`, `LISEZMOI.md` | lot 2 |
+
+`.gitleaksignore` et le hook Git `pre-push` sont cités sans être fournis : le projet
+les crée lui-même (`LISEZMOI.md`, « Ce que le kit ne contient pas »).
