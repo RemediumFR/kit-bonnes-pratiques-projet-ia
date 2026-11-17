@@ -27,7 +27,11 @@ approuvée est fusionnée dans `main`.
 - **On ne committe jamais directement sur `main`.** Aujourd'hui, c'est le hook local
   `no-commit-to-branch` qui l'empêche. Le plan GitHub Free ne permet pas de protéger
   `main` sur un dépôt privé ; la règle GitHub (Settings → Rules → Rulesets, « Require a
-  pull request before merging ») sera activée au passage au plan Team.
+  pull request before merging ») sera activée au passage au plan Team. Ce hook
+  n'empêche pas un envoi direct (`git push origin feat/x:main`) : un hook Git
+  `pre-push` le refuse aux humains (`docs/securite.md`, « Risques connus des postes
+  de travail »), et le module « garde-fous de Claude Code » le refuse à Claude,
+  avec les fusions.
 - **Une branche = un sujet.** Un nouveau besoin découvert en cours de route mérite sa
   propre branche.
 - **Le `.env` ne part jamais sur GitHub.** S'il y part par erreur, le retirer ne suffit
@@ -69,6 +73,10 @@ oblique, le **message de commit** des parenthèses.
 
 Nom de branche, et plus généralement nom de tout fichier ajouté (captures, documents) :
 minuscules, mots séparés par des tirets, sans accents, espaces ni caractères spéciaux.
+Un nom de branche ne contient jamais de donnée personnelle ni de donnée d'un client
+(nom, entreprise, montant) : il reste dans l'historique du dépôt, et dans le
+comptage des jetons si l'équipe le tient (`docs/consommation-ia/`). Une branche au
+nom automatique (créée par un outil) est renommée avant toute PR.
 
 ## 3. Travailler avec Claude Code
 
@@ -137,7 +145,20 @@ jamais sur `main`**, et seulement si personne d'autre ne l'a récupérée.
 
 ## 7. Faire relire
 
-1. Demander la relecture à un autre membre : champ **Reviewers** de la pull request.
+Qui relit quoi : <à adapter : pour chaque membre, qui relit ses PR, et ce que cette
+relecture couvre>. Deux repères tirés du projet d'origine :
+
+- **Une relecture par un autre membre est la règle par défaut.** Le relecteur relit
+  la cohérence d'ensemble de la PR, code compris, et son approbation autorise la
+  fusion. Il fait aussi un **premier filtre métier** avant le responsable métier :
+  un doute qu'il ne peut pas trancher va dans `docs/points-a-valider.md`, au numéro
+  suivant, avec le nom de qui le signale.
+- **Une équipe peut décider qu'un membre relit lui-même ses PR**, s'il en a les
+  compétences : il les relit alors dans leur ensemble (la cohérence, pas ligne par
+  ligne) avant de les fusionner, et demande une relecture au cas par cas. Cette
+  décision s'écrit ici, datée, avec son décideur.
+
+1. Demander la relecture : champ **Reviewers** de la pull request.
 2. Le relecteur commente, puis choisit *Approve* ou *Request changes*. Chaque
    remarque montre un cas concret et indique sa gravité : à corriger avant fusion, à
    corriger de préférence, ou suggestion. Claude Code peut préparer une relecture avec
@@ -147,9 +168,24 @@ jamais sur `main`**, et seulement si personne d'autre ne l'a récupérée.
    `git push`. La pull request se met à jour toute seule : inutile d'en ouvrir une
    nouvelle.
 4. Marquer chaque remarque traitée avec **Resolve conversation**.
-5. On ne fusionne qu'après une **approbation**.
+5. On ne fusionne qu'après une **approbation**, sauf une PR qu'un membre relit
+   lui-même selon la règle ci-dessus.
+
+### Corrections du relecteur
+
+Ces allers-retours servent aussi à trouver des bugs. Quand le relecteur trouve un
+problème :
+
+- **PR pas encore fusionnée** : la correction va dans la branche de cette PR, qui
+  garde ainsi tout son sujet (une PR = un sujet). Si d'autres PR sont empilées
+  dessus : skill `completer-une-pr-empilee` (module « PR empilées »).
+- **Code déjà fusionné dans `main`** : une nouvelle PR partie de `main` (`fix/...`
+  pour un bug, en suivant le skill `corriger-un-bug` : le test qui échoue d'abord).
 
 ## 8. Fusionner
+
+**Qui fusionne** : <à adapter : par exemple le relecteur, juste après avoir
+approuvé>. Dans tous les cas, la CI doit être verte.
 
 1. **Si `main` a avancé** depuis la création de la branche (un collègue a fusionné
    entre-temps), mettre la branche à jour : bouton **Update branch** sur la pull
