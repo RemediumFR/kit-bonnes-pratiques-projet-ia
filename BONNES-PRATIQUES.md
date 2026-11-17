@@ -488,7 +488,7 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
 - **Aucun secret dans le code.** Secrets dans `.env` (ignoré par Git), documentés
   sans valeur dans `.env.example`. Un secret absent fait refuser le démarrage, jamais
   de valeur par défaut (fonctions `require_env`, `require_bool_env`…).
-- **Ne jamais journaliser de donnée personnelle** (nom, IBAN, patrimoine, revenus…).
+- **Ne jamais journaliser de donnée personnelle** (nom, email, IBAN, revenus…).
 - **ORM** ; SQL brut seulement paramétré, jamais par concaténation.
 - **Toute écriture en plusieurs étapes dans une transaction** (`transaction.atomic()`).
 - **Verrouillage optimiste** sur une fiche modifiable par plusieurs personnes : un
