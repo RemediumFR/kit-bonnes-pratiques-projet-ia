@@ -88,6 +88,7 @@ frontend/        interface (React + TypeScript)
 docs/            plan et décisions, architecture, listes de contrôle
 docs/archives/   documents historiques, non normatifs
 .claude/skills/  procédures de travail pour Claude Code (voir « Procédures »)
+.claude/agents/  sous-agents du projet (`lecteur` : lectures simples sur Haiku)
 ```
 
 <à adapter : ajouter les autres dossiers (second service, `legacy/` pour le code
@@ -264,8 +265,10 @@ les mentions de `tenant_id` dans les skills.>
     d'une revue) : la proposition suit alors ce format ;
   - effort élevé pour la conversation principale, sous-agents d'effort inférieur
     pour les tâches autonomes, sous-agent d'effort élevé pour une relecture
-    indépendante ; chaque sous-agent lancé est listé en fin de réponse, avec le
-    dossier de sa trace.
+    indépendante ; une lecture simple (chercher, inventorier, compter, citer)
+    part à l'agent `lecteur`, sur Haiku, jamais une relecture ni une décision
+    (`docs/guide-prompting.md`, « Sous-agents ») ; chaque sous-agent lancé est
+    listé en fin de réponse, avec le dossier de sa trace.
 - Après une modification, lance le lint et les tests, et corrige avant de rendre la main.
 - Prouve ce que tu affirmes : la commande réellement lancée et un extrait du
   résultat. Distingue ce qui est vérifié, déduit ou supposé. Lance toi-même les

@@ -118,6 +118,9 @@ On y entre quand le parcours complet du prototype fonctionne.
 
 - [ ] Audit complet du dépôt, sur une branche dédiée, avant le test d'intrusion.
 - [ ] Test d'intrusion externe.
+- [ ] Compte de démonstration pour les testeurs extérieurs (recette, test
+      d'intrusion) : données fictives uniquement, rôle limité, remise à zéro
+      possible, mot de passe transmis à part, jamais dans le dépôt.
 - [ ] Analyse des images Docker.
 - [ ] Images Docker et hooks pre-commit figés par empreinte (digest, commit), plus
       seulement par étiquette.
@@ -144,7 +147,12 @@ On y entre quand le parcours complet du prototype fonctionne.
 - [ ] Alerte à l'administrateur en cas de rafale d'échecs de connexion.
 - [ ] Journal d'audit consultable ; durée de conservation décidée ; purge à
       l'échéance par le compte propriétaire.
-- [ ] Test de sécurité automatique de l'application en fonctionnement.
+- [ ] Test de sécurité automatique de l'application en fonctionnement (outil
+      choisi avec la grille de `docs/outils.md`).
+- [ ] Usage sur mobile (si l'application y sert) : testée sur un vrai téléphone ;
+      chaque autorisation demandée (caméra, notifications…) a sa phrase
+      d'explication ; suppression du compte possible depuis l'application ; aucun
+      texte provisoire à l'écran.
 - [ ] Pages légales, cookies (seul le cookie de session, sans bandeau, à confirmer),
       droits des personnes.
 - [ ] Migrations lancées par une tâche à part, seule à recevoir le mot de passe du

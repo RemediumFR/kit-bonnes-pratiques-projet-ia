@@ -154,8 +154,15 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   dans son propre dossier de travail.
 - **Sous-agents** : le critère est le volume de lecture, pas l'effort. Jamais pour
   écrire le code d'une fonctionnalité ni pour ce qui demande tout le contexte ; une
-  recherche pure part sur un modèle moins cher ; une relecture indépendante part à
-  effort élevé ; jamais deux sous-agents sur les mêmes fichiers.
+  lecture simple (chercher, inventorier, compter, citer) part sur Haiku avec un
+  agent du projet qui fixe le modèle (`lecteur`), jamais une relecture ni une
+  décision ; une relecture indépendante part à effort élevé ; jamais deux
+  sous-agents sur les mêmes fichiers.
+- **Résumer ou repartir** : à un moment clé (sujet terminé, PR ouverte, longue
+  pause, gros contexte), une grille choisit entre continuer, résumer le contexte
+  (`/compact`) ou repartir dans une nouvelle conversation. `/compact` est un
+  dépannage au milieu d'une étape, suivi de la relecture du skill en cours.
+  (`docs/guide-prompting.md`, « Résumer ou repartir »)
 - **Le rapport d'un sous-agent est vérifié avant usage** et se termine par ses
   preuves (commandes, fichiers lus, extraits). Les sous-agents lancés sont listés en
   fin de réponse. Leur consigne est archivée : ni donnée réelle ni secret dedans.

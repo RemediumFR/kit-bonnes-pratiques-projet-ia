@@ -106,7 +106,7 @@ versions figées n'ont pas été contrôlées en ligne.
 | Conversations et jetons | skill `archiver-les-conversations` ; `export_conversations.py`, `count_tokens.py` et leurs tests ; jetons par branche ; `tarifs.csv` ; modèle d'audit des jetons ; `.rgignore` ; permissions de `settings.json` ; `.github/workflows/ci-skills.yml` | P, en retard |
 | Reprise d'un logiciel existant | code d'origine en lecture seule ; tests de comparaison ; valeurs propres au premier client en réglages ; exclusions `legacy/` | P |
 | Garde-fous de Claude Code | hook d'avertissement « une conversation par sujet » ; hook qui refuse à Claude l'envoi vers la branche principale et les fusions ; fichier d'outils communs ; leurs tests ; bloc `hooks` de `settings.json` ; règles d'écriture d'un hook | A |
-| Mode boosté (à l'essai) | skill `travailler-en-mode-booste` ; `docs/plans-boost/README.md` ; partie du hook qui lit le plan ; exige les modules PR empilées et garde-fous | A |
+| Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` (ajouté par la source après l'inventaire) ; `docs/plans-boost/README.md` ; partie du hook qui lit le plan ; exige les modules PR empilées et garde-fous | A |
 | Veille et évaluation d'outils | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | A |
 
 ## 4. Non repris, et pourquoi
@@ -288,7 +288,7 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
 | Point | État au 17/11/2026 |
 |---|---|
 | Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | écrite dans le projet d'origine (sa PR #74) et importée au lot 1 |
-| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | toujours à corriger dans le projet d'origine (lu au commit `46b8711`). Le kit n'écrit que la version conforme à son code (jeton lu dans le cookie à chaque requête), au lot 2 |
+| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | corrigé dans le projet d'origine par sa PR #75, dans le même sens que le kit (jeton lu dans le cookie à chaque requête). Le lot 2 l'avait noté « à corriger » à tort : il avait lu un commit antérieur à cette PR (section 10, « Lot 3A ») |
 | Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | tranché dans le projet d'origine (sa PR #75, ouverte, pas encore fusionnée) : l'ordre n'est écrit que dans la préparation de la PR, le mode boosté ne garde que ses différences ; importé au lot 1 |
 | Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | corrigée dans le projet d'origine (sa PR #75) ; les skills du kit dont la description contient « : » l'ont entre guillemets |
 
@@ -402,3 +402,30 @@ dates retirés, détail de la pile reporté au lot 3.
 | `.gitattributes` | ligne de l'interface déplacée dans `frontend/.gitattributes` |
 | bloc ruff de `.pre-commit-config.yaml` | reste à sa place, repéré par son commentaire : pre-commit ne lit qu'un fichier, à la racine |
 | `modeles/CLAUDE.md`, rubriques des modules | « Architecture » (deux comptes de la base, types tirés du schéma), « Sécurité » (journal de la base, interface) et tableau « Procédures » (skills de l'interface) mis à jour. **Reportés** au lot 3 : « Isolation des données », « Reprise d'un logiciel existant » |
+
+### Lot 3A : rattrapage du tronc commun et de l'interface (17/11/2026)
+
+Le lot 3 est découpé en quatre PR empilées (décidé le 17/11/2026) : A rattrapage,
+B modules légers, C conversations, jetons et PR empilées, D garde-fous, mode boosté
+et avancée express.
+
+**Correction des états lus.** Le lot 2 a lu le commit `46b8711`, qui est
+*antérieur* au commit `011c6ed` du lot 1 dans la pile des PR du projet d'origine
+(vérifié avec `git merge-base --is-ancestor`). Pour les fichiers du lot 2, seul le
+skill TypeScript a changé entre les deux (correction du jeton, déjà dans le kit).
+
+**État lu pour le lot 3** : le haut de la pile du projet d'origine, sa PR #86,
+commit `112d92c` ; aucune de ses PR n'est fusionnée. Changements du tronc commun et
+de l'interface depuis `011c6ed`, repris ou non :
+
+| Fichier de la source | Ce qui a été fait |
+|---|---|
+| `CLAUDE.md` | dossier `.claude/agents/` et règle de l'agent `lecteur` repris. **Reportés** : vérification du haut de la pile au démarrage (lot 3C, PR empilées, et 3D, son hook), exceptions du mode boosté et de l'avancée express (lot 3D) |
+| `docs/guide-prompting.md` | « Résumer ou repartir » et « lecture simple sur Haiku » repris, sans les chiffres de l'audit des jetons (section 4) ; la phrase de l'avancée express est **reportée** au lot 3D |
+| `.claude/agents/lecteur.md` | nouveau dans le kit, généralisé |
+| skill `concevoir-un-ecran` | saisie tolérante, règles d'animation, pires données, questions « à trancher » et sources reprises ; renvois aux captures de veille non repris (archives) |
+| skill `ecrire-du-typescript` | correction du jeton déjà dans le kit ; description entre guillemets déjà dans le kit |
+| skill `preparer-la-pr` | renvoi précis à la section du mode boosté : **reporté** au lot 3D, avec le skill |
+| `docs/outils.md` | outils évalués repris (agent `lecteur`, QA-swarm, `claude-code-setup`, Find Skills, skills d'Emil Kowalski, Strix), sans les chiffres de coût ; « Vérification de la version au démarrage » et « Avancée express » **reportées** au lot 3D |
+| `docs/listes-de-controle.md` | compte de démonstration (pré-commercialisation), usage sur mobile (avant le pilote) repris ; cases propres au projet non reprises |
+| `docs/journal-des-problemes.md`, `docs/questions-ouvertes.md`, `docs/securite.md`, `docs/bienvenue.md` | entrées propres au projet (section 4) : rien à reprendre sur la forme |

@@ -123,14 +123,25 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
   la frappe ; focus sur la première erreur ; message de succès seulement après un
   enregistrement réel (réponse de l'API reçue). Un composant de champ commun
   (libellé, aide, erreurs reliées au champ), un composant de message en tête.
+  Saisie tolérante : accepter les formes courantes (« 1 250,50 », « 15/01/2026 »),
+  à condition de toujours réafficher la valeur comprise avant l'enregistrement ; en
+  cas de doute, refuser avec un message, jamais deviner (montants et dates :
+  `ecrire-du-typescript`).
 - **Accessibilité** : chaque contrôle a un nom (libellé visible, ou `aria-label`
   pour un bouton qui n'a qu'une icône) ; titres sans saut de niveau ; lien « aller
   au contenu » ; contour de focus visible (2 px, au moins 3:1), jamais masqué par
   un en-tête fixe ; cibles d'au moins 44 px ; texte de remplacement pour une image
   qui informe, `alt=""` pour une image décorative.
 - **Mouvement** : n'animer que la position, l'opacité et la couleur ; survol vers
-  150 ms, appui vers 90 ms ; pas de rebond ; tout s'arrête avec « réduire les
-  animations » (règle globale du système, à ne pas contourner).
+  150 ms, appui vers 90 ms, toute animation courante sous 300 ms ; pas de rebond ;
+  tout s'arrête avec « réduire les animations » (règle globale du système, à ne
+  pas contourner ; voir « À trancher »).
+  - Un élément qui entre ou sort démarre vite puis ralentit (`ease-out`), jamais
+    l'inverse : un départ lent donne l'impression que l'interface traîne.
+  - Une action fréquente ou lancée au clavier (raccourci, touche Échap) est
+    immédiate, sans animation.
+  - Un menu ou une fenêtre s'ouvre depuis le bouton qui l'appelle, à partir
+    d'environ 95 % de sa taille, jamais de rien.
 - **Contenu** : jamais de lorem, de « TODO », de lien vide ni de donnée inventée à
   l'écran ; les données de démonstration viennent de Faker, par l'API.
 - **Polices** : hébergées avec l'application, jamais chargées chez un tiers (vie
@@ -171,8 +182,21 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
 - « Réduire les animations » activé : plus rien ne bouge.
 - Affichage sur portable, tablette et grand écran.
 - Les quatre états affichés au moins une fois.
+- Les pires données : libellé très long, liste vide, un seul élément (accord
+  correct : « 1 dossier »), très grand montant.
 - Vérifications et captures de l'écran, aux trois tailles, avec axe : skill
   `verifier-dans-l-application`. Données fictives uniquement.
+
+## À trancher par l'équipe
+
+Questions à poser au membre la première fois que ce skill sert, puis à remplacer
+par la règle choisie :
+
+- « Réduire les animations » : garder un fondu sans déplacement, ou tout arrêter
+  (règle actuelle, sections 6 et 9) ?
+- Styles visuels à la mode (panneaux translucides et flous, cases de tailles
+  variées, titre énorme, formes 3D douces) : en reprendre un pour une surface, ou
+  aucun ? Les règles communes (section 4) écartent déjà les dégradés criards.
 
 ## Sources d'inspiration
 
@@ -184,3 +208,9 @@ Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et l
   un logiciel (section 6).
 - Règles pour l'accessibilité des contenus web (WCAG 2.2, W3C) : seuils de contraste
   du texte et des contrôles.
+- Emil Kowalski, dépôt `emilkowalski/skills` (licence MIT), skills
+  `review-animations` et `break-ui`, évalués et non installés : courbe de sortie,
+  plafond de durée, fréquence d'usage, mouvement réduit, pires données (sections 6,
+  9 et « À trancher »).
+- « 20 Principles of UX & Animation » (@charles.unemployed) : saisie tolérante (loi
+  de Postel), durée des animations.
