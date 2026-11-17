@@ -28,20 +28,28 @@ partir de cet index.
   `plan-et-decisions.md` n'est modifié que si le projet, le positionnement, les
   modules ou l'index changent, et pour tenir à jour le statut des étapes.
 - Une question pas encore tranchée va dans `docs/questions-ouvertes.md`, et en sort
-  une fois tranchée.
+  une fois tranchée. Une question métier ou réglementaire que seul le responsable
+  métier peut trancher va dans `docs/points-a-valider.md`, avec le numéro suivant ;
+  sa ligne y reste une fois tranchée, car le code cite son numéro
+  (`# EN ATTENTE <numéro>` sur ce qui est appliqué en attendant la réponse ;
+  règle dans le mode d'emploi du document).
 - Ce qui est remis à plus tard va dans la liste de contrôle de l'étape concernée,
   jamais seulement dans une description de PR ou une conversation.
-- `docs/bienvenue.md` décrit l'état du projet une fois la PR fusionnée : chaque PR
-  importante, ou qui change ce qu'un arrivant doit savoir, y ajoute son entrée.
+- `docs/bienvenue.md` décrit l'état du projet une fois la PR fusionnée, en cinq
+  minutes de lecture : chaque PR importante, ou qui change ce qu'un arrivant doit
+  savoir, y ajoute une ligne avec le lien vers la PR, à son ouverture (skill
+  `preparer-la-pr`, section 6) ; la clôture d'une étape résume ses PR en une ligne
+  et vide la liste « Depuis la dernière étape close » (mode d'emploi en tête du
+  document).
 - Un problème dont la cause a demandé un diagnostic poussé (plusieurs pistes
   essayées, une première explication fausse, ou cause toujours inconnue) est
   consigné dans `docs/journal-des-problemes.md`, résolu ou non : à la fin du
   diagnostic, Claude propose l'entrée.
 - Les conversations avec Claude Code, source des documents, sont archivées en
-  version lisible à chaque PR pour les membres qui l'ont choisi (skill
-  `archiver-les-conversations`).
-- Les jetons Claude Code utilisés pour le dépôt sont comptés à chaque PR, pour tous
-  les membres (`docs/consommation-ia/`, même skill).
+  version lisible à l'ouverture de chaque PR pour les membres qui l'ont choisi
+  (skill `archiver-les-conversations`, module « conversations et jetons »).
+- Les jetons Claude Code utilisés pour le dépôt sont comptés à l'ouverture de
+  chaque PR, pour tous les membres (`docs/consommation-ia/`, même skill).
 - Tout document modifié voit sa date « Dernière mise à jour » actualisée.
 
 ## Ligne rouge produit
@@ -131,7 +139,8 @@ les mentions de `tenant_id` dans les skills.>
 - Utiliser des données réelles, même « anonymisées », pour reproduire un bug :
   recréer le cas avec des données fictives (Faker).
 - Envoyer une donnée client à une IA, quelle qu'elle soit.
-- Fusionner une PR, activer la fusion automatique ou pousser sur `main`. Une
+- Fusionner une PR, activer la fusion automatique ou pousser sur `main` (avec le
+  module « garde-fous de Claude Code », un hook refuse ces commandes à Claude). Une
   relecture par IA complète la relecture humaine, elle ne la remplace pas.
 - Installer un plugin, un MCP, un skill extérieur ou une bibliothèque sans l'avoir
   évalué avec la grille et les règles de `docs/outils.md`, et sans accord explicite.
@@ -160,6 +169,8 @@ les mentions de `tenant_id` dans les skills.>
 - Identifiants (variables, fonctions, classes, tables) en anglais.
   Commentaires et docstrings <à adapter : langue(s) de l'équipe>, une seule
   langue par fichier. Messages de commit et documentation en <à adapter : langue>.
+  Les acronymes du métier sont conservés dans leur langue (<à adapter : par
+  exemple `kyc`, `tva`>).
 - Python : annotations de type obligatoires, ruff pour le lint et le formatage, mypy.
 - Frontend : TypeScript strict, eslint, prettier.
 - Aucune nouvelle dépendance sans justification explicite dans la pull request.
@@ -173,8 +184,10 @@ les mentions de `tenant_id` dans les skills.>
 
 ## Tests
 
-- Tests avec pytest, sur PostgreSQL, jamais sur une base simplifiée. Tout service a
-  ses tests.
+- Backend : tests avec pytest, sur PostgreSQL, jamais sur une base simplifiée.
+  Tout service a ses tests.
+- Interface : Vitest pour les fonctions (`npm test`), Playwright pour les écrans
+  dans un vrai navigateur (skill `verifier-dans-l-application`, module interface).
 - Un test vérifie ce que fait le code, pas comment il le fait.
 - Un test qui échoue n'est jamais supprimé, affaibli ni désactivé : on corrige le
   code, ou on explique dans la PR pourquoi le test était faux.
@@ -200,7 +213,12 @@ les mentions de `tenant_id` dans les skills.>
 - Commits petits et ciblés, messages en <à adapter : langue> :
   `feat(reports): ajoute l'export PDF`
 - Une PR = un sujet : plusieurs petites PR plutôt qu'une grosse.
-- Toute fusion dans `main` passe par une pull request relue par un autre membre.
+- Toute fusion dans `main` passe par une pull request. <à adapter : qui relit les
+  PR de qui, et qui fusionne> (`docs/guide-git.md`, « Faire relire »).
+- Avant de demander l'accord d'envoyer une branche ou d'ouvrir une PR, quand
+  l'équipe empile ses PR : contrôle automatique de la pile (module « PR
+  empilées »). Une branche qui n'est pas en haut de la pile est signalée et
+  reposée avant l'accord, pas après l'ouverture.
 
 ## Façon de travailler
 
@@ -215,6 +233,26 @@ les mentions de `tenant_id` dans les skills.>
   qui sera touché (code, tests, configuration, documentation).
 - Quand tu confies une tâche (à un autre agent, ou pour plus tard), rédige-la selon
   `docs/guide-prompting.md`.
+- Chaque réponse suit `docs/guide-prompting.md`, « Répondre à Claude Code » :
+  - si le message reçu traite plusieurs points ou contient une décision, commencer
+    par une ligne en italique qui dit comment il a été lu ;
+  - si la réponse attend au moins une réponse, le modèle de réponse vide (Q1, Q2…)
+    tout en haut, et le même rempli avec tes propositions tout en bas, chacun
+    dans un bloc à copier (bloc de code `text`), une ligne vide entre chaque
+    question ; l'effort entre crochets seulement sur une ligne qui lance un
+    sous-agent ou ouvre une autre conversation ; l'effort conseillé pour la
+    session (ton estimation d'après la grille, hors sous-agents et autres
+    conversations) s'écrit sous chacun des deux blocs, jamais dedans ;
+  - dans l'application de bureau, quand la réponse contient le modèle, l'encadré
+    « prochaine étape » pose « Valider toutes les propositions du bloc ? » avec
+    le bouton « Go, tout le bloc », qui valide tout le modèle rempli ;
+  - toujours proposer la prochaine étape, comme une question du modèle, même
+    quand la tâche est finie ou que le format de la réponse est imposé (rapport
+    d'une revue) : la proposition suit alors ce format ;
+  - effort élevé pour la conversation principale, sous-agents d'effort inférieur
+    pour les tâches autonomes, sous-agent d'effort élevé pour une relecture
+    indépendante ; chaque sous-agent lancé est listé en fin de réponse, avec le
+    dossier de sa trace.
 - Après une modification, lance le lint et les tests, et corrige avant de rendre la main.
 - Prouve ce que tu affirmes : la commande réellement lancée et un extrait du
   résultat. Distingue ce qui est vérifié, déduit ou supposé. Lance toi-même les
@@ -227,6 +265,8 @@ les mentions de `tenant_id` dans les skills.>
 - Une décision importante se consigne selon la rubrique « Documentation du projet ».
 - Relire de préférence dans une nouvelle conversation, pas dans celle qui a écrit
   le code.
+- Un nouveau sujet qui deviendra sa propre PR : proposer de l'ouvrir dans une
+  nouvelle conversation (`docs/guide-prompting.md`, « Une conversation par sujet »).
 
 ## Procédures
 
@@ -245,9 +285,15 @@ se propager une fois le plan validé.
 | Relire une PR | `relire-une-pr` |
 | Relire la structure d'une PR importante (proposée avant chaque PR, lancée après accord) | `relecture-structurelle` |
 | Préparer une PR | `preparer-la-pr` |
+| Renommer une conversation | `preparer-la-pr` (règle de nommage « PR #N : sujet ») |
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
-| Compter ses jetons Claude Code (à chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
+| Compter ses jetons Claude Code (à l'ouverture de chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
+
+<à adapter : ajouter une ligne par skill des modules installés (interface :
+`concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; PR
+empilées : `completer-une-pr-empilee` ; veille : `revue-des-ressources` ; mode
+boosté : `travailler-en-mode-booste`), et retirer celles des modules absents.>
 
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.
