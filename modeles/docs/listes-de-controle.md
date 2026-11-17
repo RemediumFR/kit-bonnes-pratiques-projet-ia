@@ -62,9 +62,10 @@ Dernière mise à jour : JJ/MM/AAAA.
 - [ ] npm audit dans la CI.
 - [ ] Règles eslint : pas de `any`, pas de conversion forcée non vérifiée, cas
       exhaustifs, pas de `console.log` dans le code livré.
-- [ ] Schéma OpenAPI de l'API activé en développement seulement.
-- [ ] Types de l'interface générés depuis le schéma de l'API, ou autre vérification
-      des données reçues.
+- [ ] Schéma OpenAPI de l'API écrit dans un fichier committé, jamais servi par
+      l'application (`export_openapi`).
+- [ ] Types de l'interface générés depuis ce schéma, et vérifiés « à jour » des deux
+      côtés par la CI.
 - [ ] Accessibilité : contraste, usage complet au clavier, libellés clairs, texte de
       remplacement, respect du réglage « réduire les animations ».
 - [ ] Pages « introuvable » et « erreur du serveur ».
@@ -72,16 +73,18 @@ Dernière mise à jour : JJ/MM/AAAA.
 - [ ] Avertissement « votre session expire dans 5 minutes » avant la coupure.
 - [ ] Les requêtes automatiques (rafraîchissement périodique) ne prolongent pas la
       session.
-- [ ] Jeton anti-falsification (CSRF) relu après chaque connexion et renvoyé dans
-      l'en-tête prévu.
+- [ ] Jeton anti-falsification (CSRF) lu dans son cookie à chaque requête, donc à
+      jour après une connexion, et renvoyé dans l'en-tête prévu.
 - [ ] Polices hébergées avec l'application, jamais chargées chez un tiers.
 - [ ] Jamais de lorem, de « TODO », de lien vide ni de donnée inventée à l'écran (les
       données de démonstration viennent de Faker).
 - [ ] Boutons « verbe + objet », un seul bouton principal par vue ; erreurs de
       formulaire sous le champ, au plus tard à l'envoi, jamais pendant la frappe.
-- [ ] Skills d'interface créés (concevoir un écran, vérifier dans l'application avec
-      des captures, écrire du TypeScript) et ajoutés à la table « Procédures » de
-      `CLAUDE.md`.
+- [ ] Skills d'interface adaptés au projet (concevoir un écran, vérifier dans
+      l'application avec des captures, écrire du TypeScript) et présents dans la
+      table « Procédures » de `CLAUDE.md`.
+- [ ] Vérifications Playwright des écrans aux trois tailles, avec axe et captures,
+      dans la CI.
 
 ## IA dans le produit (si le produit utilise un modèle d'IA)
 

@@ -1,0 +1,47 @@
+// Vérification des types de l'interface (dossier src/), des vérifications
+// Playwright (e2e/) et des configurations de Vite et de Playwright, avec les
+// mêmes règles. TypeScript ne produit aucun fichier (noEmit) :
+// Vite construit l'application, TypeScript ne fait que vérifier les types.
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    // Types des fichiers importés par Vite (CSS, images...).
+    "types": ["vite/client"],
+    "skipLibCheck": true,
+
+    // Résolution des imports à la manière de Vite.
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    // Mode strict exigé par CLAUDE.md, et vérifications en plus :
+    "strict": true,
+    // Un élément lu dans un tableau ou un dictionnaire peut être absent :
+    // `liste[0]` est de type `T | undefined`, à vérifier avant usage.
+    "noUncheckedIndexedAccess": true,
+    // Un champ facultatif absent n'est pas un champ qui vaut `undefined` :
+    // une API peut distinguer un champ non envoyé d'un champ vidé.
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    // Seulement la syntaxe que l'on peut retirer sans changer le code
+    // (pas d'`enum` ni de `namespace`) : le code reste du JavaScript annoté.
+    "erasableSyntaxOnly": true,
+    // Un import « pour ses effets » (`import "./x.css"`) doit trouver son fichier.
+    "noUncheckedSideEffectImports": true
+  },
+  "include": [
+    "src",
+    "e2e",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "openapi-ts.config.ts"
+  ]
+}

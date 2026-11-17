@@ -37,8 +37,10 @@ uploads/
 !docs/consommation-ia/*.csv
 
 # =============================================================================
-# Python (module backend : à retirer sans Python)
+# Python (module backend, et scripts Python des skills : à retirer sans Python)
 # =============================================================================
+# Reste ici, et pas dans backend/.gitignore : les scripts des skills, à la
+# racine, produisent les mêmes caches.
 __pycache__/
 *.py[codz]
 *$py.class
@@ -76,18 +78,7 @@ dmypy.json
 staticfiles/
 *.log
 
-# =============================================================================
-# Node / Vite / React (module interface : à retirer sans interface)
-# =============================================================================
-node_modules/
-.vite/
-*.tsbuildinfo
-.eslintcache
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-.pnpm-store/
+# Node, Vite, React et Playwright : frontend/.gitignore (module interface).
 
 # =============================================================================
 # IDE et éditeurs
