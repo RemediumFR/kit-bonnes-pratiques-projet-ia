@@ -1,0 +1,306 @@
+# Inventaire et plan de mise à jour du kit
+
+Ce document dit d'où vient chaque partie du kit, ce qui doit y entrer, ce qui n'y
+entre pas et pourquoi. Il sert de feuille de route à la mise à jour en trois lots,
+puis de preuve que rien ne s'est perdu en route.
+
+Dernière mise à jour : 17/11/2026.
+
+## 1. Source
+
+| Élément | Valeur |
+|---|---|
+| État du kit avant la mise à jour | projet d'origine au 12/11/2026 (commits `a8a1c31` et `e8aa37a` de ce dépôt) |
+| État lu pour la mise à jour | arbre de travail du projet d'origine au 17/11/2026, commit `239c426` |
+| Ce que cet état contient | les PR jusqu'à la #72 (nouveau format des réponses, commit `dfed983`), plus le skill de revue des ressources de veille, pas encore en PR |
+| Repère « PR #71 » | commit `ce55236` |
+| Statut | aucune de ces PR n'était fusionnée dans la branche principale du projet d'origine : base solide, pas encore éprouvée par une relecture d'équipe |
+
+Inventaire fait par trois lectures séparées (skills et hooks ; documents et règles ;
+contrôles automatiques et configuration), vérifiées par sondage. Limites : le code des
+hooks et des scripts n'a été lu que par ses en-têtes ; aucun test n'a été lancé ; les
+versions figées n'ont pas été contrôlées en ligne.
+
+## 2. Décisions du 16 et du 17/11/2026
+
+1. Mettre à jour le kit existant, sans repartir de zéro.
+2. Découper en un tronc commun et des modules à la carte (section 3).
+3. Inclure le nouveau format des réponses et le skill de revue des ressources.
+4. Ajouter deux modules : « garde-fous de Claude Code » et « mode boosté », ce dernier
+   marqué « à l'essai ».
+5. Découper la CI en un fichier par bloc : socle, backend, interface, scripts des skills.
+6. Écrire en trois lots, chacun une PR de ce dépôt : (1) tronc commun et catalogue,
+   (2) backend et interface, (3) modules à la carte et garde-fous.
+7. Garder la page d'accueil courte : règle nouvelle, à écrire d'abord dans le projet
+   d'origine, puis à importer ici (section 8).
+
+## 3. Le tri par bloc
+
+« Kit » : P = présent et à mettre à jour, A = absent et à créer, = : inchangé sur le fond.
+
+### Tronc commun (lot 1)
+
+| Élément | Kit | Ce qui change ou ce qu'il faut créer |
+|---|---|---|
+| `CLAUDE.md` : contexte, documentation, interdits, avant d'écrire du code, conventions, Git, façon de travailler, procédures | P | nouveau format des réponses ; « un nouveau sujet = une nouvelle conversation » ; archive, jetons et page d'accueil à l'ouverture de la PR ; marqueur `# EN ATTENTE <numéro>` ; acronymes du métier conservés ; tests de l'interface ; contrôle de la pile avant l'accord d'envoyer (renvoi au module) ; garder la mention `# nosemgrep` du kit |
+| skill `accueillir-un-membre` | = | rien |
+| skill `preparer-une-modification` | P | lecture obligatoire des questions ouvertes et des points à valider ; marqueur `# EN ATTENTE` ; rubrique « Points en attente » du plan ; base de la branche (renvoi au module PR empilées) ; vérification ciblée du logiciel repris (renvoi au module reprise) |
+| skill `corriger-un-bug` | = | rien |
+| skill `preparer-la-pr` | P | dire où l'on en est de l'ordre des revues avant d'en lancer une ; case sans objet cochée avec sa raison ; section « Publication » courte dans le tronc commun, que les modules complètent (pile, archive, jetons, garde-fou) ; règle de nommage des conversations « PR #N : sujet » |
+| skill `relire-une-pr` | P | premier filtre métier avant le responsable métier ; correction dans la branche de la PR relue |
+| skill `relecture-structurelle` | = | rien |
+| `docs/guide-prompting.md` | P | passe de 54 à 274 lignes : une conversation par sujet ; sous-agent, session liée ou nouvelle conversation ; répondre à Claude (règles de Claude et du membre) ; niveaux d'effort ; sous-agents ; registre des erreurs constatées |
+| `docs/guide-git.md` | P | « Faire relire » et « Fusionner » (qui relit, qui fusionne, corrections du relecteur) ; « [WIP] » et CI verte avant relecture ; nom de branche sans donnée personnelle |
+| `docs/outils.md` | P | grille d'évaluation enrichie (mainteneurs, versions par an, dépendances entraînées, télémétrie) ; décision d'outil maison rédigée contexte / décision / conséquences ; limites connues de la CI ; durée des tests |
+| `docs/securite.md` | P | tableau « risque / ce qui pourrait arriver / conduite à tenir » ; risque accepté daté, avec son décideur ; dire ce qu'un garde-fou ne couvre pas |
+| `docs/journal-des-problemes.md` | P | mode d'emploi : explication contredite gardée, statut « cause incertaine », mise à jour datée ; un problème qui revient appelle un contrôle automatique |
+| `docs/listes-de-controle.md` | P | suites non traitées d'une revue en cases datées, avec leur origine ; « factoriser au troisième usage » noté comme case |
+| `docs/questions-ouvertes.md` | P | même forme ; exemples transposables (lecture des `.env` par Claude, chiffrement des disques, seuil de couverture) |
+| `docs/bienvenue.md` | P | entrée écrite à l'ouverture de la PR, avec son vrai numéro ; règle « rester court » (section 8) |
+| `docs/plan-et-decisions.md`, `docs/decisions-produit.md` | P | index complété ; squelettes |
+| `docs/points-a-valider.md` | A | nouveau squelette : numéro jamais réutilisé, proposition appliquée en attendant sous trois conditions, arrêt si obligation réglementaire |
+| `README.md` | A | squelette d'installation du poste, pas à pas |
+| `.github/pull_request_template.md` | P | case sans objet cochée avec sa raison ; trois cases de revues dans l'ordre, sécurité en dernier |
+| `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` | P | lignes propres à un module déplacées vers ce module |
+| `.github/workflows/ci-socle.yml` | P | jobs `pre-commit` et `semgrep` seulement (issu de l'actuel `ci.yml`) |
+| `BONNES-PRATIQUES.md` | P | sections 5 et 6 de ce document |
+| `LISEZMOI.md` | P | installation par type de projet ; repères recomptés ; « ce que le kit ne contient pas » refait |
+
+### Backend : Python, Django, PostgreSQL (lot 2)
+
+| Élément | Kit | Ce qui change ou ce qu'il faut créer |
+|---|---|---|
+| skill `modeliser-les-donnees` | = | rien |
+| skill `ecrire-des-tests` | = | rien côté source ; garder la section du kit « Prouver que les tests détectent une erreur », absente de la source |
+| `ruff.toml` | P | rien sur le fond |
+| `.env.example` | P | l'aligner sur les variables que cite la CI (incohérence actuelle du kit) |
+| `pyproject.toml` | A | Python figé, mypy strict, pytest strict, dates d'exclusion des paquets récents |
+| `Dockerfile`, `.dockerignore` | A | image et outil figés, utilisateur non root |
+| `docker-compose.yml` | A | description plus extrait : ports sur la machine locale seulement, variable absente refusée, code en lecture seule |
+| fonctions `require_env` | A | modèle prêt à copier (une quarantaine de lignes) |
+| script du compte de base aux droits limités | A | modèle prêt à copier, relançable |
+| outils de test : rôle limité, pannes provoquées | A | deux fichiers prêts à copier ; le jeu de données fictif en squelette |
+| `.github/workflows/ci-backend.yml` | P | étapes ajoutées : journal de la base sans valeurs des requêtes refusées ; schéma de l'API à jour (si le module interface est présent) |
+| `docs/architecture.md` | P | une section datée par décision |
+
+### Interface : React, TypeScript (lot 2)
+
+| Élément | Kit | Ce qui change ou ce qu'il faut créer |
+|---|---|---|
+| skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` | A | à généraliser : maquette de référence, système de design, noms de fichiers |
+| `package.json` (scripts), `.npmrc`, `.node-version` | A | versions exactes, paquets publiés depuis 14 jours au moins, aucun script d'installation |
+| `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore` | A | règles strictes ; pas de `any`, pas de `as` |
+| `playwright.config.ts`, outils `e2e/` (axe, fausse API, tailles d'écran) | A | trois tailles d'écran, accessibilité, captures |
+| `vite.config.ts`, script de contrôle du CSS construit | A | serveur local seulement ; contrôle lié à Tailwind, à retirer sinon |
+| `launch.json` | A | modèle réécrit sans chemin de poste |
+| `.github/workflows/ci-frontend.yml` | A | tout le job |
+| pont backend + interface | A | schéma de l'API committé, types générés, vérifiés des deux côtés ; seulement si les deux modules sont présents |
+
+### Modules à la carte (lot 3)
+
+| Module | Éléments | Kit |
+|---|---|---|
+| Plusieurs entreprises clientes | règles d'isolation ; modèle de base et manager filtrés (description et extrait) ; seconde barrière en base ; service unique de visibilité ; tests d'isolation | P pour les règles, A pour les extraits |
+| Données personnelles | données fictives ; journal d'audit ; verrouillage optimiste ; journaux de la base sans valeurs ; réponses non mises en cache ; `check_personal_data.py` ; `docs/conformite.md` | P en partie |
+| PR empilées | skill `completer-une-pr-empilee` ; `stack_status.py`, `stack_check.py` et leurs tests ; « PR empilées » du guide Git (partir du haut de la pile, pile à deux hauts) ; contrôle de la pile dès le plan | A |
+| Conversations et jetons | skill `archiver-les-conversations` ; `export_conversations.py`, `count_tokens.py` et leurs tests ; jetons par branche ; `tarifs.csv` ; modèle d'audit des jetons ; `.rgignore` ; permissions de `settings.json` ; `.github/workflows/ci-skills.yml` | P, en retard |
+| Reprise d'un logiciel existant | code d'origine en lecture seule ; tests de comparaison ; valeurs propres au premier client en réglages ; exclusions `legacy/` | P |
+| Garde-fous de Claude Code | hook d'avertissement « une conversation par sujet » ; hook qui refuse à Claude l'envoi vers la branche principale et les fusions ; fichier d'outils communs ; leurs tests ; bloc `hooks` de `settings.json` ; règles d'écriture d'un hook | A |
+| Mode boosté (à l'essai) | skill `travailler-en-mode-booste` ; `docs/plans-boost/README.md` ; partie du hook qui lit le plan ; exige les modules PR empilées et garde-fous | A |
+| Veille et évaluation d'outils | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | A |
+
+## 4. Non repris, et pourquoi
+
+| Élément de la source | Raison |
+|---|---|
+| Métier, ligne rouge produit, feuille de route, étapes fonctionnelles | propres au projet d'origine ; le kit garde un repère `<à adapter>` |
+| Entrées de la page d'accueil, du journal des problèmes, du document d'architecture | seuls leur forme et leur mode d'emploi sont transposables |
+| Inventaire du logiciel repris, description des écrans de la maquette, questions posées au responsable métier | contenu propre au projet ; la forme est reprise |
+| Liste des valeurs fictives connues | contient des adresses et des numéros de test ; le kit ne livre que l'en-tête |
+| `launch.json` tel quel | contient un chemin de poste |
+| Marqueurs de raccourci, correctifs npm du moment | état passager du projet |
+| Chiffres de l'audit des jetons | propres au projet ; la méthode et les leçons sont reprises |
+| Second projet Django de la source | le kit dit « copier le job backend » |
+| Archives de conversations et documents historiques | non normatifs, et interdits de lecture |
+
+## 5. Ce que le catalogue affirme et qui est devenu faux
+
+À corriger dans `BONNES-PRATIQUES.md` au lot 1, sauf mention.
+
+| Thème | Aujourd'hui dans le catalogue | À écrire |
+|---|---|---|
+| 1 | une seule décision demandée à la fois | modèle de réponse Q1, Q2… en blocs à copier |
+| 1 | relire dans une nouvelle conversation | ou dans un sous-agent de relecture indépendante, à effort élevé |
+| 2 et 4 | archive, jetons et page d'accueil avant la description, « à chaque PR » | à l'ouverture de la PR, après l'envoi, avec le vrai numéro, sous le même accord |
+| 2 | archives protégées par les seules permissions | plus `.rgignore`, car une recherche y descendait |
+| 2 | jetons : un fichier par membre | plus la répartition par branche (lot 3) |
+| 2 | page d'accueil lisible en cinq minutes | règle non tenue dans la source : nouvelle règle (section 8) |
+| 3 | toute fusion relue par un autre membre | qui relit et qui fusionne se décide par équipe ; un membre peut relire ses propres PR dans leur ensemble |
+| 3 | PR empilées : une correction se répercute | elle va dans sa PR, puis la pile est reposée ; partir du haut de la pile (lot 3) |
+| 3 et 9 | branche principale protégée par le seul hook de commit | plus un hook qui refuse à Claude les envois et les fusions (lot 3) |
+| 4 | rien n'est poussé ni ouvert sans accord | exception du mode boosté (lot 3) |
+| 4 | ordre des revues | inchangé ; ajouter « dire où l'on en est » et les trois cases du modèle de PR |
+| 6 | tests avec pytest | plus Vitest et Playwright pour l'interface (lot 2) |
+| mode d'emploi | les skills d'interface n'existent pas ; 49 repères | à refaire |
+
+## 6. Pratiques à ajouter au catalogue
+
+### Travailler avec Claude Code (lot 1)
+
+- Ligne en italique en tête de réponse : comment le message a été lu.
+- Modèle de réponse Q1, Q2… : vide en haut, rempli en bas, en blocs à copier, une
+  ligne vide entre les questions ; les étiquettes repartent de Q1 à chaque réponse.
+- Prochaine étape toujours proposée comme une question du modèle ; bouton « Go, tout
+  le bloc ».
+- Côté membre : répondre par étiquette, numéroter ses propres points, dire si c'est une
+  question, une décision ou une instruction, donner l'ordre et les limites.
+- Grille d'effort à quatre niveaux ; effort entre crochets seulement pour un travail
+  confié ailleurs ; effort conseillé pour la session hors du bloc.
+- Sous-agents : le critère est le volume de lecture ; jamais pour le code ni pour ce
+  qui demande tout le contexte ; recherche pure sur un modèle moins cher ; relecture
+  indépendante à effort élevé ; jamais deux sur les mêmes fichiers.
+- Rapport d'un sous-agent vérifié avant usage et terminé par ses preuves ; sous-agents
+  listés en fin de réponse ; consigne archivée, donc sans donnée ni secret.
+- Une conversation par sujet ou par PR ; titre « PR #N : sujet » ; nouvelle
+  conversation au-delà d'environ 200 000 jetons de contexte.
+- Sous-agent, session liée ou nouvelle conversation : lequel choisir, et une session
+  liée par dossier de travail.
+- Registre des erreurs constatées : date, erreur, ce qu'il fallait faire ; à la
+  deuxième, un contrôle automatique.
+- Chiffre affirmé : lire la colonne qui répond, citer le fichier et la colonne ; une
+  répartition couvre tout et sa somme égale le total.
+- Session ouverte hors du dépôt : règles, skills et hooks ne sont pas chargés.
+- Aucune PR depuis une branche au nom automatique : la renommer dès le début.
+
+### Documentation et décisions (lot 1)
+
+- Points à valider par le responsable métier : numéro jamais réutilisé ; proposition
+  appliquée en attendant si le code est isolé et marqué, si un tableau dit ce qu'une
+  autre réponse changerait, et si la PR le signale ; arrêt si obligation réglementaire.
+- Décision d'outil maison : contexte, décision, évaluation avec la grille,
+  conséquences, « écarté, pourquoi », « non vérifié à la date de la décision ».
+- Journal des problèmes : explication contredite gardée avec sa contre-preuve.
+- Un seul accord couvre l'envoi, l'ouverture, le renommage, l'archive, les jetons, la
+  page d'accueil et le second envoi.
+- Suites non traitées d'une revue : cases datées dans la liste de l'étape.
+
+### Git et PR (lot 1, sauf mention)
+
+- Qui relit quoi et qui fusionne ; le relecteur fait un premier filtre métier.
+- Correction dans la PR tant qu'elle n'est pas fusionnée, sinon nouvelle PR `fix/`.
+- PR pas prête : « [WIP] » ; CI verte avant de demander la relecture.
+- Avant de lancer une revue, écrire la dernière étape faite et la prochaine.
+- Hook Git `pre-push` pour les envois des humains vers la branche principale.
+- Lot 3 : partir du haut de la pile ; pile à deux hauts remise en ligne ; récupérer une
+  PR reposée par `git fetch` puis `git reset --hard`, jamais `git pull` ; contrôle de
+  la pile dès le plan.
+
+### Tests (lot 2)
+
+- Interface : fonctions avec Vitest ; écrans dans un vrai navigateur, à trois tailles,
+  avec contrôle d'accessibilité et captures jointes à la CI.
+- Fausse API réaliste pour les écrans, puis bout en bout contre le vrai backend.
+- Tests lents : mesurer d'abord ; tests ciblés sans couverture au quotidien.
+- Contrat entre deux services surveillé par des exemples partagés comme données.
+
+### Sécurité et données (lots 2 et 3)
+
+- La base n'écrit pas le texte des requêtes refusées, et un test le vérifie.
+- Texte recherché jamais dans l'adresse ; réponses non mises en cache.
+- Message de refus qui ne reprend pas la valeur saisie ; jamais d'erreur 500 pour une saisie.
+- Interface : accord entre onglets sur la personne connectée ; page masquée sous la
+  reconnexion ; interdiction d'être affichée dans une autre page.
+- Lien entre services : clé par installation, seule l'empreinte gardée, comparaison en
+  temps constant, HTTPS exigé hors développement, délai et taille bornés.
+- Textes libres échappés selon le format de sortie ; fichiers déposés : taille, vrai
+  type, nom réécrit.
+- Le travail de l'utilisateur n'est jamais perdu sur une erreur ou une session expirée.
+
+### CI, outils et dépendances (lots 1 et 2)
+
+- npm : fichier de verrou, installation exacte, paquets publiés depuis 14 jours au
+  moins, aucun script d'installation, signatures vérifiées ; exception datée pour un
+  correctif de sécurité, avec sa condition de retrait.
+- Scripts des skills et des hooks vérifiés par la CI : types stricts et tests.
+- Fausse alerte du détecteur de secrets : son empreinte dans un fichier d'exceptions.
+- Action GitHub mise à jour avec une empreinte vérifiée.
+- Recopier quelques éléments avec leur licence plutôt qu'installer un paquet entier.
+- Le navigateur intégré sert à explorer ; la preuve reste l'outil rejoué par la CI.
+
+### Garde-fous et mode boosté (lot 3)
+
+- Un hook de message avertit sans jamais bloquer ; un hook de garde bloque, y compris
+  quand il est en panne.
+- État du hook hors du dépôt, par conversation ; aucun réseau ; coût mesuré ;
+  déclenchement filtré.
+- « Forme simple » : exiger une seule forme de commande et refuser le reste, plutôt
+  que chasser les contournements un par un.
+- Dire ce qu'un garde-fou ne couvre pas : il protège des erreurs, pas d'une fraude.
+- Mode boosté : plan écrit, phrase de validation seule dans son message, branches
+  réservées, causes d'arrêt, pause toutes les N PR, plan figé par empreinte, une
+  session par PR.
+
+### Leçons tirées des problèmes et de l'audit des jetons (lots 1 et 3)
+
+- Un hook qui bloque en cas de panne bloque aussi des commandes sans rapport quand la
+  session est ouverte ailleurs que dans le dépôt.
+- Un script qui réécrit des fichiers partagés par toutes les PR doit savoir ce que
+  portent les autres branches, et refuser sinon.
+- Une contre-preuve peut être fausse : vérifier que le contrôle visé a bien été atteint.
+- Le coût vient d'abord du contexte relu et réécrit dans le cache, loin devant la
+  sortie : des conversations courtes sont le premier levier.
+- Reprendre une conversation après une pause réécrit tout le cache.
+- Raccourcir les instructions n'est pas un levier : la part fixe pèse bien plus.
+- Ce que Claude écrit ou lit reste dans le contexte et se repaie à chaque requête.
+- Les discussions de règles dans de longues conversations coûtent cher.
+
+## 7. Points d'attention pour l'écriture
+
+- **Modules liés.** Les deux scripts de contrôle de la pile sont rangés dans le dossier
+  du skill d'archivage, et les scripts d'archivage les importent. Le module « PR
+  empilées » ne se copie donc pas sans ce dossier, et le module « conversations et
+  jetons » exige GitHub et son outil en ligne de commande. Le dire dans le mode
+  d'emploi plutôt que déplacer du code testé.
+- **Paires à mettre à jour ensemble.** Le skill d'archivage et `preparer-la-pr` se
+  contredisent si un seul des deux change (moment de l'archive).
+- **Le mode boosté ne tient pas sans le hook de garde** ; le refus des envois vers la
+  branche principale et des fusions peut, lui, servir sans le mode boosté.
+- **Hooks : la partie délicate.** Environ 2 300 lignes et autant de tests, avec des
+  noms propres au projet d'origine (variable de seuil, dossier d'état, étiquette,
+  phrases de validation). Les renommer sans casser les tests, puis relancer les tests
+  dans le kit.
+- **Liens croisés de la CI.** La liste des règles de semgrep dépend des modules
+  présents ; le job des scripts emprunte le verrou des dépendances du backend ; l'étape
+  « schéma de l'API à jour » exige backend et interface.
+- **Ce qui échoue dans un dépôt vide.** Tous les jobs sauf `pre-commit` et `semgrep` :
+  garder le démarrage progressif de la CI dans le mode d'emploi.
+- **Hypothèses d'organisation à dire.** GitHub et son outil en ligne de commande ; un
+  relecteur et un responsable métier ; mémoire de Claude par poste ; application de
+  bureau ; postes Windows avec Bash et PowerShell ; `uv` et Python 3.12 ; équipe
+  francophone ; feuille de route par étapes.
+- **Versions figées à reprendre telles quelles**, puis à vérifier au moment de
+  l'installation (mode d'emploi, étape 9).
+
+## 8. En attente du projet d'origine
+
+Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
+
+| Point | État au 17/11/2026 |
+|---|---|
+| Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | règle à écrire |
+| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | à corriger |
+| Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | à comparer, puis à n'écrire qu'une fois |
+| Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | correction en cours dans la source, pas encore committée |
+
+## 9. Scénarios de vérification de la mise à jour
+
+1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
+   avec sa raison.
+2. Rien du projet d'origine ne fuit : la recherche de ses noms propres ne trouve rien.
+3. Ni secret ni donnée personnelle : le détecteur de secrets et
+   `check_personal_data.py` passent sur le kit.
+4. Les scripts et les hooks copiés marchent : leurs tests et ruff passent dans le kit.
+5. Essai à blanc : le kit copié dans un dossier vide passe `pre-commit run --all-files`,
+   et aucun renvoi ne pointe vers un fichier absent.
+6. Un module retiré ne laisse pas de trace : une installation « site internet » ne
+   parle ni de Django ni d'isolation entre entreprises.
