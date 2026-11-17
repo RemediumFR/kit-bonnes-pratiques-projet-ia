@@ -180,6 +180,39 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Aucune PR depuis une branche au nom automatique** : la renommer dès le début, au
   nom de la future PR.
 
+### Garde-fous de Claude Code et mode boosté (modules)
+
+Modules « garde-fous de Claude Code » et « mode boosté et avancée express », ce
+dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont dans
+`docs/outils.md`.
+
+- **Un contrôle automatique plutôt qu'une phrase de plus** : des hooks de Claude
+  Code (`.claude/hooks/`, réglage commun dans `.claude/settings.json`) avertissent
+  quand la conversation change de branche ou franchit un palier de contexte,
+  vérifient au démarrage que le dossier est sur le haut de la pile, et refusent à
+  Claude les envois vers `main` et les fusions.
+- **Un hook de message avertit sans jamais bloquer ; un hook de garde bloque, y
+  compris quand il est en panne** : le premier ne doit jamais empêcher de
+  travailler, le second ne doit jamais laisser passer ce qu'il ne sait pas lire.
+- **Un hook discret** : son état hors du dépôt, un petit fichier par conversation ;
+  aucun réseau (sauf le `git fetch` du démarrage) ; son coût mesuré ; un
+  déclenchement filtré aux seules commandes qui le concernent.
+- **La forme simple** : exiger une seule forme de commande pour un envoi ou une
+  ouverture de PR, et refuser tout le reste, plutôt que chasser les contournements
+  un par un. Chaque revue de sécurité en trouvait de nouveaux.
+- **Dire ce qu'un garde-fou ne couvre pas** : il protège des erreurs de Claude, pas
+  d'une fraude ni des commandes lancées par un humain. Les trous connus sont
+  écrits, avec leurs exemples.
+- **Le mode boosté, à l'essai** : un plan écrit dans `docs/plans-boost/`, validé par
+  une phrase envoyée seule dans son message ; des branches réservées (`boost/`) ;
+  des causes d'arrêt écrites ; une pause toutes les 5 PR ; un plan figé par son
+  empreinte ; une session par PR, qui prépare sans envoyer. Le hook de garde en est
+  la condition : sans lui, pas de mode boosté. (skill `travailler-en-mode-booste`)
+- **L'avancée express, à l'essai** : sur un plan validé, Claude décide seul ce
+  qu'une grille lui laisse, consigne chaque décision dans un journal, réversible,
+  et présente tout le reste dans un seul message de fin. Aucun envoi n'est relâché.
+  (skill `avancer-en-express`)
+
 ## 2. Documentation et décisions
 
 - **Un seul point d'entrée** (`docs/plan-et-decisions.md`) : le projet, la feuille de
@@ -274,8 +307,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Jamais de commit sur `main`.** Hook `no-commit-to-branch` en attendant une
   protection côté GitHub (payante sur un dépôt privé). Ce hook n'empêche pas un
   envoi direct vers `main` : un hook Git `pre-push` le refuse aux humains, et un
-  hook de Claude Code le refuse à Claude, avec les fusions (lot 3).
-  (`docs/guide-git.md`, `docs/securite.md`)
+  hook de Claude Code le refuse à Claude, avec les fusions (module « garde-fous de
+  Claude Code »). (`docs/guide-git.md`, `docs/securite.md`, `docs/outils.md`)
 - **Une branche par tâche**, préfixée `feat/`, `fix/`, `docs/`, `chore/`, `test/`,
   `refactor/`. Messages de commit au format `type(portée): ajoute …`.
   Noms de branches et de fichiers : minuscules, tirets, sans accents ni espaces,
@@ -372,7 +405,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   l'étape, une PR = un sujet, décisions consignées, texte de la page d'accueil
   préparé.
 - **Rien n'est poussé ni ouvert sans accord explicite** (seule exception : le mode
-  boosté, sur un plan écrit et validé, au lot 3). **À l'ouverture de la PR**, après
+  boosté, à l'essai, sur un plan écrit et validé ; section 1, « Garde-fous de
+  Claude Code et mode boosté »). **À l'ouverture de la PR**, après
   l'envoi et sous le même accord : archive des conversations, jetons et ligne de la
   page d'accueil, chacun dans son commit, avec le vrai numéro de la PR.
 - **Relire une PR** (skill `relire-une-pr`) :
@@ -866,6 +900,8 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 | Une conclusion sur le coût tirée d'un nombre de jetons | Lire la colonne qui répond à la question, citer le fichier et la colonne. |
 | Des archives réécrites en arrière, avec des conflits à la fusion | Le script d'archivage ne connaissait que la branche ouverte. Un script qui réécrit des fichiers partagés par toutes les PR doit savoir ce que portent les autres branches, et refuser sinon. |
 | Des branches préparées hors du haut de la pile, vues seulement après l'ouverture | Contrôle automatique de la pile avant de demander l'accord d'envoyer, et dès le plan. |
+| Un garde-fou en panne bloquait des commandes sans rapport | Session ouverte hors du dépôt : le script du hook était introuvable, et le hook qui bloque en cas de panne refusait aussi d'autres commandes. Ouvrir chaque session dans le dépôt. |
+| Chaque revue de sécurité du garde-fou trouvait de nouveaux contournements | Chercher les envois dangereux un par un ne finit jamais : exiger une seule forme simple et refuser le reste. |
 
 ### Leçons de l'audit des jetons
 

@@ -173,8 +173,15 @@ sur le sujet), n'a ni modèle ni bouton.
 - Ajouter ou changer un crochet pour imposer un autre effort (« Q2 [Élevé] : … »).
 - Donner un accord explicite pour lancer le travail (« Go : oui ») : une question
   n'est pas un accord (`CLAUDE.md`, « Façon de travailler »).
-- Avec le module « mode boosté » : la phrase qui valide un plan s'envoie seule dans
-  son message, jamais dans le modèle de réponse (skill `travailler-en-mode-booste`).
+- Avec le module « mode boosté », exception : valider un plan du mode boosté.
+  Envoyer `mode boosté : go <nom>` **seul dans son message**, jamais dans le
+  modèle de réponse (Q1…) : le hook n'active le mode boosté que si le message
+  entier est cette phrase. Même chose pour `mode boosté : stop` (skill
+  `travailler-en-mode-booste`).
+- Avec le même module, pour laisser Claude avancer seul sur un plan, répondre
+  « Go en avancée express : oui » en le validant (skill `avancer-en-express`) : il
+  décide seul ce que sa grille lui laisse, consigne ces décisions au journal et
+  rend un seul message de fin, avec une question « Journal : tout garder ».
 
 ### Niveaux d'effort
 

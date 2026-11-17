@@ -144,7 +144,8 @@ détail est dans le skill du module, leur place dans l'ordre est ici.
 
 Avec le module « mode boosté », l'ordre de l'étape 3 reste le même ; les différences
 (pas de demande d'accord, contrôle de la pile juste avant l'envoi, renommage en fin
-de chaîne, forme de l'ouverture et de la description) sont dans le skill `travailler-en-mode-booste`, et nulle part ailleurs.
+de chaîne, forme de l'ouverture et de la description) sont dans le skill
+`travailler-en-mode-booste`, section 4, étape 6, et nulle part ailleurs.
 
 1. **Contrôle de la pile, juste avant de demander l'accord** (module « PR
    empilées »). Une branche préparée hors du haut de la pile ne se voit sinon
@@ -201,7 +202,8 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill `trava
 
    Avec le module « garde-fous de Claude Code », chaque envoi et l'ouverture de la
    PR se lancent seuls, sur une ligne simple, la description passant par
-   `--body-file <fichier>` : le hook de garde refuse toute autre forme.
+   `--body-file <fichier>` : le hook `push_guard.py` refuse toute autre forme
+   (`docs/outils.md`, « Mode boosté », « Forme simple »).
 
    S'arrêter et demander seulement si la vérification des données personnelles de
    l'archive affiche une valeur inconnue, ou si le contrôle des autres PR refuse

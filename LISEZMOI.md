@@ -43,7 +43,16 @@ une feuille de route par étapes.
 | Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
 | Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
 | PR empilées | skill `completer-une-pr-empilee` ; contrôle de la pile `stack_status.py`, rangé dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` | à jour (lot 3) ; exige le dossier du skill `archiver-les-conversations` |
-| Garde-fous de Claude Code, mode boosté | rien encore ; le tronc commun y renvoie | à créer, lot 3 |
+| Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet »), `stack_guard.py` (vérification de la version au démarrage), `push_guard*.py` (refus à Claude des envois vers `main` et des fusions), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | nouveau (lot 3D) ; `stack_guard.py` exige le module « PR empilées » |
+| Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` | nouveau (lot 3D), à l'essai ; exige les modules « garde-fous de Claude Code » et « PR empilées » |
+
+**Dépendances entre ces modules.** Le mode boosté ne tient pas sans le hook de
+garde (`push_guard.py`), qui en vérifie le cadre ; ce hook, lui, sert seul : il
+refuse à Claude les envois vers `main` et les fusions. `stack_guard.py` lance le
+contrôle de la pile du module « PR empilées » (`stack_status.py`) : sans ce
+module, retirer `stack_guard.py`, son test et son entrée `SessionStart` de
+`.claude/settings.json`. L'avancée express seule n'exige aucun hook. Les hooks
+demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
 ## Installer le kit dans un nouveau projet
 
@@ -79,6 +88,13 @@ une feuille de route par étapes.
    `CLAUDE.md`. Le module « PR empilées » ne se garde pas sans ce dossier ; garder
    alors tout le dossier, `ci-skills.yml` compris, même si l'équipe n'archive pas
    ses conversations.
+
+   Sans le module « garde-fous de Claude Code » : retirer `.claude/hooks/`, le bloc
+   `hooks` de `.claude/settings.json`, et les paragraphes et sections marqués de ce
+   module (`CLAUDE.md`, `docs/outils.md`, `docs/securite.md`). Sans le mode
+   boosté : retirer ses deux skills, `docs/plans-boost/`, ses exceptions dans
+   `CLAUDE.md` et ses sections de `docs/outils.md` ; le hook `push_guard.py` reste
+   utile seul.
 
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 
@@ -148,7 +164,7 @@ une feuille de route par étapes.
 
 ## Les repères à adapter
 
-105 lignes à repère dans 45 fichiers de `modeles/`. Pour les compter :
+110 lignes à repère dans 49 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -201,6 +217,10 @@ git grep -c "<à adapter" -- modeles
 | `backend/tests/tenants/test_tenant_scoped_models.py` | 1 | Modèles d'exemple et leurs champs, attributs du jeu fictif. |
 | `backend/tests/tenants/test_row_level_security.py` | 1 | Tables attendues, tables où l'on ne fait qu'ajouter, table des deux tests en SQL brut. |
 | `backend/tests/tenants/test_visibility.py` | 1 | Rôles, attributs du jeu fictif, emplacement du service. |
+| `.claude/hooks/conversation_guard.py` | 2 | Nom de la variable du seuil personnel ; nom du dossier d'état (module garde-fous). |
+| `.claude/hooks/push_guard.py` | 1 | Étiquette et phrases du mode boosté, si besoin (module garde-fous). |
+| `.claude/hooks/push_guard_plan.py` | 1 | Nom du dossier d'état (module garde-fous). |
+| `.claude/skills/avancer-en-express/SKILL.md` | 1 | Calculs sensibles du métier, dans la grille (module mode boosté). |
 
 `frontend/package.json` et `.claude/launch.json` sont en JSON, qui n'admet pas de
 commentaire : leur nom de projet (`projet-frontend`), leurs versions et leurs ports
@@ -217,15 +237,17 @@ dépôt :
 - préfixe `APP_` des variables d'environnement, bases `app_ci`, comptes `projet_ci`
   et `projet_app_ci`, image `projet-backend` (CI) ; projets `projet-backend` et
   `projet-frontend` ; service `db` et réseau `app` de `docker-compose.yml` ;
-- `legacy/` : dossier du code d'un logiciel repris, en lecture seule.
+- `legacy/` : dossier du code d'un logiciel repris, en lecture seule ;
+- variable `PROJET_CONTEXT_THRESHOLD`, dossiers d'état `projet-conversation-guard`
+  et `projet-push-guard` des hooks de Claude Code (module « garde-fous ») ; étiquette
+  « mode boosté » et phrases `mode boosté : go <nom>` et `mode boosté : stop` du
+  mode boosté, en français courant, à changer si besoin (repère dans
+  `push_guard.py`).
 
 ## Ce que le kit ne contient pas
 
-**Ce que le tronc commun cite et qui arrivera avec un module du lot 3** : tant que le
-module n'est pas là, retirer le renvoi ou le garder comme rappel.
-
-- skill `travailler-en-mode-booste` et hooks de Claude Code (garde-fous et mode
-  boosté).
+**Les modules du lot 3** sont tous dans le kit. Le tronc commun renvoie vers eux :
+quand un module n'est pas installé, retirer ses renvois (étape 2).
 
 **Ce que le projet crée lui-même**, en suivant le catalogue :
 

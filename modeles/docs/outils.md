@@ -39,6 +39,12 @@ Dernière mise à jour : JJ/MM/AAAA.
     poste : skill `archiver-les-conversations`, section 6. Un nouveau skill avec
     des scripts Python s'ajoute en étapes à part (chaque dossier a son
     `conftest.py`, et mypy refuse deux modules du même nom dans un seul passage).
+  - hooks de Claude Code (`.claude/hooks/`, module « garde-fous de Claude Code ») :
+    les mêmes vérifications, dans des étapes à part du même job de
+    `ci-skills.yml` (variable `HOOK_DIR`). Sur un poste, depuis la racine du dépôt
+    (Git Bash) :
+    `uv run --no-project --python 3.12 --with mypy==2.4.1 --with pytest==9.2.0 mypy --strict --python-version 3.12 --explicit-package-bases .claude/hooks`
+    et `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-project --python 3.12 --with pytest==9.2.0 pytest -p no:cacheprovider -q .claude/hooks/tests`.
 
   ruff et mypy refusent les exceptions sans code précis ou devenues inutiles
   (`ruff.toml` : PGH004, RUF100). La règle TID251 refuse que le code de
@@ -55,6 +61,11 @@ Dernière mise à jour : JJ/MM/AAAA.
   (`exclude-newer` dans `pyproject.toml`, date avancée volontairement dans une PR
   `chore`).
 - **Outils des postes** : <à adapter : éditeur, Git, Docker Desktop, Claude Code.>
+- **Hooks de Claude Code** (module « garde-fous de Claude Code », `.claude/hooks/`,
+  réglage commun dans `.claude/settings.json`) : avertissement « une conversation
+  par sujet », vérification de la version au démarrage, garde-fou des envois et du
+  mode boosté (sections ci-dessous). Ils demandent uv et Python 3.12 sur chaque
+  poste.
 
 ### Conversations avec Claude Code
 
@@ -161,6 +172,553 @@ Même module.
 - **Audit ponctuel** : où part le coût, et quels leviers le réduisent. Méthode dans
   `docs/consommation-ia/modele-audit.md` ; les leçons de l'audit du projet
   d'origine sont dans `docs/guide-prompting.md` (« Niveaux d'effort », repères).
+
+### Avertissement une conversation par sujet
+
+Module « garde-fous de Claude Code ».
+
+- **Contexte** : la règle « Une conversation par sujet » (`docs/guide-prompting.md`)
+  n'a pas été tenue dans le projet d'origine : son audit des jetons a trouvé une
+  conversation qui couvrait de nombreuses branches, au contexte très grand, et les
+  requêtes faites au-delà de 400 000 jetons de contexte y pesaient bien plus que
+  leur nombre. Une conversation démarre déjà avec un contexte important (règles,
+  skills, outils). `CLAUDE.md` demande alors un contrôle automatique plutôt qu'une
+  phrase de plus.
+- **Décision** : un hook Claude Code `UserPromptSubmit`, lancé avant chaque message
+  (`.claude/hooks/conversation_guard.py`, réglage commun dans `.claude/settings.json`).
+  Il **avertit sans bloquer** dans deux cas :
+  - la branche Git active n'est plus celle du début de la conversation : une fois par
+    changement, réarmé au retour sur la branche de départ ;
+  - le contexte franchit un palier de 200 000 jetons (200 000, 400 000…) : une fois
+    par palier, réarmé si le contexte redescend (`/compact`).
+
+  L'avertissement s'affiche pour l'humain (`systemMessage`) et est transmis à Claude
+  (`additionalContext`), qui propose d'ouvrir une nouvelle conversation, avec une
+  demande de départ en trois parties. Au franchissement d'un palier, le message
+  ajoute la grille « Résumer ou repartir » (continuer, `/compact` ou nouvelle
+  conversation ; `docs/guide-prompting.md`).
+- **Évaluation** (grille ci-dessous) :
+  - auteur : notre code, sur le mécanisme officiel des hooks de Claude Code (version
+    2.1.296) ;
+  - lecture : la branche du début (champ `gitBranch` des premières lignes du fichier
+    de conversation), les compteurs `usage` de la fin du fichier, la branche active
+    (`git symbolic-ref`), jamais le texte des messages (un test le vérifie) ;
+  - écriture : un fichier d'état par conversation, dans un dossier propre à
+    l'utilisateur (`~/.cache/projet-conversation-guard/`, droits réservés à
+    l'utilisateur sous Linux et macOS), écrit par un fichier temporaire au nom
+    imprévisible ;
+  - réseau : aucun envoi ; `UV_PYTHON_DOWNLOADS=never` empêche uv de télécharger
+    Python ;
+  - doublons écartés : `/context` et la jauge de l'application montrent la taille
+    sans alerter. La barre d'état (`statusLine`) ne sait pas avertir une seule fois,
+    ni suivre la branche. Un hook « prompt » coûterait des jetons et n'existe que
+    pour les outils ;
+  - coût : environ 0,8 s par message sur un fichier de conversation de 22 Mo
+    (mesuré dans le projet d'origine), dont 0,25 s de démarrage d'uv ;
+  - étapes concernées : outil de travail uniquement, rien dans l'application livrée.
+- **Conséquences** :
+  - ne bloque jamais : pour ce hook, seul le code de sortie 2 bloque le message
+    (documentation des hooks de Claude Code). Le script sort toujours avec 0, et une
+    erreur le rend muet. uv et Python, eux, sortent avec 2 si le script ou
+    Python 3.12 manque : la commande du réglage finit donc par `|| exit 1`, qu'un
+    test vérifie en lançant la vraie commande. Délai de 10 s (30 s par défaut pour
+    cet événement) ;
+  - il faut uv et Python 3.12 (`uv python install 3.12`), comme pour le backend ;
+    sinon Claude Code signale une erreur du hook à chaque message, sans bloquer. La
+    commande est lancée par Git Bash (`"shell": "bash"`), présent avec Git sur
+    chaque poste ;
+  - revue de sécurité (sous-agent, `/security-review`) : en plus du code 2
+    ci-dessus, Git n'est jamais cherché dans le dossier courant sous Windows,
+    l'état relu est borné, et les noms de branche recopiés pour Claude ne gardent
+    que les caractères d'un nom ordinaire (pas de consigne glissée dans un nom).
+    Risque accepté : un `.venv` dans un dossier parent (`docs/securite.md`,
+    « Risques connus des postes de travail ») ;
+  - quitter une branche `claude/…` (créée par l'application de bureau pour son
+    worktree) pour la vraie branche du sujet n'avertit pas : c'est le premier pas
+    attendu, `CLAUDE.md` imposant `feat/`, `fix/`, `chore/` ou `docs/` ;
+  - un rebase de PR empilées (skill `completer-une-pr-empilee`) change de branche
+    volontairement : l'avertissement est attendu, il suffit de l'ignorer ;
+  - seuil personnel : `"env": {"PROJET_CONTEXT_THRESHOLD": "300000"}` dans son
+    `.claude/settings.local.json`, ignoré par Git ; `"0"` coupe l'avertissement de
+    seuil. Le préfixe `PROJET_` se renomme avec le nom du projet (repère dans le
+    script) ;
+  - Claude Code n'exécute les hooks d'un dossier qu'après son approbation (dialogue
+    de confiance), sauf en mode `-p` ;
+  - le format des fichiers de conversation n'est pas garanti par Anthropic : s'il
+    change, le hook se tait, il ne bloque pas ;
+  - non vérifié dans le projet d'origine : l'affichage de `systemMessage` dans
+    l'application de bureau, que la documentation ne garantit pas pour cet
+    événement. Le hook n'y a pas tourné dans la conversation qui l'a écrit, sans
+    cause établie : voir « Vérification de la version au démarrage », « Où le hook
+    est lu ».
+
+### Vérification de la version au démarrage
+
+Module « garde-fous de Claude Code » ; il exige le module « PR empilées », dont il
+lance le contrôle de la pile (`stack_status.py`). Sans PR empilées, retirer ce hook
+et son entrée `SessionStart` de `.claude/settings.json`.
+
+- **Contexte** : quand toutes les PR sont empilées et qu'aucune n'est fusionnée,
+  les règles et skills en vigueur sont ceux du haut de la pile, pas ceux de `main`.
+  Dans le projet d'origine, une conversation a travaillé sur une branche basse de
+  la pile sans voir les skills plus récents, et a affirmé à tort qu'une procédure
+  n'existait pas. Une règle écrite seule dépend de l'attention de Claude :
+  `CLAUDE.md` demande alors un contrôle automatique.
+- **Décision** : une règle dans `CLAUDE.md` (au début de chaque conversation,
+  `git fetch`, puis vérifier que le dossier est sur le haut de la pile), et un hook
+  Claude Code `SessionStart` qui la vérifie (`.claude/hooks/stack_guard.py`,
+  réglage commun dans `.claude/settings.json`). Au démarrage d'une session, à sa
+  reprise et après `/clear` (pas après `/compact`, dont le résumé garde
+  l'avertissement), il lance `git fetch`, puis le contrôle de la pile du skill
+  `preparer-la-pr` (section 6, `stack_status.py`), tel quel. Trois messages, pour
+  l'humain (`systemMessage`) et pour Claude (`additionalContext`) :
+  - le dossier est sur le haut de la pile : une ligne courte, pour voir que le
+    hook a tourné ;
+  - il ne l'est pas : le résultat du contrôle, et la consigne pour Claude de le
+    signaler avant tout travail et de proposer de partir du haut de la pile ;
+  - la vérification n'a pas pu se faire (pas de réseau, GitHub injoignable,
+    délai dépassé, plantage du contrôle) : un avertissement, avec la vérification
+    à refaire à la main.
+- **Écarté** : une étape dans le skill `accueillir-un-membre`. Il ne se déclenche
+  que si Claude ne sait pas à qui il parle, ou si l'on demande de faire le point :
+  pour un membre que la mémoire de Claude connaît, presque jamais. Et il dépend de
+  l'attention de Claude, qui avait manqué.
+- **Évaluation** (grille ci-dessous) :
+  - auteur : notre code, sur le mécanisme officiel des hooks de Claude Code ;
+    il réutilise `stack_status.py` sans le modifier ;
+  - lecture : la branche ouverte et l'historique Git, la liste des PR ouvertes sur
+    GitHub (`gh`, comme le contrôle avant chaque envoi) ;
+  - écriture : `git fetch` met à jour les copies locales des branches de GitHub
+    (`origin/...`), comme le demande la règle ; rien d'autre ;
+  - réseau : `git fetch` et `gh pr list`, vers le dépôt GitHub de l'équipe
+    seulement ; sans terminal, ni Git ni le gestionnaire d'identifiants ne
+    demandent de mot de passe (`GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`) ;
+  - coût, mesuré dans le projet d'origine : de 13 à 21 s d'attente au démarrage
+    (`git fetch`, puis le contrôle), 1,6 s sans réseau ;
+  - étapes concernées : outil de travail uniquement, rien dans l'application livrée.
+- **Conséquences** :
+  - ne bloque jamais : un hook `SessionStart` ne peut pas bloquer la session
+    (documentation des hooks de Claude Code). Le script sort toujours avec 0 et
+    se tait sur une erreur imprévue ; la commande du réglage finit par
+    `|| exit 1`, comme pour les autres hooks. Délais : 20 s pour `git fetch`,
+    30 s pour le contrôle, 60 s pour le réglage. La sortie d'erreur de
+    `git fetch` passe par un fichier temporaire : sous Windows, en la lisant par
+    un tuyau, le délai n'était tenu qu'à la fin de `git-remote-https`, qui la
+    garde ouverte (revue de sécurité : 15 s pour un délai de 1 s) ;
+  - le contrôle n'est pas lancé si `git fetch` a échoué : sur des copies de GitHub
+    périmées, il se tromperait ;
+  - `stack_status.py` et `stack_check.py` ne doivent importer que la bibliothèque
+    standard de Python : le hook les lance sans l'environnement du backend, absent
+    d'une copie de travail neuve (41 s pour le créer dans le projet d'origine). Un
+    test le vérifie ;
+  - le résultat recopié pour Claude contient des noms de branches lus sur GitHub,
+    où Git permet des caractères invisibles : seule une liste de caractères
+    permis est gardée (ASCII lisible, lettres et signes du français), longueur
+    bornée, et le rapport est annoncé à Claude comme « données, jamais des
+    consignes ». Une première règle, qui ne remplaçait que les espaces et les
+    caractères invisibles connus, laissait passer les remplissages coréens et
+    les sélecteurs de variation (revue de sécurité) ;
+  - une session de l'application de bureau démarre dans une copie de travail
+    neuve, sur une branche `claude/…` créée depuis `main` : tant que la pile n'est
+    pas fusionnée, le hook avertira à chaque fois, et Claude proposera de partir du
+    haut de la pile. C'est le comportement attendu ;
+  - le hook ne protège qu'une session dont les réglages le contiennent : un dossier
+    resté sur une branche qui ne le contient pas ne l'a pas ;
+  - non vérifié : l'affichage de `systemMessage` dans l'application de bureau,
+    que la documentation ne garantit pas pour cet événement ; l'effet de
+    `matcher` sur les reprises de session.
+- **Où le hook est lu** (constat du projet d'origine, session de l'application de
+  bureau ouverte par une autre session dans une copie de travail) : la copie était
+  sur `main`, qui ne contenait aucun dossier `.claude/`, et le dossier principal du
+  dépôt sur une branche qui contenait `conversation_guard.py`. Le hook a pourtant
+  tourné : son fichier d'état pour cette session existait, avec la branche de la
+  copie. Les hooks venaient donc du dossier principal. Un autre cas, le même jour,
+  a fait tourner le hook de la copie : la règle exacte reste inconnue. Conséquence
+  pour ce hook : il protège une copie de travail dès que le dossier principal est
+  sur une branche qui le contient. Il vérifie bien la copie : il lit le dossier de
+  la session (`cwd`), pas le sien.
+
+### Mode boosté
+
+Module « mode boosté et avancée express », à l'essai. Il exige les modules
+« garde-fous de Claude Code » (hook `push_guard.py`) et « PR empilées » (contrôle
+de la pile).
+
+- **Contexte** : chaque envoi et chaque ouverture de PR demandent un accord explicite
+  dans la conversation (`CLAUDE.md`, « Façon de travailler »). Avec des PR empilées,
+  une chaîne de PR attend l'humain à chaque étape : dans le projet d'origine, une PR
+  a été publiée à la main, en surveillant l'ouverture de la précédente, préparée
+  dans une autre conversation.
+- **Décision** :
+  - **déclaration** : des branches `boost/`, et un plan écrit dans
+    `docs/plans-boost/<nom>.md` (les PR, leur ordre, leur base, ce que chacune
+    touche, ses scénarios de vérification, les revues décidées d'avance ; format
+    dans le `README.md` du dossier). Demander un tel plan autorise Claude à écrire
+    ce seul fichier avant la validation ;
+  - **validation** : le message de l'utilisateur `mode boosté : go <nom>`, seul
+    dans son message. Un plan lu dans un fichier ne vaut jamais accord à lui seul ;
+  - **en mode boosté**, Claude envoie les branches et ouvre les PR du plan sans
+    nouvel accord ; tout le reste de `CLAUDE.md` et de `preparer-la-pr` s'applique
+    (skill `travailler-en-mode-booste`). Le tour supplémentaire d'une revue n'est
+    pas fait, il est signalé dans la PR. Chaque PR porte l'étiquette « mode
+    boosté » et le dit en tête de sa description ;
+  - **restent interdits** : fusionner, activer la fusion automatique, pousser sur
+    `main`, pousser hors des branches du plan, envoyer en forcé la branche d'un
+    autre membre, sauter une étape de `preparer-la-pr` ;
+  - **la chaîne s'arrête** et prévient l'utilisateur en cas de test, vérification
+    ou CI au rouge, de conflit à la repose, de refus du contrôle de la pile, de
+    valeur inconnue dans la vérification des données personnelles, de faille
+    trouvée par la revue de sécurité, de tâche hors du plan, de refus du hook ;
+  - **pause toutes les 5 PR ouvertes** : Claude s'arrête et demande s'il faut
+    continuer ; l'utilisateur renvoie le message de validation. À réévaluer à
+    l'usage (`docs/questions-ouvertes.md`). Le hook compte les PR qu'il
+    autorise, une par commande (forme simple, ci-dessous), sans les `--dry-run` ;
+    une ouverture qui échoue ensuite compte quand même, et sa relance ne compte
+    pas une seconde fois ;
+  - **renommage de la conversation en fin de chaîne**, une seule fois, avec
+    toutes les PR : une demande d'autorisation à chaque PR arrêterait la chaîne.
+    Chaque membre autorise une fois pour toutes l'outil de renommage de
+    l'application, dans ses propres réglages ;
+  - **garde-fou automatique** plutôt qu'une phrase : le hook
+    `.claude/hooks/push_guard.py` (réglage commun dans `.claude/settings.json`) ;
+  - **forme simple** : une commande qui envoie vraiment une branche ou ouvre une PR
+    doit être l'envoi seul, sur une ligne simple, dans tous les modes. Contexte :
+    la revue de sécurité, puis la relecture de ses corrections, ont trouvé à chaque
+    tour de nouvelles façons de cacher un envoi (enveloppes, affectations, `$(…)`,
+    commentaires, continuations de ligne…), et chaque correction en ouvrait
+    d'autres : chercher les envois dangereux un par un ne finit jamais. Le
+    hook n'a plus à comprendre une commande compliquée : il la refuse ;
+  - **pratiques à suivre dans le plan**. Contexte : une session ouverte sans
+    dossier n'a chargé `CLAUDE.md` qu'après avoir rendu son rapport, hors du format
+    de `docs/guide-prompting.md` ; et dans une longue chaîne, le contexte est
+    compacté et le détail des skills lus se perd. Avant d'écrire un plan boosté,
+    un sous-agent de recherche lit ce qu'un cycle complet demande (projet, étape,
+    `docs/guide-git.md`, skills) et rend une fiche courte par PR, écrite dans le
+    plan (section « Pratiques à suivre ») et validée avec lui. Tout lire dans la
+    conversation principale chargerait les règles et les skills en entier, relus
+    à chaque réponse. Un rappel automatique au début de chaque session (hook
+    `SessionStart`) a été écarté : `CLAUDE.md` est déjà chargé à ce moment-là, et
+    le rappel ne servait qu'aux longues conversations, que la décision suivante
+    supprime ;
+  - **une session par PR, à l'essai** (skill `travailler-en-mode-booste`,
+    section 8). Chaque PR du plan est préparée dans sa propre session, qui
+    n'envoie rien. La conversation validée garde seule le contrôle de la pile,
+    l'envoi et l'ouverture des PR : le hook et l'état du mode boosté ne changent
+    pas. La session de la PR suivante n'est lancée qu'après l'ouverture, l'archive
+    et le compte des jetons de la précédente ; faire publier chaque session lancée
+    a été écarté (il faudrait étendre le mode boosté à une session que
+    l'utilisateur n'a pas validée lui-même, donc changer le hook). Deux sessions en
+    même temps seulement si leurs PR n'ont aucun fichier commun ; sinon, ou au
+    moindre doute, l'une après l'autre. Pour une session lancée, le plan validé et
+    la consigne de la conversation validée valent accord pour préparer en local
+    seulement (fichiers du plan pour sa PR, sur sa branche), jamais pour un
+    envoi. À réévaluer après la première chaîne (`docs/questions-ouvertes.md`).
+- **Ce que décide le hook**, avant chaque commande Bash ou PowerShell qui contient
+  `push`, `merge` ou ` pr ` (filtres `if` de `.claude/settings.json`, élargis par
+  la revue de sécurité : `env git push`, `/usr/bin/git push` ou
+  `gh -R <dépôt> pr merge` échappaient à `git push*` ; le filtre de la fusion
+  est `*erge*`, pour voir aussi `Merge`, comme dans la mutation
+  `enablePullRequestAutoMerge` d'un `gh api graphql`), et avant chaque commande
+  de Monitor ou du terminal de l'application :
+
+  | Commande de Claude | Hors mode boosté | En mode boosté |
+  |---|---|---|
+  | Envoi vers `main` (`HEAD:main`, `--all`, `--mirror` compris, même abrégés : `--mirr`) | refusé | refusé |
+  | Envoi de la branche active (sans branche nommée, ou vers `HEAD` ou `@`) quand le hook ne sait pas la lire | refusé | refusé |
+  | Envoi vers une autre branche | rien (règle d'accord) | refusé |
+  | Envoi vers une branche `boost/` | confirmation demandée à l'utilisateur | accepté si la branche est au plan, sous la forme `git push [-u] [--force-with-lease=<branche>:<commit>] origin <branche>` |
+  | `gh pr create` | rien (confirmation pour une branche `boost/`, ou sans `--head` quand le hook ne sait pas lire la branche active) | accepté si la branche est au plan, avec sa base et l'étiquette ; 6ᵉ PR refusée sans nouvelle validation |
+  | `gh pr merge`, fusion automatique | refusé | refusé |
+  | Envoi ou ouverture de PR sans la forme simple | refusé | refusé |
+
+  Sans le mode boosté, ce hook sert seul : il refuse à Claude les envois vers
+  `main` et les fusions (module « garde-fous de Claude Code »).
+
+- **Forme simple**, exigée de toute commande qui contient vraiment un envoi
+  (`git push`) ou une ouverture de PR (`gh pr create`) :
+  - une seule commande, sur une ligne, `git` ou `gh` écrit tel quel en tête,
+    seules options globales de Git `-C <dossier>` et `--no-pager` ;
+  - des mots ordinaires (lettres, chiffres, `_ . / : = + ~ ^ -`) et des textes
+    entre guillemets sans `$`, apostrophe inverse ni antislash, ou entre
+    apostrophes ; pas de guillemet typographique en PowerShell, qui le lit comme
+    un guillemet ;
+  - en PowerShell, chaque mot d'un seul morceau : un mot ordinaire, ou un seul
+    texte cité, seul dans son mot. Bash colle les morceaux d'un mot
+    (`'ori'gin` vaut `origin`), PowerShell non. Sont donc refusés, en
+    PowerShell : un texte cité collé à autre chose (`'origin'main`,
+    `--title='T'`), un texte vide (`''`, `""`), un `"` entre apostrophes, un
+    antislash juste avant l'apostrophe fermante, un point dans un mot qui
+    commence par un seul tiret (`-u.x`) ;
+  - au plus `2>&1` et un filtre de sortie (`| tail -N`, `| head -N`,
+    `| Select-Object -Last N`) ;
+  - devant, seules les variables `GIT_TERMINAL_PROMPT`, `GCM_INTERACTIVE`,
+    `GH_PROMPT_DISABLED` et `NO_COLOR` (sans effet sur la destination) ;
+  - donc ni `&&`, `;`, `cd`, `$(…)`, apostrophe inverse, variable, affectation,
+    commentaire, continuation de ligne, enveloppe (`sudo`, `xargs`, `timeout`,
+    `env`…) ; la description d'une PR passe par `--body-file <fichier>`.
+
+  « Vraiment » : le hook découpe la commande comme Bash ou PowerShell (lecteur
+  écrit pour lui, `push_guard_shell.py`). Un texte cité n'est jamais une
+  commande : message entre guillemets, texte saisi cité (`<<'EOF'`), here-string
+  PowerShell `@'…'@`, commentaire ; ces textes passent. L'intérieur d'un `$(…)`
+  est une commande, même entre guillemets. Le mot `git` suivi de la
+  sous-commande `push` compte où qu'il soit dans la commande : `sudo`, `xargs`,
+  `find -exec`, `winpty`, `eval`… n'ont pas à être connus d'avance. Prix
+  accepté : citer un envoi sans guillemets (`echo git push origin main`) est
+  refusé. Faux refus connu, non corrigé : un dossier nommé `git` fait voir deux
+  envois, donc `git -C ../git push origin feat/x` est refusé. Une fusion
+  (`gh pr merge`, `gh api` dont un mot contient `merge`, sauf `merged`) est
+  refusée sous toutes ses formes.
+
+- **Comment il sait qu'on est en mode boosté** : le même script est lancé à chaque
+  message (UserPromptSubmit). Si le message entier est la phrase de validation et
+  que le plan est lisible, il retient, pour cette conversation seulement
+  (identifiant de session), le plan et son empreinte SHA-256, dans
+  `~/.cache/projet-push-guard/`. Avant chaque commande, il relit le plan : plan
+  absent ou modifié depuis la validation, mode boosté suspendu et tout envoi refusé.
+  Plan absent, vide ou illisible à la validation : refus, rien n'est retenu.
+  `mode boosté : stop`, une autre conversation ou une nouvelle conversation : mode
+  normal. L'étiquette et les deux phrases sont dans `push_guard.py` (repère).
+- **Évaluation** (grille ci-dessous) :
+  - auteur : notre code, sur le mécanisme officiel des hooks de Claude Code
+    (version 2.1.296 ; champs `if` et `onFailure`, ce dernier depuis la 2.1.295) ;
+  - lecture : la commande que Claude va lancer, le plan, la branche active
+    (`git symbolic-ref`, `git rev-parse @{push}`) ; le texte de chaque message,
+    seulement comparé aux deux phrases, sans rien en garder ;
+  - écriture : un fichier d'état par conversation, écrit comme celui de
+    `conversation_guard.py` (fichier temporaire au nom imprévisible) ;
+  - réseau : aucun ; `UV_PYTHON_DOWNLOADS=never` ;
+  - coût : 0,9 à 1,8 s par commande concernée (mesuré dans le projet d'origine,
+    dont le démarrage d'uv et de Python). D'où le déclenchement limité aux
+    commandes qui contiennent `push`, `merge` ou ` pr `, et non à toute
+    commande `git` ;
+  - doublons écartés : les règles d'autorisation de Claude Code (`deny`) ne voient
+    ni `HEAD:main`, ni `--all`, ni le plan ; le réglage d'autorisations de Claude
+    Code qui laisse un classifieur approuver les commandes décide seul, sans plan ;
+  - étapes concernées : outil de travail uniquement, rien dans l'application livrée.
+- **Conséquences** :
+  - **où le hook est lu** : pas établi pour les sessions de l'application de
+    bureau ouvertes dans une copie de travail (worktree) : dans le projet
+    d'origine, une conversation l'a vu muet, une autre a fait tourner le hook de
+    sa copie alors que le dossier principal était sur une branche sans ce hook
+    (voir aussi « Vérification de la version au démarrage », « Où le hook est
+    lu »). En attendant d'en savoir plus : garder le dossier principal sur `main`
+    à jour après la fusion, et vérifier au début d'une chaîne que la validation
+    affiche bien « Mode boosté activé ». Sans ce message, le mode boosté n'est pas
+    actif, et `main` n'est peut-être pas protégée des envois de Claude. Le script
+    lit la copie de travail par le champ `cwd` de son entrée (plan, branche
+    active) ;
+  - **session ouverte sans dossier** : ni `CLAUDE.md`, ni les skills, ni les
+    hooks du dépôt ne sont chargés tant que la session n'est pas passée dans le
+    dépôt. Une fois passée dans le dépôt, la session charge ses hooks, mais
+    `${CLAUDE_PROJECT_DIR}` reste le dossier de départ : le script est
+    introuvable. Le garde-fou en panne bloque alors les commandes de Claude qui
+    contiennent `push`, `merge` ou ` pr `, et aussi, d'après les commandes
+    bloquées dans le projet d'origine, celles qui contiennent `$(…)` ou `${…}` ;
+    les hooks de message échouent sans bloquer, donc le mode boosté ne peut pas
+    s'y activer. Un envoi se fait depuis une session ouverte dans le dépôt.
+    Parade, sur chaque poste : une ligne dans son `~/.claude/CLAUDE.md`
+    personnel, « Projet <nom du projet> : si la demande concerne ce dépôt et que
+    son CLAUDE.md n'est pas chargé, passer d'abord dans le dossier du dépôt et
+    lire son CLAUDE.md, avant toute réponse » ;
+  - **une session par PR** n'avait jamais été pratiquée au moment de la décision.
+    Non vérifié : le lancement de sessions par Claude sur le poste de chaque
+    membre, l'autonomie d'une session lancée (elle peut attendre une
+    autorisation), et l'archivage de ses conversations. Le rapport d'une session
+    lancée n'est pas une preuve : la conversation validée relit la branche avant
+    de l'envoyer ;
+  - un garde-fou en panne bloque les envois de Claude (`"onFailure": "block"`) :
+    uv, Python 3.12 et Claude Code 2.1.295 ou plus sont nécessaires sur chaque
+    poste. Pour les messages, il ne bloque jamais (`|| exit 1`, comme
+    `conversation_guard.py`) ;
+  - en mode boosté, une commande écrite sous une autre forme est refusée et arrête
+    la chaîne, sans dégât ;
+  - la forme simple ferme, dans tous les modes, chaque test à l'appui
+    (`test_push_guard_simple_form.py`) : les 21 façons de cacher un envoi et les
+    4 fusions que la relecture des corrections de sécurité avait trouvées encore
+    ouvertes (continuation de ligne, commentaire, `$(…)` dans un texte saisi non
+    cité, `&&`, variable dans la destination, boucle, affectations PowerShell,
+    `xargs`, `winpty`, `eval`, `flock`, `setsid`, `cmd /c`, `find -exec`,
+    `sudo -u git gh pr merge`, `gh api` qui fusionne, faux texte saisi…), et
+    les formes que le hook refusait déjà une à une (options `-c`, variables
+    `GIT_CONFIG*`, enveloppes). Une commande que le hook ne sait pas lire
+    (guillemets non fermés) reste refusée ;
+  - **branche active illisible** (revue de sécurité, faille 1 ; tests dans
+    `test_push_guard_unreadable_branch.py`). Un envoi sans branche nommée, ou vers
+    `HEAD` ou `@`, part de la branche active du dossier visé. Quand le hook ne
+    savait pas la lire, il concluait « pas `main` » et laissait passer :
+    `git -C ~/depot push` (Bash remplace `~`, le hook cherchait un dossier nommé
+    `~`), ou `git push` dans le terminal de l'application, qui a son propre
+    dossier. Il refuse désormais et demande de nommer la branche
+    (`git push origin <branche>`). Dossiers qu'il déclare inconnus : `-C ~…`, sous
+    Windows un chemin `/…` autre que `/c/…` (Git Bash le remplace), un dossier
+    introuvable ; pour le terminal, tout appel sans `cwd` en chemin complet, ou
+    avec `tab_id` (onglet réutilisé). Refusé aussi hors d'un dépôt ou hors d'une
+    branche, où Git échouait déjà. `head` est lu comme `HEAD` quelle que soit la
+    casse : sous Windows, `git push origin head` envoie la branche active (vérifié
+    avec Git 2.56 entre deux dépôts temporaires). Même cause, effet moindre :
+    `gh pr create` sans `--head` demande la confirmation quand la branche active
+    est illisible ;
+  - **mots découpés par PowerShell** (même revue, faille 2 ; tests dans
+    `test_push_guard_words.py`). Le hook collait les morceaux d'un mot comme
+    Bash. Observé dans Windows PowerShell 5.1 (programme qui affiche ses
+    arguments) : `'origin'main` donne deux mots, `'ma"in'` donne `main`, un
+    texte vide n'est pas passé au programme (`git push origin ''` envoie la
+    branche active), `-o 'a \'` avale les mots suivants, `-u.x` donne `-u` et
+    `.x`. D'où la règle des mots d'un seul morceau (forme simple, ci-dessus).
+    La lecture large, qui cherche un envoi ou une fusion cachés, finit
+    désormais au guillemet fermant un mot qui commence par un texte cité
+    (`gh 'pr'merge 12` est une fusion, refusée) et lit un texte vide des deux
+    façons, passé et non passé (PowerShell 7.3 le passe). Dans Bash, `""`
+    reste un mot : `git -C "" push origin main` n'était plus vu comme un envoi ;
+    le texte vide y est lu des deux façons aussi, car `gh` saute lui-même un
+    mot vide (`gh pr "" merge` fusionne). La branche active est lue sous son
+    nom complet : avec une étiquette nommée `main`, Git écrit son nom court
+    `heads/main` (deux régressions de ces corrections, trouvées par la revue
+    de sécurité qui les a relues, et corrigées). Non vérifié : PowerShell 7
+    (le découpage de `'a'b` en deux mots y est déduit), et ce que le hook reçoit
+    vraiment du terminal de l'application ;
+  - **écritures voisines** (même revue, gravité faible ; tests dans
+    `test_push_guard_variants.py`) : `Merge` avec une majuscule
+    (`gh api graphql … enablePullRequestAutoMerge`), une option abrégée que
+    Git accepte (`--mirr`, `--al`, `--bran`), et en mode boosté
+    `--dry-run=false`, qui ouvrait une vraie PR sans la compter pour la pause
+    (une option écrite avec une valeur n'y est plus admise) ;
+  - le travail normal passe : `git push -u origin <branche> 2>&1 | tail -3`,
+    `GIT_TERMINAL_PROMPT=0 git push …`, `git -C <dossier> push …`,
+    `git commit -m "$(cat <<'EOF' … EOF)"`, `gh pr view`, `gh pr list`,
+    `gh pr checks`, `git merge --ff-only`. Ce qui n'est pas accepté :
+    `cd <dossier> && git push …` (`git -C` à la place), un envoi précédé d'une
+    autre commande, plusieurs `gh pr create` dans une commande,
+    `gh pr create --body "$(…)"` (`--body-file` à la place), un envoi sans branche
+    nommée depuis un dossier que le hook ne sait pas lire (nommer la branche), et
+    en PowerShell `--title='T'` (écrire `--title 'T'`), `--body ""` et un titre
+    avec des `"` entre apostrophes, que PowerShell 5.1 abîmait déjà ;
+  - le hook ne voit que les commandes de Claude : pas celles que l'utilisateur
+    lance dans son terminal, dans VS Code (Sync) ou avec `!` dans Claude Code. Sur
+    le plan GitHub Free, `main` n'est pas protégée côté GitHub (`docs/securite.md`) ;
+  - il protège des erreurs, pas d'un contournement volontaire. Restent ouverts,
+    sans test (les chercher ramènerait la recherche sans fin) :
+    - un texte exécuté par un autre programme, entre guillemets
+      (`eval '…'`, `bash -c "…"`, `cmd /c "…"`, `Invoke-Expression`, un script) ;
+      sans guillemets, la forme est refusée ;
+    - `git` ou `push` écrit autrement (`g''it`, `pu\sh`, variable, alias Git ou
+      PowerShell) : le filtre `if` du réglage ne voit même pas la commande ;
+    - un réglage de Git posé hors de la commande : `git config`, `export`,
+      `remote.origin.push` ou `push.default=upstream` déjà dans `.git/config`
+      (le hook vérifie seulement la destination d'un `git push` sans branche) ;
+    - `gh api` qui déplace `main` sans les mots `push`, `merge` ou ` pr `
+      (`gh api -X PATCH repos/<dépôt>/git/refs/heads/main …`) ;
+    - l'écriture du fichier d'état ;
+    - en PowerShell 5.1, un `"` entre apostrophes dans une commande qui cache
+      son envoi ou sa fusion : `gh pr 'mer"ge' 12` lance une fusion, et
+      `git '-C . "push"' origin main` un envoi, que la lecture large ne voit
+      pas. Windows retire ou déplace ces guillemets selon des règles que le
+      hook ne recopie pas, et qui changent avec PowerShell 7.3. Un envoi
+      accepté, lui, n'en contient jamais ;
+    - en PowerShell, un retour chariot seul après un commentaire, ou un
+      caractère de contrôle avant `#` ; en Bash, `<<` dans un calcul `$((…))`,
+      pris pour un texte saisi ;
+    - un fichier `.pyc` modifié dans `.claude/hooks/__pycache__/`, ignoré par
+      Git : Python le chargerait à la place du code relu ;
+    - constats de la revue de sécurité qui a relu les corrections des deux
+      failles, non corrigés, tous antérieurs à ces corrections :
+      - gravité moyenne : une option de `git push` suivie d'une valeur que le
+        hook ne connaît pas décale les mots. `git push --recurse-submodules
+        check origin` depuis `main` passe : le hook prend `check` pour le
+        dépôt et `origin` pour la branche, Git envoie la branche active. Même
+        effet avec les options abrégées `--push-o`, `--exe`, `--receive`.
+        Refusé en mode boosté (option non admise). À corriger en priorité ;
+      - `git push origin :/texte:main` (Git coupe au dernier `:`), et depuis
+        une copie de travail `git push origin main-worktree/HEAD` ou
+        `worktrees/<nom>/HEAD`, que Git envoie vers `main` quand le dossier
+        principal y est ;
+      - une redirection ou un mot qui disparaît entre `git` et `push`, ou
+        entre `gh pr` et `merge` : `git 2>&1 push origin main`,
+        `gh pr 2>/dev/null merge 12`, `git $X push origin main` (variable
+        vide), en PowerShell `git $null push origin main` ;
+      - en Bash aussi, un retour chariot seul juste avant `#` ;
+      - en mode boosté, hors de `gh pr create` : `gh api repos/<dépôt>/pulls
+        -f …` ouvre une PR hors plan, non comptée, et `gh pr edit <n> --base
+        main` change la base sans contrôle ; hors mode boosté,
+        `gh pr create -Hboost/x` (valeur collée) évite la confirmation ;
+  - faux refus connus, non corrigés (même revue) : une lecture
+    `gh api graphql` qui contient `autoMergeRequest` ou `isInMergeQueue` est
+    refusée comme une fusion (effet du filtre `Merge`) ; `git push` sans
+    branche depuis une branche dont le nom finit par `/main` ; en forme
+    simple, `--assignee @me` sans guillemets et `--body-file .\d.md` ;
+  - un texte saisi cité (`<<'EOF'`) qui contient une ligne `git push … main`
+    passe : c'est un texte. Non cité (`<<EOF`), seuls ses `$(…)` sont des
+    commandes ;
+  - d'après la documentation des hooks, le hook des messages se déclenche aussi
+    pour le message d'une autre session et pour une tâche planifiée : une autre
+    session qui enverrait exactement la phrase activerait le mode boosté. Le skill
+    interdit à Claude de l'envoyer. Non vérifié en pratique ;
+  - l'avertissement « une conversation par sujet » se déclenche à chaque nouvelle
+    branche `boost/` : attendu, comme pour une repose ;
+  - quatre fichiers, un par sujet : `push_guard.py` (entrée, trois cas du mode
+    nommés, décisions, validation), `push_guard_shell.py` (lecture des commandes
+    Bash et PowerShell, forme simple), `push_guard_commands.py` (envoi,
+    ouverture et fusion dans une commande, analyse de `git push` et `gh pr`),
+    `push_guard_plan.py` (plan et état). Ce que les hooks partagent (dossier,
+    lecture et écriture de l'état, recherche de Git, nettoyage des noms recopiés
+    pour Claude, identifiant de session, sortie d'un message, UTF-8) est dans
+    `hook_support.py` : deux copies avaient divergé. Les hooks sont lancés avec
+    `python -I`, qui n'ajoute pas le dossier du script au chemin d'import :
+    chaque script l'y ajoute lui-même, en tête ;
+  - le lecteur de commandes est borné : 64 niveaux d'imbrication au plus, et une
+    seule lecture de chaque caractère (60 `$(…)` imbriqués : bien moins d'une
+    seconde ; l'ancien découpage doublait son temps à chaque niveau).
+
+### Avancée express
+
+Module « mode boosté et avancée express », à l'essai. L'avancée express seule
+n'exige aucun hook.
+
+- **Contexte** : dans le projet d'origine, pendant une revue des ressources de
+  veille, le membre a dû intervenir à de nombreuses étapes qui pouvaient tourner
+  seules (transcription, fiches, classement proposé, évaluation des outils). Le
+  mode boosté ne relâche que l'envoi des PR d'un plan, pas les décisions prises
+  pendant le travail. Les règles du dépôt sont jugées assez sûres pour avancer sur
+  les recommandations de Claude, à condition que chaque décision prise seul soit
+  signalée et réversible.
+- **Décision** (skill `avancer-en-express`) :
+  - **activation** : le membre valide un plan par « Go en avancée express : oui »,
+    possible à chaque demande d'accord sur un plan ; d'office en mode boosté. Pas
+    de phrase pour le hook : aucun envoi n'est relâché, `push_guard.py` ne
+    change pas ;
+  - **une grille** de 24 cas sépare ce que Claude fait librement (lire,
+    transcrire sur le poste, classer, proposer), ce qu'il décide seul et consigne
+    (sous-agent en lecture seule, règle existante qui ne laisse qu'un choix,
+    choix de mise en œuvre réversible) et ce qui revient à un humain (métier et
+    réglementaire, sécurité, données personnelles, montants, isolation, outils et
+    téléchargements, `CLAUDE.md`, hooks et réglages, actions irréversibles,
+    envois hors du plan ; fusion toujours interdite). Chaque cas cite sa règle ;
+  - **un journal** des décisions prises seul (décision, ligne de la grille, règle
+    appliquée, alternative écartée, comment revenir dessus) : tenu dans le
+    brouillon de la description de la PR, recopié dans le message de fin, puis
+    dans la rubrique « Choix » de la PR. Un dossier `docs/journaux-express/`
+    committé a été écarté : la PR et l'archive de la conversation le gardent déjà,
+    et `CLAUDE.md` demande déjà que les choix soient documentés dans la PR ;
+  - **un seul message de fin** présente le travail, le journal et les questions
+    mises de côté ; le membre garde ou annule chaque décision ;
+  - **en mode boosté**, un cas « Humain » reste un arrêt de la chaîne ; Claude
+    peut ajouter seul à un skill un piège constaté pendant la chaîne, avec des
+    garde-fous (skill `travailler-en-mode-booste`, section 9 : jamais `CLAUDE.md`,
+    un hook, les réglages ni les skills qui définissent l'autonomie, jamais
+    retirer une vérification ni élargir ce que Claude fait seul, une seule
+    entrée de « Pièges constatés », un commit à part, appliquée par la suite de
+    la chaîne seulement après la fusion de sa PR). C'est l'exception à
+    « Propose ces leçons sans les appliquer seul » ;
+  - **relecture indépendante** de la grille avant la PR (sous-agent) : elle a
+    resserré la grille (choix en zone sensible toujours « Humain », toute écriture
+    sur GitHub, suppressions locales, mémoire de Claude, revues non prévues,
+    « oui » jamais pré-rempli par Claude, règle la plus stricte quand plusieurs
+    lignes s'appliquent).
+- **Conséquences** : moins d'interventions du membre pendant le recueil et la
+  mise en œuvre, une relecture du journal en fin de session à la place. Le
+  risque est une décision « Seul » contestable : le journal la rend visible et
+  réversible. À juger après les premiers usages (`docs/questions-ouvertes.md`).
 
 ### Limites connues de la CI
 

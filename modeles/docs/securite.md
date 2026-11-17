@@ -81,11 +81,26 @@ mieux qu'une protection crue complète.
   sur `main`, pas d'y envoyer une autre branche (`git push origin feat/x:main`), et
   le plan gratuit de GitHub ne protège pas `main` sur un dépôt privé. Protections :
   un hook Git `pre-push` sur chaque poste pour les envois des humains ; pour
-  Claude, le module « garde-fous de Claude Code », qui ne voit que les commandes de
-  Claude ; la règle GitHub dès que le plan le permet. Ces hooks protègent des
+  Claude, le module « garde-fous de Claude Code » (hook `push_guard.py`,
+  `docs/outils.md`, « Mode boosté »), qui ne voit que les commandes de Claude et,
+  en mode boosté, refuse aussi tout envoi hors des branches du plan validé ; la
+  règle GitHub dès que le plan le permet. Ces hooks protègent des
   erreurs, pas d'une fraude. <à adapter : ce qui est en place, et depuis quand.>
 - **Données client** : la règle « aucune donnée client dans une conversation avec une
   IA » (`CLAUDE.md`) protège aussi les archives de conversations.
+- **Hooks de Claude Code et environnement Python d'un dossier parent** (module
+  « garde-fous de Claude Code », risque accepté dans le projet d'origine). Les
+  hooks `conversation_guard.py` et `stack_guard.py` (`docs/outils.md`) sont lancés
+  par `uv run --no-project`, avant chaque message ou au démarrage de chaque
+  session. Cette commande prend un environnement Python (`.venv`) trouvé dans le
+  dossier courant ou dans un dossier parent, et l'option `-I` de Python n'empêche
+  pas ses fichiers `.pth` de s'exécuter. Sous Windows, tout compte du poste peut
+  créer `C:\.venv` : sur un poste partagé, un autre compte pourrait ainsi faire
+  exécuter son code sous l'identité du membre, à chaque message. L'option
+  `--isolated` d'uv supprime ce risque, mais ajoute environ 250 ms à chaque
+  message. Décision du projet d'origine : ne pas l'ajouter, ses postes étant
+  personnels. À revoir si un poste devient partagé ; vérification simple : aucun
+  dossier `.venv` dans les parents du dépôt (`C:\`, `C:\Users\<compte>\`…).
 
 ## Incidents clos
 

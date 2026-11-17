@@ -552,3 +552,74 @@ scripts n'importent que la bibliothèque standard.
 | 7, Modules liés | `LISEZMOI.md`, étape 2 (« Modules liés »), et les deux skills |
 | 7, Paires à mettre à jour ensemble | moment de l'archive relu dans les deux skills : à l'ouverture de la PR, sous le même accord, dans les deux |
 | 7, Liens croisés de la CI | lien du job des scripts avec le backend supprimé (choix ci-dessus) ; les deux autres liens ne relèvent pas de cette PR |
+
+### Lot 3D : garde-fous de Claude Code, mode boosté et avancée express (17/11/2026)
+
+État lu : le commit `112d92c` du projet d'origine, comme le lot 3A. Écrite depuis le
+lot 3A en parallèle des lots 3B et 3C, puis reposée sur le lot 3C le 18/11/2026
+(conflits dans les documents communs, les deux apports gardés). Ses fichiers ne sont pas repris ici : skill
+`archiver-les-conversations` (dont `stack_status.py` et `stack_check.py`),
+`completer-une-pr-empilee`, `.rgignore`, permissions de `settings.json`,
+`ci-skills.yml`.
+
+Noms propres remplacés par des noms neutres, chacun avec un repère `<à adapter>` :
+variable `PROJET_CONTEXT_THRESHOLD`, dossiers d'état `projet-conversation-guard` et
+`projet-push-guard`. L'étiquette « mode boosté » et les phrases `mode boosté : go
+<nom>` et `mode boosté : stop` sont gardées (français courant, pas un nom du
+projet), avec un repère dans `push_guard.py`. Prénoms, dates de décision, numéros de
+PR et mesures de poste retirés ou rendus en « projet d'origine ».
+
+#### Section 3
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| hook « une conversation par sujet » | `conversation_guard.py` repris, avec ses tests |
+| hook de garde (envois vers `main`, fusions) | `push_guard.py`, `push_guard_commands.py`, `push_guard_plan.py`, `push_guard_shell.py` repris, avec leurs tests |
+| hook de vérification de la version au démarrage | `stack_guard.py` repris tel quel ; il lance `stack_status.py` du module « PR empilées » (lot 3C), dépendance dite dans son en-tête, `LISEZMOI.md` et `docs/outils.md` |
+| fichier d'outils communs | `hook_support.py` et son test |
+| bloc `hooks` de `settings.json` | ajouté à `modeles/.claude/settings.json`, identique à la source ; les permissions ne changent pas (lot 3C) |
+| règles d'écriture d'un hook | pas de section à part dans la source : reprises dans `docs/outils.md` (sections des trois hooks : ne jamais bloquer un message, `exit 1` en cas d'échec, `onFailure`, état hors du dépôt, `python -I`) et dans le catalogue, section 1 |
+| skills `travailler-en-mode-booste` et `avancer-en-express` | repris, généralisés. Dans `avancer-en-express` : agent `Explore` remplacé par l'agent `lecteur` (règle du kit : pas `Explore` pour une lecture), exemple du journal aligné sur la lecture simple sur Haiku, lignes « montants » et « isolation » réécrites pour le kit (repère sur les calculs du métier) |
+| `docs/plans-boost/README.md` | repris, date en `JJ/MM/AAAA` |
+| partie du hook qui lit le plan | `push_guard_plan.py` (ci-dessus) |
+| tests des hooks dans la CI | **reporté à la repose sur le lot 3C** : étapes `HOOK_DIR` à ajouter à `ci-skills.yml`. `docs/outils.md` décrit déjà ces étapes et donne les commandes d'un poste |
+
+#### Sections 5 et 6, lignes du lot 3
+
+| Ligne | Ce qui a été fait |
+|---|---|
+| 5, thèmes 3 et 9 : branche principale protégée par le seul hook de commit | catalogue, section 3 : le hook de Claude Code nommé, renvoi vers `docs/outils.md` |
+| 5, thème 4 : exception du mode boosté | catalogue, section 4 : « à l'essai », renvoi vers la nouvelle sous-section |
+| 6, Garde-fous et mode boosté | nouvelle sous-section du catalogue, section 1 : « Garde-fous de Claude Code et mode boosté » |
+| 6, leçon « un hook qui bloque en cas de panne… » | catalogue, section 11, avec la leçon de la forme simple |
+| 6, CI : « scripts des skills et des hooks vérifiés par la CI » | **reporté à la repose sur le lot 3C** (`ci-skills.yml`) |
+
+#### Section 7
+
+- « Le mode boosté ne tient pas sans le hook de garde » : dit dans `LISEZMOI.md`
+  (« Dépendances entre ces modules »), le skill, `docs/outils.md` et le catalogue.
+- « Hooks : la partie délicate » : noms renommés, puis tests, mypy strict et ruff
+  relancés dans le kit (résultats dans la PR). Deux tests exigent `stack_status.py`
+  et échouent tant que le lot 3C n'est pas dessous :
+  `test_default_check_is_the_stack_status_script` et
+  `test_stack_status_needs_only_the_standard_library`.
+
+#### Reports des lots précédents vers le lot 3D
+
+| Report | Ce qui a été fait |
+|---|---|
+| `preparer-la-pr`, forme imposée des envois | le hook nommé (`push_guard.py`) et le renvoi « Mode boosté », « Forme simple » de `docs/outils.md` ajoutés ; le reste de la section « Publication » ne change pas |
+| `preparer-la-pr`, renvoi à la section du mode boosté | « section 4, étape 6 » ajouté |
+| `CLAUDE.md`, exceptions du mode boosté et de l'avancée express | ajoutées dans « Façon de travailler », avec l'exception des leçons ajoutées à un skill ; aussi : dossiers `.claude/hooks/` et `docs/plans-boost/`, branches `boost/`, hook nommé dans « Interdits », deux lignes du tableau « Procédures ». Chaque ajout est marqué de son module |
+| `CLAUDE.md`, vérification du haut de la pile au démarrage | partie hook (`stack_guard.py`) ajoutée dans un paragraphe à part ; la règle elle-même vient avec le lot 3C |
+| `docs/guide-prompting.md`, phrase de l'avancée express | ajoutée, avec la phrase de validation du mode boosté complétée |
+| `docs/outils.md`, « Vérification de la version au démarrage » et « Avancée express » | ajoutées, avec « Avertissement une conversation par sujet » et « Mode boosté » ; ligne « Hooks de Claude Code » dans « Environnement » |
+| renvois du tronc commun vers les hooks et le mode boosté (lot 1) | résolus : `docs/guide-git.md` et `docs/securite.md` les nomment (et `docs/securite.md` reprend le risque du `.venv` d'un dossier parent) ; `LISEZMOI.md`, « Ce que le kit ne contient pas », mis à jour |
+
+**Ajouté** : les trois questions « à l'essai » de la source dans
+`docs/questions-ouvertes.md` (pause des 5 PR, une session par PR, avancée express),
+que les skills citent.
+
+**Non repris** : le paragraphe de la source sur l'historique des PR qui ont ajouté
+les hooks à la CI (dates, titres des PR du projet d'origine) ; les chiffres de
+l'audit des jetons dans « Avertissement une conversation par sujet » (section 4).

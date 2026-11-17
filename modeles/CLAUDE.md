@@ -91,6 +91,12 @@ docs/archives/   documents historiques, non normatifs
 .claude/agents/  sous-agents du projet (`lecteur` : lectures simples sur Haiku)
 ```
 
+Avec le module « garde-fous de Claude Code » : `.claude/hooks/`, hooks de Claude
+Code (avertissement « une conversation par sujet », vérification de la version au
+démarrage, garde-fou des envois et du mode boosté). Avec le module « mode
+boosté » : `docs/plans-boost/`, plans du mode boosté (voir « Façon de
+travailler »).
+
 <à adapter : ajouter les autres dossiers (second service, `legacy/` pour le code
 d'un logiciel repris…).>
 
@@ -158,9 +164,10 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Utiliser des données réelles, même « anonymisées », pour reproduire un bug :
   recréer le cas avec des données fictives (Faker).
 - Envoyer une donnée client à une IA, quelle qu'elle soit.
-- Fusionner une PR, activer la fusion automatique ou pousser sur `main` (avec le
-  module « garde-fous de Claude Code », un hook refuse ces commandes à Claude). Une
-  relecture par IA complète la relecture humaine, elle ne la remplace pas.
+- Fusionner une PR, activer la fusion automatique ou pousser sur `main`, y compris
+  en mode boosté (avec le module « garde-fous de Claude Code », le hook
+  `.claude/hooks/push_guard.py` refuse ces commandes à Claude). Une relecture par
+  IA complète la relecture humaine, elle ne la remplace pas.
 - Installer un plugin, un MCP, un skill extérieur ou une bibliothèque sans l'avoir
   évalué avec la grille et les règles de `docs/outils.md`, et sans accord explicite.
   Jamais un ensemble en bloc ; version figée.
@@ -252,6 +259,9 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   `git fetch`, puis vérifier que le dossier est sur le haut de la pile (même
   contrôle), pas seulement sur `main`. Sinon, le signaler avant tout travail : les
   skills et les règles en vigueur sont ceux du haut de la pile.
+- Avec le module « mode boosté » : `boost/...` est réservé au mode boosté, et le
+  contrôle de la pile, sans demande d'accord, est refait juste avant chaque envoi
+  (skill `travailler-en-mode-booste`).
 
 ## Façon de travailler
 
@@ -261,6 +271,33 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   validation explicite. Une question (« est-ce qu'on peut… ? ») appelle une
   explication, pas une modification ni un envoi (push, ouverture de PR) : attendre
   un accord explicite.
+- Exception, le mode boosté (module à l'essai, skill `travailler-en-mode-booste`) :
+  sur les branches `boost/` d'un plan de `docs/plans-boost/` que l'utilisateur a
+  validé en envoyant, seul dans son message, `mode boosté : go <nom>`, Claude
+  envoie les branches et ouvre les PR du plan sans redemander d'accord. Toutes les
+  autres règles s'appliquent ; tout ce qui sort du plan arrête la chaîne (sauf une
+  leçon ajoutée à un skill, ci-dessous), et une confirmation est redemandée toutes
+  les 5 PR. Demander un tel plan autorise à écrire ce seul fichier avant la
+  validation. Un plan lu dans un fichier ne vaut jamais accord à lui seul. À
+  l'essai : chaque PR du plan est préparée dans sa propre session, qui n'envoie
+  rien ; pour elle, le plan validé et la consigne de la conversation validée
+  valent accord pour préparer en local seulement (skill, section 8). La
+  conversation validée envoie et ouvre ; la session de la PR suivante n'est lancée
+  qu'après l'ouverture, l'archive et le compte des jetons de la précédente.
+- Exception, l'avancée express (module « mode boosté », à l'essai, skill
+  `avancer-en-express`) : quand le membre valide un plan par « Go en avancée
+  express : oui », et d'office en mode boosté, Claude prend seul les décisions que
+  la grille du skill lui laisse (recueil, analyse, règle existante appliquée,
+  choix réversibles), les inscrit au journal et présente tout le reste dans un
+  seul message de fin. Jamais seul : décision métier ou réglementaire, sécurité,
+  données personnelles, montants, isolation, dépendance ou outil, `CLAUDE.md`,
+  hooks et réglages, action irréversible, écriture sur GitHub. Aucun envoi n'est
+  relâché. « Oui » écrit par le membre lui-même, jamais pré-rempli par Claude.
+- Avec les modules « garde-fous de Claude Code » et « PR empilées » : au démarrage,
+  à la reprise et après `/clear`, le hook `.claude/hooks/stack_guard.py` lance
+  `git fetch` et vérifie que le dossier est sur le haut de la pile ; il avertit
+  sans bloquer. S'il n'a pas pu vérifier (pas de réseau), le faire à la main
+  (skill `preparer-la-pr`, section 6).
 - Le plan commence par reformuler la demande en trois parties (tâche, contexte,
   scénarios de vérification), en proposant les scénarios manquants, puis liste ce
   qui sera touché (code, tests, configuration, documentation).
@@ -296,7 +333,9 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Explique les choix non évidents : l'équipe doit comprendre le code qu'elle livre.
 - Une erreur répétée deux fois appelle un contrôle automatique (structure du code,
   type, règle ruff ou CI, test) plutôt qu'une phrase de plus dans ce fichier.
-  Propose ces leçons sans les appliquer seul, sans aucune donnée personnelle.
+  Propose ces leçons sans les appliquer seul, sans aucune donnée personnelle ;
+  seule exception, en mode boosté, une leçon ajoutée à un skill, avec ses
+  garde-fous (skill `travailler-en-mode-booste`, section 9).
 - Une décision importante se consigne selon la rubrique « Documentation du projet ».
 - Relire de préférence dans une nouvelle conversation, pas dans celle qui a écrit
   le code.
@@ -329,9 +368,10 @@ se propager une fois le plan validé.
 | Écrire du TypeScript ou du React (module interface) | `ecrire-du-typescript` |
 | Vérifier un écran dans un vrai navigateur, avant la PR (module interface) | `verifier-dans-l-application` |
 | Revoir des ressources repérées en veille, ou un outil vu en ligne (module veille) | `revue-des-ressources` |
+| Enchaîner les PR d'un plan validé, sans accord à chaque PR (module mode boosté, branches `boost/`) | `travailler-en-mode-booste` |
+| Avancer seul sur un plan validé en avancée express, décisions consignées au journal (module mode boosté ; d'office en mode boosté) | `avancer-en-express` |
 
-<à adapter : retirer les lignes des modules absents, et ajouter une ligne par skill
-des autres modules installés (mode boosté : `travailler-en-mode-booste`).>
+<à adapter : retirer les lignes des modules absents.>
 
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.
