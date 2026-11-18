@@ -7,6 +7,11 @@ connexion et les comptes. Complète `docs/plan-et-decisions.md`.
 sur une fonctionnalité, les rôles, la connexion ou les comptes, avec sa date et sa
 raison.
 
+Une décision s'écrit avec son contexte, la décision, ses conséquences et sa date.
+Une question que seul le responsable métier peut trancher ne se décide pas ici :
+elle va dans `docs/points-a-valider.md`, et sa réponse est reportée ici une fois
+reçue.
+
 Dernière mise à jour : JJ/MM/AAAA.
 
 ## Utilisateurs, rôles et visibilité

@@ -6,14 +6,22 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 13/11/2026.
+Dernière mise à jour : 17/11/2026.
 
 ## À savoir avant de lire
 
-- **Statut.** Ces pratiques reflètent l'état du projet d'origine au 12/11/2026. Une
-  seule de ses pull requests avait été fusionnée : la plupart de ces pratiques n'ont
-  **pas encore été relues par un autre membre de l'équipe**. À considérer comme une
-  base solide, mais pas encore éprouvée par une relecture humaine.
+- **Statut.** Ces pratiques reflètent l'état du projet d'origine au 17/11/2026
+  (`INVENTAIRE.md`, section 1). Une seule de ses pull requests avait été fusionnée :
+  la plupart de ces pratiques n'ont **pas encore été relues par un autre membre de
+  l'équipe**. À considérer comme une base solide, mais pas encore éprouvée par une
+  relecture humaine.
+- **Mise à jour en trois lots.** Ce catalogue est à jour pour le tronc commun
+  (lot 1). Les pratiques du backend et de l'interface (lot 2), puis des modules à la
+  carte et des garde-fous (lot 3), sont marquées « à venir » là où elles manquent.
+- **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
+  prennent à la carte : backend, interface, plusieurs entreprises clientes, données
+  personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
+  existant, garde-fous de Claude Code, mode boosté, veille (`LISEZMOI.md`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -24,10 +32,14 @@ Dernière mise à jour : 13/11/2026.
   - *Skill* : procédure écrite pour Claude Code, rangée dans `.claude/skills/`, qu'il
     suit quand la situation se présente.
   - *Locataire* : une entreprise cliente parmi plusieurs dans une même
-    installation (dans le projet d'origine, un cabinet). Les pratiques marquées
+    installation. Les pratiques marquées
     « multi-locataire » ne servent que si le nouveau projet a ce besoin.
   - *CI* (intégration continue) : vérifications lancées automatiquement par GitHub à
     chaque pull request.
+  - *Responsable métier* : la personne qui connaît le métier des utilisateurs et
+    tranche les questions métier et réglementaires.
+  - *Sous-agent* : un agent que Claude lance pour une tâche précise ; il ne sait que
+    ce que Claude lui écrit, et rend un rapport.
 
 ## Par où commencer dans un nouveau projet
 
@@ -37,7 +49,10 @@ Dernière mise à jour : 13/11/2026.
 3. Les quatre skills les plus utiles : préparer une modification, corriger un bug,
    écrire des tests, préparer la PR (sections 1, 4 et 6).
 4. Les documents de base : point d'entrée avec index, page d'accueil, questions
-   ouvertes, journal des problèmes, listes de contrôle par phase (sections 2 et 10).
+   ouvertes, points à valider, journal des problèmes, listes de contrôle par phase
+   (sections 2 et 10).
+5. Le guide des demandes et des réponses (`docs/guide-prompting.md`) : c'est lui
+   qui fixe la forme de chaque échange avec Claude (section 1).
 
 ---
 
@@ -80,10 +95,12 @@ Dernière mise à jour : 13/11/2026.
   code, type, règle de lint, CI, test) plutôt qu'une phrase de plus dans
   `CLAUDE.md`. Claude propose la leçon sans l'appliquer seul. (`CLAUDE.md`)
 - **Relire dans une nouvelle conversation**, pas dans celle qui a écrit le code :
-  regard neuf. (`CLAUDE.md`, skill `relire-une-pr`)
+  regard neuf. À défaut, dans un sous-agent de relecture indépendante, à effort
+  élevé, qui ne partage pas le point de vue de la conversation. (`CLAUDE.md`, skill
+  `relire-une-pr`, `docs/guide-prompting.md`)
 - **Une ligne rouge produit écrite dans `CLAUDE.md`**, avec la consigne : « si une
   demande semble aller dans ce sens, arrête-toi et signale-le ». Dans le projet
-  d'origine : jamais de recommandation d'investissement personnalisée.
+  d'origine : jamais de conseil personnalisé à la place du professionnel.
   (`CLAUDE.md`, « Ligne rouge produit »)
 - **Des règles que Claude lit lui-même**, sous une forme durable : `CLAUDE.md` court,
   skills dans `.claude/skills/`, listes de contrôle par phase, plutôt que des notes
@@ -102,7 +119,56 @@ Dernière mise à jour : 13/11/2026.
     expliqué pour un débutant ; résumé direct pour quelqu'un d'à l'aise ;
   - proposer une seule prochaine action, et au plus trois documents à lire.
 - **Des explications simples** : termes techniques définis en une phrase, tableaux
-  courts, une seule décision demandée à la fois.
+  courts.
+
+### Répondre à Claude, et ce que Claude met dans chaque réponse
+
+Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
+
+- **Une ligne en italique en tête de réponse** dit comment le message a été lu (ce
+  qui est tranché, ce qui est une question, s'il y a un accord pour commencer), dès
+  qu'il traite plusieurs points ou contient une décision.
+- **Un modèle de réponse Q1, Q2…** dès que la réponse attend une réponse : vide tout
+  en haut, rempli avec les propositions de Claude tout en bas, chacun dans un bloc
+  à copier, une ligne vide entre les questions. Les étiquettes repartent de Q1 à
+  chaque réponse. Le membre copie le bloc du bas, le corrige et l'envoie.
+- **La prochaine étape est toujours proposée**, comme une question du modèle, même
+  quand la tâche est finie. Dans l'application de bureau, un bouton « Go, tout le
+  bloc » valide toutes les propositions d'un clic.
+- **Côté membre** : répondre par étiquette, numéroter ses propres points (1), 2)…),
+  dire si c'est une question, une décision ou une instruction, donner l'ordre et les
+  limites. C'est ce qui aide le plus Claude.
+- **Une grille d'effort à quatre niveaux** (faible, moyen, élevé, extra), avec des
+  exemples de tâches. L'effort entre crochets ne figure que sur une ligne qui confie
+  un travail ailleurs (sous-agent, autre conversation) ; l'effort conseillé pour la
+  session s'écrit sous le bloc, jamais dedans.
+
+### Conversations, sous-agents et coût
+
+- **Une conversation par sujet ou par PR**, titrée « PR #N : sujet » ; une nouvelle
+  conversation au-delà d'environ 200 000 jetons de contexte.
+  (`docs/guide-prompting.md`, skill `preparer-la-pr`)
+- **Sous-agent, session liée ou nouvelle conversation** : un morceau de la tâche en
+  cours part en sous-agent ; un autre sujet s'ouvre dans une nouvelle conversation ;
+  une session liée est réservée à deux gros travaux sans fichier en commun, chacune
+  dans son propre dossier de travail.
+- **Sous-agents** : le critère est le volume de lecture, pas l'effort. Jamais pour
+  écrire le code d'une fonctionnalité ni pour ce qui demande tout le contexte ; une
+  recherche pure part sur un modèle moins cher ; une relecture indépendante part à
+  effort élevé ; jamais deux sous-agents sur les mêmes fichiers.
+- **Le rapport d'un sous-agent est vérifié avant usage** et se termine par ses
+  preuves (commandes, fichiers lus, extraits). Les sous-agents lancés sont listés en
+  fin de réponse. Leur consigne est archivée : ni donnée réelle ni secret dedans.
+- **Un registre des erreurs de méthode constatées** : date, erreur, ce qu'il fallait
+  faire. À la deuxième de la même famille, un contrôle automatique.
+  (`docs/guide-prompting.md`, « Erreurs de Claude constatées »)
+- **Un chiffre affirmé se vérifie à sa source** : lire la colonne qui répond à la
+  question posée (un coût n'est pas un nombre de jetons), citer le fichier et la
+  colonne. Une répartition couvre tout, et la somme de ses parts égale le total.
+- **Ouvrir chaque session dans le dépôt** : ailleurs, ni les règles, ni les skills,
+  ni les hooks ne sont chargés.
+- **Aucune PR depuis une branche au nom automatique** : la renommer dès le début, au
+  nom de la future PR.
 
 ## 2. Documentation et décisions
 
@@ -116,29 +182,52 @@ Dernière mise à jour : 13/11/2026.
 - **Les questions pas encore tranchées** ont leur document (sujet, avec qui, notes),
   et en sortent une fois tranchées, leur décision allant dans le document concerné.
   (`docs/questions-ouvertes.md`)
+- **Les points à valider par le responsable métier** ont leur propre document
+  (`docs/points-a-valider.md`) : un numéro par question, jamais réutilisé, avec le
+  constat et une proposition. La proposition s'applique en attendant la réponse à
+  trois conditions : le code est isolé et marqué `# EN ATTENTE <numéro>` ; un
+  tableau dit ce qu'une autre réponse changerait ; la PR le signale. On s'arrête si
+  la proposition touche une obligation réglementaire.
+- **Une décision d'outil maison** (script, hook, contrôle) s'écrit comme les autres :
+  contexte, décision, évaluation avec la grille, conséquences, « écarté, pourquoi »,
+  et « non vérifié à la date de la décision ». (`docs/outils.md`)
 - **Ce qui est remis à plus tard** va dans la liste de contrôle de l'étape concernée,
   jamais seulement dans une description de PR ou une conversation. (`CLAUDE.md`)
-- **Une page d'accueil** (`docs/bienvenue.md`) qui décrit l'état du projet *une fois
-  la PR fusionnée* : chaque PR importante y ajoute son entrée (ce qu'on peut
-  désormais faire ou doit respecter, et les actions à faire après avoir récupéré le
-  code). Son mode d'emploi est en commentaire, invisible à l'affichage, en tête du
-  fichier. Moins de cinq minutes de lecture.
+- **Une page d'accueil courte** (`docs/bienvenue.md`) qui décrit l'état du projet
+  *une fois la PR fusionnée*. Chaque PR importante y ajoute une seule ligne, avec le
+  lien vers la PR : jamais de récit, le détail est dans la PR et les documents. La
+  clôture d'une étape résume ses PR en une ligne et vide la liste « Depuis la
+  dernière étape close ». Environ 1 000 mots au plus : la règle « cinq minutes de
+  lecture » n'était pas tenue dans le projet d'origine tant qu'elle n'était pas
+  chiffrée. Son mode d'emploi est en commentaire, en tête du fichier.
+- **La ligne de la page d'accueil s'écrit à l'ouverture de la PR**, avec son vrai
+  numéro : écrite plus tôt, elle n'a pas de numéro, et fait un conflit dès qu'une
+  branche est reposée.
+- **Un seul accord couvre toute la publication** : l'envoi, l'ouverture de la PR, le
+  renommage de la conversation, l'archive, les jetons, la ligne de la page d'accueil
+  et le second envoi. (skill `preparer-la-pr`, « Publication »)
 - **Un journal des problèmes** (`docs/journal-des-problemes.md`) :
   - critère d'entrée : la complexité du diagnostic, pas la gravité (plusieurs pistes
     essayées, une première explication fausse, ou cause inconnue) ;
-  - format : titre, date, statut (résolu, contourné, ouvert), symptôme, contexte,
-    pistes écartées avec leur preuve, cause (vérifié ou déduit), parade, comment le
-    reconnaître, conversation d'origine ;
+  - format : titre, date, statut (résolu, contourné, cause incertaine, ouvert),
+    symptôme, contexte, pistes écartées avec leur preuve, cause (vérifié ou
+    déduit), parade, comment le reconnaître, conversation d'origine ;
+  - une explication contredite plus tard reste dans l'entrée, avec sa contre-preuve
+    dans une mise à jour datée ; un problème qui revient appelle un contrôle
+    automatique ;
   - Claude propose l'entrée à la fin du diagnostic ; la règle durable qui en découle
     va dans le document thématique, qui renvoie à l'entrée ;
   - le chercher avant de diagnostiquer : le problème est peut-être déjà connu.
 - **Une date « Dernière mise à jour »** sur chaque document, actualisée à chaque
   modification.
+- **Les suites non traitées d'une revue** deviennent des cases datées de la liste de
+  l'étape concernée, avec leur origine. (`docs/listes-de-controle.md`)
 - **Des archives non normatives** (`docs/archives/`) : jamais utilisées comme
   référence. `.claude/settings.json` interdit à Claude de les lire (`deny`), ou lui
-  fait demander l'autorisation (`ask`).
+  fait demander l'autorisation (`ask`) ; un fichier `.rgignore` les écarte aussi des
+  recherches, qui y descendaient malgré les permissions (lot 3).
 - **Archiver les conversations avec Claude Code** dans le dépôt, en version lisible,
-  à chaque PR, pour les membres qui le choisissent : ce sont la source des décisions
+  à l'ouverture de chaque PR, pour les membres qui le choisissent : ce sont la source des décisions
   (skill `archiver-les-conversations`) :
   - un script exporte messages et réponses, sans résultats de commandes ni contenu
     de fichiers ;
@@ -149,8 +238,9 @@ Dernière mise à jour : 13/11/2026.
   - avant le commit : recherche de secrets (gitleaks), de données personnelles (noms
     propres montrés au membre), taille de moins de 500 Ko ;
   - commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
-- **Compter les jetons Claude Code** de chaque membre à chaque PR (même skill,
-  section 5) : un fichier CSV par membre, avec le prix de chaque jour relevé sur la
+- **Compter les jetons Claude Code** de chaque membre à l'ouverture de chaque PR
+  (même skill, section 5 ; répartition par branche à venir au lot 3) : un fichier
+  CSV par membre, avec le prix de chaque jour relevé sur la
   page officielle des tarifs et daté (un changement de prix s'ajoute en nouvelle
   ligne). Réglage personnel conseillé : `"cleanupPeriodDays": 3650` dans
   `~/.claude/settings.json`, pour garder l'historique sur le poste.
@@ -164,19 +254,32 @@ Dernière mise à jour : 13/11/2026.
 ## 3. Git et pull requests
 
 - **Jamais de commit sur `main`.** Hook `no-commit-to-branch` en attendant une
-  protection côté GitHub (payante sur un dépôt privé). (`docs/guide-git.md`)
+  protection côté GitHub (payante sur un dépôt privé). Ce hook n'empêche pas un
+  envoi direct vers `main` : un hook Git `pre-push` le refuse aux humains, et un
+  hook de Claude Code le refuse à Claude, avec les fusions (lot 3).
+  (`docs/guide-git.md`, `docs/securite.md`)
 - **Une branche par tâche**, préfixée `feat/`, `fix/`, `docs/`, `chore/`, `test/`,
   `refactor/`. Messages de commit au format `type(portée): ajoute …`.
-  Noms de branches et de fichiers : minuscules, tirets, sans accents ni espaces.
+  Noms de branches et de fichiers : minuscules, tirets, sans accents ni espaces,
+  et jamais de donnée personnelle dans un nom de branche.
 - **Une PR = un sujet** ; plusieurs petites PR plutôt qu'une grosse ; des commits
   petits et ciblés, à chaque étape qui fonctionne.
 - **`git add` fichier par fichier**, `git status` avant chaque commit pour repérer
   un `.env` ou une archive.
 - **Relire soi-même ce que Claude a écrit** (`git diff`), puis lancer l'application
   et tester à la main. Des tests qui passent ne remplacent pas une relecture.
-- **Toute fusion passe par une PR relue par un autre membre.** Une relecture par IA
-  complète la relecture humaine, elle ne la remplace pas. Claude ne fusionne jamais
-  et n'active jamais la fusion automatique. (`CLAUDE.md`, « Interdits »)
+- **Toute fusion passe par une PR.** Qui relit quoi et qui fusionne se décide par
+  équipe, par écrit : la relecture par un autre membre est la règle par défaut ; un
+  membre qui en a les compétences peut relire lui-même ses PR, dans leur ensemble.
+  Une relecture par IA complète la relecture humaine, elle ne la remplace pas.
+  Claude ne fusionne jamais et n'active jamais la fusion automatique.
+  (`docs/guide-git.md`, « Faire relire » ; `CLAUDE.md`, « Interdits »)
+- **Le relecteur fait un premier filtre métier** avant le responsable métier : un
+  doute qu'il ne peut pas trancher devient un point à valider.
+- **Une correction va dans la PR tant qu'elle n'est pas fusionnée** (une PR = un
+  sujet) ; une fois le code dans `main`, une nouvelle PR `fix/`.
+- **Une PR pas prête porte « [WIP] »** ; la CI est verte avant de demander la
+  relecture.
 - **Fusionner en « Squash and merge »** (GitHub propose autre chose par défaut),
   supprimer la branche, et prévenir l'équipe si une action est nécessaire (nouvelle
   variable d'environnement, dépendance, migration).
@@ -185,9 +288,10 @@ Dernière mise à jour : 13/11/2026.
 - **PR empilées** (une branche qui part d'une autre pas encore fusionnée) : utiles
   pour avancer sans attendre une relecture, mais à fusionner dans l'ordre, chacune
   reposée sur `main` après la fusion de la précédente
-  (`git rebase --onto origin/main <précédente> <suivante>`). Une correction demandée
-  en bas de la pile se répercute sur toutes les suivantes : plus la pile est haute,
-  plus elle coûte. (`docs/guide-git.md`, « PR empilées »)
+  (`git rebase --onto origin/main <précédente> <suivante>`). Une correction va dans
+  sa PR, puis la pile au-dessus est reposée : plus la pile est haute, plus elle
+  coûte. Le détail (partir du haut de la pile, contrôle automatique) arrive avec le
+  module « PR empilées », au lot 3. (`docs/guide-git.md`, « PR empilées »)
 - **`git bisect`** pour retrouver le commit fautif, automatisé avec un test
   (`git bisect run pytest …`).
 - **Un tableau « En cas de problème »** dans le guide Git : commit sur `main`,
@@ -198,7 +302,9 @@ Dernière mise à jour : 13/11/2026.
   « Pour relire cette PR avec Claude Code », Pourquoi, Ce qui change, Ce qui est
   touché, Choix, Ce qui peut casser, Scénarios de vérification (chacun avec sa
   preuve), Raccourcis, Non vérifié / risques, Points d'attention pour le relecteur.
-  Une rubrique sans objet n'est jamais supprimée : « sans objet », et pourquoi.
+  Une rubrique sans objet n'est jamais supprimée : « sans objet », et pourquoi. Une
+  case sans objet est cochée, avec sa raison : une case vide veut dire « pas encore
+  vérifié ».
 - **La rubrique « Pour relire cette PR avec Claude Code »** donne au relecteur les
   commandes, le fichier ou le commit par où commencer, et ce que lui seul peut
   vérifier.
@@ -218,6 +324,9 @@ Dernière mise à jour : 13/11/2026.
      données personnelles) ;
   5. corrections de sécurité, chacune prouvée par un test qui échoue avant elle.
      Jamais de `/simplify` après : il pourrait retirer une protection.
+- **Dire où l'on en est avant de lancer une revue** : la dernière étape faite ou
+  écartée, et la prochaine. Le modèle de PR reprend les trois revues en trois cases,
+  dans l'ordre, la sécurité en dernier : le relecteur voit l'ordre suivi.
 - **Pourquoi cet ordre** : une revue faite avant une étape qui modifie le code serait
   à refaire. Une revue de sécurité a coûté environ 100 000 jetons : on ne la fait
   qu'une fois.
@@ -233,9 +342,12 @@ Dernière mise à jour : 13/11/2026.
   (par exemple un commit « ESSAI CI » puis son annulation). Une vérification qui n'a
   jamais échoué n'est pas prouvée.
 - **Contrôles avant la description** : raccourcis ajoutés, liste de contrôle de
-  l'étape, une PR = un sujet, décisions consignées, page d'accueil à jour, archives
-  et jetons en commits séparés.
-- **Rien n'est poussé ni ouvert sans accord explicite.**
+  l'étape, une PR = un sujet, décisions consignées, texte de la page d'accueil
+  préparé.
+- **Rien n'est poussé ni ouvert sans accord explicite** (seule exception : le mode
+  boosté, sur un plan écrit et validé, au lot 3). **À l'ouverture de la PR**, après
+  l'envoi et sous le même accord : archive des conversations, jetons et ligne de la
+  page d'accueil, chacun dans son commit, avec le vrai numéro de la PR.
 - **Relire une PR** (skill `relire-une-pr`) :
   - lire la description, le diff complet par rapport à la branche de base, le code
     autour ;
@@ -311,6 +423,9 @@ Dernière mise à jour : 13/11/2026.
 
 ## 6. Tests
 
+Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
+(Vitest pour les fonctions, Playwright pour les écrans) arrivent au lot 2.
+
 - **Tester ce que fait le code, pas comment il le fait.** Deux questions : si le
   résultat devenait faux, le test échouerait-il ? Si l'on réorganisait l'intérieur
   sans changer le résultat, passerait-il encore ? Il faut « oui » aux deux.
@@ -373,7 +488,7 @@ Dernière mise à jour : 13/11/2026.
 - **Aucun secret dans le code.** Secrets dans `.env` (ignoré par Git), documentés
   sans valeur dans `.env.example`. Un secret absent fait refuser le démarrage, jamais
   de valeur par défaut (fonctions `require_env`, `require_bool_env`…).
-- **Ne jamais journaliser de donnée personnelle** (nom, IBAN, patrimoine, revenus…).
+- **Ne jamais journaliser de donnée personnelle** (nom, email, IBAN, revenus…).
 - **ORM** ; SQL brut seulement paramétré, jamais par concaténation.
 - **Toute écriture en plusieurs étapes dans une transaction** (`transaction.atomic()`).
 - **Verrouillage optimiste** sur une fiche modifiable par plusieurs personnes : un
@@ -391,7 +506,12 @@ Dernière mise à jour : 13/11/2026.
 - **Un document « sécurité »** (`docs/securite.md`) : mesures en place (tableau
   domaine / mesure / vérifiée par quel test), risques connus, incidents en cours et
   clos, conduite à tenir. Un incident (secret exposé, accès suspect, fuite) s'y
-  inscrit aussitôt, sans jamais la valeur du secret.
+  inscrit aussitôt, sans jamais la valeur du secret. Les risques connus tiennent en
+  un tableau « risque / ce qui pourrait arriver / conduite à tenir » ; un risque
+  accepté porte sa date, son décideur et la condition qui le ferait revoir.
+- **Dire ce qu'un garde-fou ne couvre pas** : la liste de ce qui reste ouvert vaut
+  mieux qu'une protection crue complète. Un hook protège des erreurs, pas d'une
+  fraude.
 - **Un document « conformité »** séparé (`docs/conformite.md`) pour les obligations
   légales ; quand la loi impose une mesure, l'obligation est décrite là, sa mise en
   œuvre technique dans le document sécurité, chacun renvoyant à l'autre.
@@ -452,8 +572,8 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
   ne lit ni ne modifie une donnée du locataire B.
 - **Hors de portée : 404, jamais 403** (403 révélerait que la donnée existe).
 - **Dans un locataire, un seul service décide qui voit quoi** (par exemple :
-  administrateur, tout ; conseiller, ses clients ; assistant, ceux des conseillers
-  qu'il assiste). Écrans, recherche, exports, notifications et documents l'appellent
+  administrateur, tout ; utilisateur, ce qui lui est confié ; assistant, ce qui
+  est confié aux personnes qu'il assiste). Écrans, recherche, exports, notifications et documents l'appellent
   tous, et chaque endpoint a ses tests par rôle.
 
 ## 8. Données et migrations
@@ -485,7 +605,9 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   (secrets), ruff (lint et formatage), fins de fichier, espaces en fin de ligne,
   YAML valide, fichiers de plus de 500 Ko bloqués. Le code repris en lecture seule
   est exclu des hooks qui corrigent. (`.pre-commit-config.yaml`)
-- **CI à chaque PR** (`.github/workflows/ci.yml`) :
+- **CI à chaque PR, un fichier par bloc** : `ci-socle.yml` (hooks, secrets, Semgrep),
+  puis un fichier par module (backend, interface, scripts des skills ; lots 2
+  et 3). Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
   - tous les hooks sur tout le dépôt, et gitleaks sur **tout l'historique** de toutes
     les branches (le hook du poste ne regarde que le commit en cours) ;
   - règles de sécurité de ruff (famille S), Semgrep (envoi de statistiques coupé) ;
@@ -508,6 +630,14 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
     privé : règle d'équipe, PR rouge, pas de fusion ;
   - un hook qui corrige tout seul fait échouer le job : lancer les hooks sur son
     poste, committer, pousser.
+- **Une fausse alerte du détecteur de secrets** : son empreinte dans un fichier
+  d'exceptions (`.gitleaksignore`), avec la raison dans la PR ; jamais le détecteur
+  désactivé.
+- **Une action GitHub se met à jour avec une empreinte vérifiée**
+  (`git ls-remote`), dans une PR `chore`.
+- **Des tests trop lents** : mesurer d'abord ; au quotidien, les tests concernés
+  sans couverture ; la suite complète avant la PR. (`docs/outils.md`, « Durée des
+  tests »)
 - **Dépendances** : versions figées (fichier de verrouillage `uv.lock`), seulement des
   versions publiées depuis au moins deux semaines (`exclude-newer` dans
   `pyproject.toml`), mises à jour à la main dans une PR `chore`.
@@ -516,8 +646,10 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   1. Qui le publie ?
   2. Licence compatible avec un usage commercial ?
   3. Quels fichiers lit-il, lesquels modifie-t-il ?
-  4. Lance-t-il des commandes, envoie-t-il des données à un tiers ?
-  5. Maintenance (une popularité affichée ne prouve rien).
+  4. Lance-t-il des commandes, envoie-t-il des données à un tiers (télémétrie
+     comprise) ?
+  5. Maintenance : nombre de mainteneurs, versions publiées dans l'année,
+     dépendances entraînées (une popularité affichée ne prouve rien).
   6. Doublon avec un outil présent ?
   7. Coût.
   8. Phases concernées.
@@ -526,6 +658,8 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   accord explicite. Un skill extérieur est lu puis recopié à la main seulement si sa
   licence le permet (avec licence, auteur, source, version) ; sinon on écrit le
   nôtre avec nos mots.
+- **Recopier quelques éléments avec leur licence** (des icônes, un composant) plutôt
+  qu'installer un paquet entier.
 - **Les outils intégrés à Claude Code d'abord** (`/code-review`, `/security-review`,
   `/simplify`), avant tout outil extérieur qui ferait la même chose.
 - **Petits fichiers de configuration utiles** :
@@ -600,6 +734,26 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 | Conversations brutes de Claude Code inutilisables dans le dépôt | 50 Mo par mois, des fichiers jusqu'à 17 Mo, illisibles : archiver une version lisible. Les conversations d'un même dépôt sont réparties entre le dossier principal et les copies de travail (worktrees) : l'export doit lire les deux, et ne garder que la copie la plus complète. |
 | Claude a annoncé un ordre de revues inversé | Il résumait le skill de mémoire : lire le skill avant d'en annoncer les étapes. |
 | Claude a poussé du code après une simple question | Règle « une question n'est pas un accord ». |
+| Une contre-preuve a écarté à tort la bonne explication | Une contre-preuve peut être fausse : vérifier que l'essai a bien atteint le contrôle visé. L'explication contredite reste dans le journal, avec sa contre-preuve. |
+| La page d'accueil « en cinq minutes » était devenue un long récit | Une règle sans chiffre ne tient pas : une ligne par PR, environ 1 000 mots au plus, liste vidée à chaque clôture d'étape. |
+| Une conclusion sur le coût tirée d'un nombre de jetons | Lire la colonne qui répond à la question, citer le fichier et la colonne. |
+
+### Leçons de l'audit des jetons
+
+Tirées de la mesure faite sur le projet d'origine (méthode : module « conversations
+et jetons », au lot 3). Les chiffres sont propres à ce projet ; l'ordre de grandeur
+se retrouve ailleurs.
+
+- **Le coût vient d'abord du contexte relu, puis de son écriture dans le cache**,
+  loin devant la sortie : des conversations courtes sont le premier levier.
+- **Reprendre une conversation après une pause réécrit tout le cache** : pour une
+  petite tâche, ouvrir une nouvelle conversation.
+- **Raccourcir les instructions n'est pas un levier** : la part fixe du contexte
+  pèse bien plus qu'elles.
+- **Ce que Claude écrit ou lit reste dans le contexte** et se repaie à chaque
+  requête.
+- **Les discussions de règles dans de longues conversations coûtent cher** : les
+  mener dans une conversation à part.
 
 ## 12. Ce qui n'est pas repris ici
 

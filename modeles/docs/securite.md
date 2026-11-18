@@ -51,6 +51,11 @@ le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
 |---|---|---|
 | <à adapter : risques relevés par les revues de sécurité, sous le seuil d'une correction> | | |
 
+Un risque accepté s'écrit avec sa date, son décideur, la raison, et la condition qui
+le ferait revoir (« à revoir si un poste devient partagé »). Une mesure ou un
+garde-fou dit toujours ce qu'il ne couvre pas : la liste de ce qui reste ouvert vaut
+mieux qu'une protection crue complète.
+
 ## Mesures à mettre en place avant le premier client
 
 - OWASP Top 10, chiffrement, sauvegardes testées, analyse des dépendances et du code
@@ -66,6 +71,13 @@ le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
   et une recherche de données personnelles avant chaque commit (skill
   `archiver-les-conversations`). Pistes : interdire à Claude de lire les `.env`,
   chiffrer les disques des postes.
+- **Envois vers `main`.** Le hook local `no-commit-to-branch` empêche de committer
+  sur `main`, pas d'y envoyer une autre branche (`git push origin feat/x:main`), et
+  le plan gratuit de GitHub ne protège pas `main` sur un dépôt privé. Protections :
+  un hook Git `pre-push` sur chaque poste pour les envois des humains ; pour
+  Claude, le module « garde-fous de Claude Code », qui ne voit que les commandes de
+  Claude ; la règle GitHub dès que le plan le permet. Ces hooks protègent des
+  erreurs, pas d'une fraude. <à adapter : ce qui est en place, et depuis quand.>
 - **Données client** : la règle « aucune donnée client dans une conversation avec une
   IA » (`CLAUDE.md`) protège aussi les archives de conversations.
 

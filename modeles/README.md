@@ -1,0 +1,93 @@
+# <à adapter : nom du projet>
+
+<à adapter : en deux phrases, ce que fait le logiciel et pour qui.>
+
+Les règles du projet (architecture, sécurité, conventions) sont décrites dans
+[CLAUDE.md](CLAUDE.md). À lire avant toute contribution.
+
+## Documentation
+
+- [docs/bienvenue.md](docs/bienvenue.md) : à lire en premier, en arrivant sur le projet
+  (cinq minutes).
+- [docs/plan-et-decisions.md](docs/plan-et-decisions.md) : point d'entrée. Le projet,
+  la feuille de route et l'index de tous les documents, avec le moment où lire chacun.
+- [docs/guide-git.md](docs/guide-git.md) : procédure Git de l'équipe, pas à pas.
+- [docs/listes-de-controle.md](docs/listes-de-controle.md) : ce qui doit être vrai à
+  chaque étape du projet.
+- `.claude/skills/` : procédures de travail que Claude Code suit de lui-même
+  (préparer une modification, corriger un bug, préparer une PR…).
+- `docs/archives/` : documents historiques, non normatifs.
+
+## Installation du poste
+
+À faire une fois, à l'arrivée dans l'équipe. <à adapter : le système des postes ;
+les commandes ci-dessous sont celles de Windows.>
+
+1. **Compte GitHub** : créer un compte sur github.com et activer la double
+   authentification (obligatoire pour tous les membres).
+2. **Rejoindre l'organisation** via le lien d'invitation envoyé par l'équipe.
+3. **Installer les outils** :
+   - [Git](https://git-scm.com/download/win) et [VS Code](https://code.visualstudio.com/) ;
+   - <à adapter : les outils du projet, chacun avec sa version exacte et l'endroit
+     du dépôt qui la fixe (Python, Docker Desktop, Node.js…)> ;
+   - GitHub CLI, puis s'y connecter :
+
+     ```powershell
+     winget install --id GitHub.cli
+     gh auth login
+     ```
+
+4. **Cloner le dépôt** dans VS Code : panneau *Source Control* → *Clone Repository*
+   → *Clone from GitHub*.
+5. **Installer Claude Code**, dans le terminal de VS Code (PowerShell) :
+
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+   Ouvrir chaque conversation dans le dossier du dépôt : ailleurs, ni `CLAUDE.md`
+   ni les skills ne sont chargés.
+6. Suivre ensuite « Démarrage en local » ci-dessous : l'étape 2 installe pre-commit.
+
+## Démarrage en local
+
+### 1. Configurer les variables d'environnement
+
+```bash
+cp .env.example .env
+```
+
+Renseigner chaque valeur de `.env` (chaque variable est documentée dans
+`.env.example`). Pour générer un mot de passe :
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Le fichier `.env` ne doit jamais être committé (il est ignoré par Git).
+
+### 2. Activer les vérifications automatiques avant commit
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+À chaque `git commit`, pre-commit bloque les commits sur `main`, recherche les
+secrets (gitleaks) et contrôle les fichiers. Le premier commit est lent : les outils
+sont téléchargés une fois.
+
+### 3. Démarrer l'application
+
+<à adapter : les commandes, dans l'ordre, avec ce qu'on doit voir à chaque étape
+(base de données, migrations, serveur, interface), puis les commandes utiles
+(journaux, arrêt, remise à zéro des données locales).>
+
+## Contribuer
+
+- Ne jamais committer sur `main` : une branche par tâche
+  (`feat/...`, `fix/...`, `chore/...`, `docs/...`).
+- Messages de commit en <à adapter : langue> : `feat(reports): ajoute l'export PDF`.
+- Toute fusion dans `main` passe par une pull request, décrite avec le modèle du
+  dépôt (scénarios de vérification, choix, risques). Qui relit et qui fusionne :
+  `docs/guide-git.md`, « Faire relire ».

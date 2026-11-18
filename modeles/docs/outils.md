@@ -91,7 +91,36 @@ Dernière mise à jour : JJ/MM/AAAA.
 | Un hook qui corrige tout seul (ruff, fin de fichier, espaces) fait échouer le job | CI rouge pour un correctif trivial | Sur son poste : `pre-commit run --all-files`, committer, pousser ; puis `pre-commit install` si ce n'était pas fait. |
 | `pre-commit run --all-files` ne voit que les fichiers déjà suivis par Git | Un fichier neuf échappe aux hooks lancés à la main | `pre-commit run --files <fichiers>` pour les nouveaux fichiers. |
 | Semgrep lancé en local dans Docker sous Windows peut ne jamais finir : il parcourt tout le dossier partagé, environnements `.venv` compris | Commande sans fin, conteneur qui continue de tourner | Masquer chaque `.venv` au conteneur (`-v /src/<dossier>/.venv`) ; toujours `--rm` et `--name` ; vérifier à la fin qu'aucun conteneur ne reste. |
+| pre-commit et Semgrep sont installés par `pip` en version figée, sans vérification d'empreinte | Un paquet falsifié publié sous ce numéro de version serait installé | Risque faible : PyPI interdit de republier un numéro de version. À durcir avec un fichier de verrouillage quand le projet en a un. |
 | Versions figées, sans mise à jour automatique | Les corrections de failles des nouvelles versions ne nous profitent pas | Mise à jour manuelle dans une PR `chore`, version publiée depuis au moins deux semaines ; pour une action GitHub, empreinte vérifiée avec `git ls-remote`. |
+
+### Durée des tests
+
+À consulter quand les tests deviennent trop lents. Rien ne se décide avant d'avoir
+mesuré : une cause déduite de la lecture du code n'est pas une cause mesurée.
+
+Causes fréquentes (constatées dans le projet d'origine, à vérifier dans le sien) :
+
+| Cause | Pourquoi elle coûte |
+|---|---|
+| Une vraie connexion par l'API dans beaucoup de tests | La vérification d'un mot de passe est un calcul volontairement lent. |
+| Un jeu de données fictif complet créé pour chaque test | Des dizaines d'écritures, deux fois pour un test d'isolation. |
+| Couverture toujours mesurée | De l'ordre de 20 à 30 % de temps en plus. |
+| Un seul processus ; base dans Docker sous Windows | Tests l'un après l'autre ; chaque requête traverse la machine virtuelle de Docker. |
+
+Pistes, de la plus simple à la plus lourde :
+
+1. **Mesurer d'abord** : `pytest --durations=25 --no-cov` liste les 25 tests les
+   plus lents et dit quelle cause pèse vraiment.
+2. **Au quotidien** : ne lancer que les tests concernés, sans couverture ; la suite
+   complète avant la PR, et la CI la relance. Aucun changement de code.
+3. **Connexion sans mot de passe** dans les tests qui ne portent pas sur la
+   connexion (`force_login` de Django), après avoir vérifié que la connexion du
+   projet ne fait rien de plus que celle de Django.
+4. **Tests en parallèle** : gain important, mais nouvelle dépendance à évaluer avec
+   la grille ci-dessous.
+
+<à adapter : la durée mesurée, la date de la mesure et la décision prise.>
 
 ## Cycle de travail
 
@@ -108,10 +137,14 @@ présente le résultat ; rien n'est installé sans accord explicite.
 1. **Qui le publie ?** Dépôt officiel de l'éditeur annoncé ? Auteur identifiable ?
 2. **Licence** compatible avec un usage commercial ?
 3. **Ce qu'il fait concrètement** : quels fichiers lit-il, lesquels modifie-t-il ?
-4. **Exécution et réseau** : lance-t-il des commandes ? Envoie-t-il des données à un
-   service tiers ? Lesquelles ?
-5. **Maintenance** : activité récente, contributeurs, problèmes signalés. Une
-   popularité affichée (étoiles GitHub) ne prouve rien.
+4. **Exécution et réseau** : lance-t-il des commandes ou un script d'installation ?
+   Envoie-t-il des données à un service tiers (télémétrie comprise, souvent
+   activée par défaut) ? Lesquelles ?
+5. **Maintenance** : activité récente, problèmes signalés, et trois chiffres à
+   relever : le nombre de mainteneurs (un seul est un risque), le nombre de
+   versions publiées dans l'année (très élevé : mises à jour sans fin ; nul :
+   projet à l'arrêt), le nombre de dépendances qu'il entraîne. Une popularité
+   affichée (étoiles GitHub) ne prouve rien.
 6. **Doublon** : fait-il mieux qu'un outil déjà présent ?
 7. **Coût.**
 8. **Étapes concernées**, jusqu'au déploiement.
@@ -121,11 +154,27 @@ présente le résultat ; rien n'est installé sans accord explicite.
 Règles d'installation :
 
 - Jamais un ensemble d'outils en bloc : on ne reprend que l'élément utile.
-- Version figée, sans mise à jour automatique.
+- Version figée, sans mise à jour automatique. Le tableau note la version et sa
+  date de publication.
+- Pour quelques éléments seulement (des icônes, un composant), les recopier dans le
+  dépôt avec leur licence, leur auteur et leur version plutôt qu'installer le
+  paquet entier.
 - Skills : format Agent Skills (dossier `.claude/skills/`). Un skill extérieur est
   lu, puis recopié à la main, seulement si sa licence le permet (MIT, Apache-2.0…),
   avec son fichier de licence, son auteur, sa source et sa version. Sans licence ou
   avec une licence restrictive, on écrit le nôtre avec nos mots.
+
+## Décider d'un outil maison
+
+Un outil écrit par l'équipe (script d'un skill, hook, contrôle de la CI) se décide
+comme une dépendance, dans une section datée de ce document, sous cette forme :
+
+- **Contexte** : le problème constaté, avec un exemple daté.
+- **Décision** : ce que fait l'outil, quand il se lance, ce qu'il lit et écrit.
+- **Évaluation** : la grille ci-dessus, point par point.
+- **Conséquences** : ce qui change pour l'équipe, ce que l'outil ne couvre pas.
+- **Écarté, pourquoi** : les autres solutions envisagées, une ligne chacune.
+- **Non vérifié à la date de la décision** : ce qui reste supposé, à lever plus tard.
 
 ## Outils retenus et écartés
 

@@ -16,6 +16,12 @@ Dernière mise à jour : JJ/MM/AAAA.
 - À chaque clôture, lister les raccourcis prévus pour l'étape suivante :
   `git grep -n "RACCOURCI (avant <étape>)" -- ':!docs/archives'` (les conversations
   archivées citent le marqueur sans être du code). Chacun est traité ou repoussé.
+- Les suites d'une revue (sécurité, structure, relecture) qui ne sont pas traitées
+  dans la PR deviennent des cases de l'étape concernée, datées, avec leur origine :
+  « (revue de sécurité de la PR « Connexion », JJ/MM/AAAA) ». Rien ne reste
+  seulement dans le rapport de la revue.
+- Une répétition tolérée devient une case : « factoriser au troisième usage », avec
+  les deux endroits déjà écrits. Au troisième, la case est traitée.
 
 ## Mise en place
 

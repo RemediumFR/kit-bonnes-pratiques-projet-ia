@@ -1,3 +1,9 @@
+# ANCIEN FICHIER UNIQUE, en cours de découpage (un fichier par bloc).
+# Les jobs pre-commit et semgrep sont repris dans ci-socle.yml : ne pas
+# installer les deux fichiers ensemble, ces deux jobs tourneraient deux fois.
+# Les jobs skills et backend restent ici en attendant ci-skills.yml et
+# ci-backend.yml ; ce fichier sera alors supprimé (INVENTAIRE.md du kit).
+#
 # Intégration continue : vérifications lancées par GitHub à chaque PR.
 #
 # Chaque « job » tourne sur une machine Linux neuve, en parallèle des autres.

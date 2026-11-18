@@ -22,6 +22,15 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   deviennent des scénarios de vérification.
 - Ouvrir les documents de l'index utiles au sujet (décisions produit, architecture,
   sécurité...).
+- Toujours lire `docs/questions-ouvertes.md` et `docs/points-a-valider.md`.
+  Une question en attente qui touche la tâche est soit bloquante (s'arrêter et le
+  dire), soit appliquée en attendant selon sa proposition, isolée, marquée
+  `# EN ATTENTE <numéro>` et inscrite au tableau « Ce que le code applique en
+  attendant une réponse » (règle : `docs/points-a-valider.md`, « Mode d'emploi »).
+- Avant de proposer la branche de départ d'une nouvelle PR : `git fetch`, puis
+  dire dans le plan de quelle branche elle part et pourquoi. Si l'équipe empile ses
+  PR, la base se lit dans le contrôle de la pile, jamais dans une liste de PR
+  (module « PR empilées » ; `docs/guide-git.md`, « PR empilées »).
 
 ## 3. Lire avant de proposer
 
@@ -30,6 +39,15 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   données de test, la configuration (`.env.example`), les migrations, la
   documentation. C'est le périmètre réel de la tâche.
 - Identifier ce qui peut casser au-delà des fichiers modifiés.
+
+Si la tâche reprend une fonctionnalité d'un logiciel existant, le vérifier de façon
+ciblée, jamais en entier : pour chaque champ ou règle repris, où l'original le
+recueille-t-il, et où l'utilise-t-il ? Le détail est dans le module « reprise d'un
+logiciel existant ».
+
+Tout choix de type, de liste ou de règle que ni le logiciel repris, ni la loi, ni
+une décision consignée n'imposent devient un point de `docs/points-a-valider.md`,
+avec une proposition appliquée en attendant la réponse.
 
 ## 4. Choisir la solution la plus simple
 
@@ -63,6 +81,9 @@ Format :
 - **Ce qui sera touché**.
 - **Choix** : ce qui est volontairement laissé de côté et pourquoi ; pourquoi du code
   neuf ou une dépendance, le cas échéant.
+- **Points en attente** : questions ouvertes et points à valider que la tâche
+  touche, nouveaux points à soumettre au responsable métier, défauts relevés dans
+  le logiciel repris ; ou « aucun ».
 - **Ce qui peut casser**, et comment on s'en assure.
 - **Raccourcis prévus** : marqueur `RACCOURCI (avant <étape>) : <limite>`, ou aucun.
 - **Signal** : un fichier qui dépasserait environ 800 lignes, avec une proposition
