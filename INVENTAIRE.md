@@ -582,7 +582,7 @@ PR et mesures de poste retirés ou rendus en « projet d'origine ».
 | skills `travailler-en-mode-booste` et `avancer-en-express` | repris, généralisés. Dans `avancer-en-express` : agent `Explore` remplacé par l'agent `lecteur` (règle du kit : pas `Explore` pour une lecture), exemple du journal aligné sur la lecture simple sur Haiku, lignes « montants » et « isolation » réécrites pour le kit (repère sur les calculs du métier) |
 | `docs/plans-boost/README.md` | repris, date en `JJ/MM/AAAA` |
 | partie du hook qui lit le plan | `push_guard_plan.py` (ci-dessus) |
-| tests des hooks dans la CI | **reporté à la repose sur le lot 3C** : étapes `HOOK_DIR` à ajouter à `ci-skills.yml`. `docs/outils.md` décrit déjà ces étapes et donne les commandes d'un poste |
+| tests des hooks dans la CI | fait à la repose sur le lot 3C (18/11/2026) : étapes `HOOK_DIR` de `ci-skills.yml`. `docs/outils.md` décrit déjà ces étapes et donne les commandes d'un poste |
 
 #### Sections 5 et 6, lignes du lot 3
 
@@ -592,7 +592,7 @@ PR et mesures de poste retirés ou rendus en « projet d'origine ».
 | 5, thème 4 : exception du mode boosté | catalogue, section 4 : « à l'essai », renvoi vers la nouvelle sous-section |
 | 6, Garde-fous et mode boosté | nouvelle sous-section du catalogue, section 1 : « Garde-fous de Claude Code et mode boosté » |
 | 6, leçon « un hook qui bloque en cas de panne… » | catalogue, section 11, avec la leçon de la forme simple |
-| 6, CI : « scripts des skills et des hooks vérifiés par la CI » | **reporté à la repose sur le lot 3C** (`ci-skills.yml`) |
+| 6, CI : « scripts des skills et des hooks vérifiés par la CI » | fait à la repose sur le lot 3C : étapes des hooks dans `ci-skills.yml` |
 
 #### Section 7
 
@@ -600,9 +600,9 @@ PR et mesures de poste retirés ou rendus en « projet d'origine ».
   (« Dépendances entre ces modules »), le skill, `docs/outils.md` et le catalogue.
 - « Hooks : la partie délicate » : noms renommés, puis tests, mypy strict et ruff
   relancés dans le kit (résultats dans la description de la PR). Deux tests exigent `stack_status.py`
-  et échouent tant que le lot 3C n'est pas dessous :
-  `test_default_check_is_the_stack_status_script` et
-  `test_stack_status_needs_only_the_standard_library`.
+  (`test_default_check_is_the_stack_status_script` et
+  `test_stack_status_needs_only_the_standard_library`) : ils passent depuis la
+  repose sur le lot 3C.
 
 #### Reports des lots précédents vers le lot 3D
 

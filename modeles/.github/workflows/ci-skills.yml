@@ -1,6 +1,7 @@
-# Intégration continue, scripts Python des skills (.claude/skills/) : types
-# stricts et tests. Module « conversations et jetons » (scripts d'archivage et
-# de comptage), qui porte aussi les scripts du module « PR empilées ».
+# Intégration continue, scripts Python des skills (.claude/skills/) et des hooks
+# de Claude Code (.claude/hooks/) : types stricts et tests. Modules
+# « conversations et jetons » (scripts d'archivage et de comptage, qui portent
+# aussi ceux du module « PR empilées ») et « garde-fous de Claude Code » (hooks).
 #
 # S'ajoute à ci-socle.yml. Indépendant du module backend : les scripts
 # n'utilisent que la bibliothèque standard, et les outils de vérification
@@ -46,9 +47,11 @@ jobs:
       # Dossier des scripts vérifiés. Un nouveau skill avec des scripts Python
       # s'ajoute ici, en étapes à part (chaque dossier a son conftest.py, et
       # mypy refuse deux modules du même nom dans un seul passage), et dans
-      # docs/outils.md (« Intégration continue »). Les hooks de Claude Code du
-      # module « garde-fous » s'y ajoutent de même.
+      # docs/outils.md (« Intégration continue »).
       SKILL_DIR: .claude/skills/archiver-les-conversations
+      # Hooks de Claude Code (module « garde-fous ») : mêmes vérifications,
+      # étapes à part.
+      HOOK_DIR: .claude/hooks
       PYTEST_VERSION: "9.2.0"
       MYPY_VERSION: "2.4.1"
     steps:
@@ -81,3 +84,17 @@ jobs:
         run: >-
           uv run --no-project --python 3.12 --with "pytest==$PYTEST_VERSION"
           pytest -p no:cacheprovider -q "$SKILL_DIR/tests"
+
+      - name: Vérifier les types des hooks (mypy, mode strict)
+        run: >-
+          uv run --no-project --python 3.12 --with "mypy==$MYPY_VERSION"
+          --with "pytest==$PYTEST_VERSION"
+          mypy --strict --python-version 3.12 --explicit-package-bases
+          "$HOOK_DIR"
+
+      - name: Lancer les tests des hooks
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: >-
+          uv run --no-project --python 3.12 --with "pytest==$PYTEST_VERSION"
+          pytest -p no:cacheprovider -q "$HOOK_DIR/tests"
