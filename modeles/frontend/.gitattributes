@@ -1,0 +1,5 @@
+# Fichiers de l'interface toujours en fins de ligne Unix (LF), sur tous les
+# postes : Prettier vérifie ce format en CI, et Git pour Windows convertirait
+# sinon les fichiers en CRLF à l'extraction. « text=auto » laisse Git
+# reconnaître les fichiers binaires (polices, images), jamais convertis.
+* text=auto eol=lf

@@ -1,0 +1,100 @@
+# Intégration continue, scripts Python des skills (.claude/skills/) et des hooks
+# de Claude Code (.claude/hooks/) : types stricts et tests. Modules
+# « conversations et jetons » (scripts d'archivage et de comptage, qui portent
+# aussi ceux du module « PR empilées ») et « garde-fous de Claude Code » (hooks).
+#
+# S'ajoute à ci-socle.yml. Indépendant du module backend : les scripts
+# n'utilisent que la bibliothèque standard, et les outils de vérification
+# (pytest, mypy) sont installés ici en version figée, sans environnement de
+# projet. Les mêmes commandes se lancent sur un poste (skill
+# archiver-les-conversations, section 6).
+#
+# Chaque « job » tourne sur une machine Linux neuve, en parallèle des autres.
+# Si une commande échoue, la PR s'affiche en rouge : on ne la fusionne pas.
+#
+# Règles de prudence suivies dans ce fichier :
+#   - actions GitHub officielles uniquement, figées par empreinte de commit
+#     (une étiquette comme `v7` peut être déplacée, une empreinte non) ;
+#   - outils installés en version figée ;
+#   - droits minimaux : la CI peut lire le dépôt, rien d'autre.
+#
+# <à adapter : versions de pytest et de mypy, à vérifier au moment de
+# l'installation (README.md du kit) et à garder identiques à celles du skill
+# archiver-les-conversations, section 6.>
+
+name: CI skills
+
+on:
+  # À chaque PR (ouverture et chaque nouveau push sur sa branche).
+  pull_request:
+  # Et après chaque fusion dans main, pour vérifier main lui-même.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  skills:
+    name: Scripts des skills (types, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Ni Django ni PostgreSQL, mais des dépôts Git fictifs créés par les tests,
+    # et un faux `gh` : aucun appel à GitHub.
+    env:
+      # uv utilise le Python installé ci-dessous, il n'en télécharge pas d'autre.
+      UV_PYTHON_DOWNLOADS: never
+      # Dossier des scripts vérifiés. Un nouveau skill avec des scripts Python
+      # s'ajoute ici, en étapes à part (chaque dossier a son conftest.py, et
+      # mypy refuse deux modules du même nom dans un seul passage), et dans
+      # docs/outils.md (« Intégration continue »).
+      SKILL_DIR: .claude/skills/archiver-les-conversations
+      # Hooks de Claude Code (module « garde-fous ») : mêmes vérifications,
+      # étapes à part.
+      HOOK_DIR: .claude/hooks
+      PYTEST_VERSION: "9.2.0"
+      MYPY_VERSION: "2.4.1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer uv
+        run: python -m pip install uv==0.13.5
+
+      - name: Vérifier les types (mypy, mode strict)
+        # --no-project : aucune configuration de projet (pyproject.toml) n'est
+        # lue, d'où les options explicites. pytest est installé aussi : sans
+        # lui, mypy ne connaît pas les types des tests (« untyped decorator »).
+        run: >-
+          uv run --no-project --python 3.12 --with "mypy==$MYPY_VERSION"
+          --with "pytest==$PYTEST_VERSION"
+          mypy --strict --python-version 3.12 --explicit-package-bases
+          "$SKILL_DIR"
+
+      - name: Lancer les tests
+        # Extensions pytest désactivées (variable et -p no:cacheprovider) :
+        # aucune configuration d'un autre outil ne s'applique à ces scripts.
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: >-
+          uv run --no-project --python 3.12 --with "pytest==$PYTEST_VERSION"
+          pytest -p no:cacheprovider -q "$SKILL_DIR/tests"
+
+      - name: Vérifier les types des hooks (mypy, mode strict)
+        run: >-
+          uv run --no-project --python 3.12 --with "mypy==$MYPY_VERSION"
+          --with "pytest==$PYTEST_VERSION"
+          mypy --strict --python-version 3.12 --explicit-package-bases
+          "$HOOK_DIR"
+
+      - name: Lancer les tests des hooks
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: >-
+          uv run --no-project --python 3.12 --with "pytest==$PYTEST_VERSION"
+          pytest -p no:cacheprovider -q "$HOOK_DIR/tests"

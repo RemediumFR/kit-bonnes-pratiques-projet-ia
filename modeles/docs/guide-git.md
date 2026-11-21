@@ -70,6 +70,7 @@ oblique, le **message de commit** des parenthèses.
 | `chore` | Maintenance et configuration, sans effet sur le comportement de l'application | `chore/gitignore` | `chore: complète le .gitignore` |
 | `test` | Ajout ou modification de tests | `test/isolation-locataires` | `test(tenants): vérifie l'isolation entre locataires` |
 | `refactor` | Réorganisation du code sans changer ce qu'il fait | `refactor/service-collecte` | `refactor(market): extrait le service de collecte` |
+| `boost` | Module « mode boosté » : PR d'un plan du mode boosté, ouverte par Claude Code sans accord à chaque PR (« PR empilées », plus bas) | `boost/<nom>/<sujet>` | selon son contenu : `feat(...)`, `fix(...)`… |
 
 Nom de branche, et plus généralement nom de tout fichier ajouté (captures, documents) :
 minuscules, mots séparés par des tirets, sans accents, espaces ni caractères spéciaux.
@@ -220,9 +221,83 @@ Une branche peut partir d'une autre branche pas encore fusionnée, pour avancer 
 attendre une relecture : c'est une **PR empilée**. <à adapter : dire si l'équipe retient
 cette pratique, et depuis quand.>
 
+Module « PR empilées » : skill `completer-une-pr-empilee` et contrôle de la pile
+(`stack_status.py`, rangé dans le dossier du skill `archiver-les-conversations`,
+avec lequel il se copie). Commande du contrôle, depuis la racine du dépôt, après un
+`git fetch` :
+
+```bash
+uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/stack_status.py
+```
+
+Il ne fait que lire. Il dit où est le haut de la pile sur GitHub (la PR qui ne sert
+de base à aucune autre), si la branche est posée dessus (sinon, il affiche la
+commande pour la reposer) et quelles autres branches locales non envoyées partent du
+même point. Codes de sortie : 0 rien à reposer, 1 branche à reposer ou à compléter,
+2 GitHub ou Git n'a pas permis de vérifier.
+
 - **Créer** : `git switch -c chore/suite chore/precedente`. La PR vise la branche
   précédente (champ *base*), pas `main` ; sa description le signale et donne l'ordre
-  de fusion.
+  de fusion. Claude Code lance le contrôle de la pile dès le plan, avant de proposer
+  la branche de départ (skill `preparer-une-modification`, section 2), et au début
+  de chaque conversation de travail (`CLAUDE.md`, « Git »).
+- **Partir du haut de la pile.** Une nouvelle branche part du haut de la pile, pas
+  d'une PR plus basse. Sinon l'archive des conversations est refusée après
+  l'ouverture (module « conversations et jetons ») et il faut reposer la PR, forcer
+  l'envoi et résoudre un conflit dans `docs/bienvenue.md` (constaté plusieurs fois
+  dans le projet d'origine). Claude Code le vérifie de lui-même avant de demander
+  l'accord d'envoyer (skill `preparer-la-pr`, section 6, qui donne aussi l'ordre
+  complet de la publication).
+- **Remettre en une seule ligne une pile à deux hauts.** Deux PR ouvertes depuis la
+  même PR (B et C posées sur A) donnent deux hauts ; le contrôle l'annonce par
+  « Hauts de la pile (plusieurs piles) ». Une nouvelle branche ne peut alors pas se
+  poser sur les deux : sur C seule, elle perdrait les commits de B, et son archive
+  serait refusée (elle n'aurait pas celle de B). On repose donc l'une des deux PR
+  sur l'autre, puis la nouvelle branche sur le haut obtenu. Marche à suivre (Claude
+  Code la suit si on lui demande « Remets la pile en une seule ligne »), chaque
+  envoi avec l'accord de l'auteur de la PR :
+  1. **Voir l'état** : `git fetch`, puis le contrôle ci-dessus. Arbre de travail
+     propre (`git status`), branche locale à déplacer identique à GitHub
+     (`git rev-parse B origin/B`).
+  2. **Choisir la PR à déplacer.** `git log --oneline origin/A..origin/B` et
+     `git log --oneline origin/A..origin/C` montrent ce que chacune apporte ; les
+     fichiers qu'elles ont en commun annoncent les conflits. Déplacer de préférence
+     la sienne : réécrire la PR d'un autre se décide avec lui. Ici, B va sur C.
+  3. **Noter l'ancienne pointe** de B : `git rev-parse B` (elle protège l'envoi
+     forcé, étape 8).
+  4. **Reposer B** : `git rebase --onto origin/C origin/A B`. Seuls les commits
+     propres à B sont rejoués (`--onto` : voir le skill `completer-une-pr-empilee`,
+     section 4). Un commit déjà présent dans C est sauté de lui-même (« patch
+     contents already upstream »).
+  5. **Conflits** : dans les documents communs (`bienvenue.md`, listes de contrôle,
+     dates), garder les deux apports, dans l'ordre de la nouvelle pile (celui de C
+     d'abord) ; `git add`, puis `git rebase --continue`. Fichiers de jetons ou de
+     conversations : ne pas résoudre à la main, relancer le comptage ou l'export.
+  6. **Vérifier que B apporte toujours la même chose** : comparer ses changements
+     avant et après, `diff <(git diff origin/A origin/B) <(git diff origin/C B)`.
+     Ne doivent rester que des différences attendues (ce que C avait déjà fait).
+  7. **Corriger ce que la repose rend faux**, dans un commit sur B : par exemple une
+     phrase qui décrit l'ordre de la pile.
+  8. **Envoyer B et changer sa base** :
+     `git push --force-with-lease=B:<ancienne pointe> origin B` (refusé si
+     quelqu'un a poussé entre-temps : s'arrêter et demander), puis
+     `gh pr edit <n° de B> --base C`, et une ligne dans la description de B (« reposée
+     sur la #… le … », nouvel ordre de fusion).
+  9. **Reposer les branches posées sur B**, s'il y en a, de bas en haut :
+     `git rebase --onto B <ancienne pointe de B> <branche>`.
+  10. **Contrôler** : relancer le contrôle, qui doit répondre 0 et un seul haut.
+  11. **Prévenir** ceux qui ont B sur leur poste : `git fetch`, puis
+      `git reset --hard origin/B` (seulement sans travail non envoyé dessus), jamais
+      `git pull`. L'auteur de C pose sa prochaine PR sur le nouveau haut.
+
+  > **Exemple du projet d'origine, pour illustrer** (ce n'est pas une règle : chaque
+  > cas se décide avec les personnes concernées). Deux membres avaient ouvert chacun
+  > une PR depuis la même PR : la pile avait deux hauts, ce que le contrôle a montré
+  > au moment de préparer la PR suivante. La poser sur un seul des deux hauts lui
+  > aurait fait perdre les commits de l'autre, dont son archive. Choix fait :
+  > reposer l'une des deux PR sur l'autre (conflit dans `bienvenue.md`, les deux
+  > entrées gardées), puis la nouvelle PR sur le haut obtenu.
+
 - **Relire et fusionner dans l'ordre**, de la plus ancienne à la plus récente ; jamais
   une PR avant celle qu'elle vise.
 - **Après chaque fusion** (Squash and merge, puis *Delete branch*) : GitHub redirige
@@ -238,8 +313,30 @@ cette pratique, et depuis quand.>
 
   Le plus simple : demander à Claude Code « La PR #N vient d'être fusionnée, repose la
   PR suivante sur main ».
-- **Une correction demandée** sur une PR du bas de la pile se répercute sur toutes les
-  suivantes (même opération pour chacune) : plus la pile est haute, plus elle coûte.
+- **Une correction issue de la relecture d'une PR va dans cette PR**, même si
+  d'autres PR sont empilées au-dessus : chaque PR se relit et se valide en entier,
+  elle doit contenir tout son sujet. Les PR du dessus sont ensuite reposées sur la
+  nouvelle version, chacune à son tour : plus la pile est haute, plus cela coûte. Le
+  plus simple : demander à Claude Code « Ajoute cette correction à la PR #N » (skill
+  `completer-une-pr-empilee`).
+- **Récupérer une PR reposée** sur son poste : `git fetch`, puis `git reset --hard
+  origin/<branche>` sur cette branche (seulement sans travail non envoyé dessus),
+  jamais `git pull`, qui mélangerait l'ancien et le nouvel historique.
+- **Mode boosté : enchaîner les PR d'un plan sans donner son accord à chaque PR**
+  (module « mode boosté », à l'essai, skill `travailler-en-mode-booste`). On demande
+  à Claude Code « prépare un plan en mode boosté pour … » : il écrit le plan dans
+  `docs/plans-boost/<nom>.md` (les PR, leur ordre, leur base, leurs scénarios, les
+  revues prévues) et le présente. Pour le valider, on envoie, seul dans son
+  message : `mode boosté : go <nom>`. Claude Code prépare alors chaque PR sur une
+  branche `boost/<nom>/<sujet>`, posée sur la précédente, l'envoie et l'ouvre
+  lui-même, avec l'étiquette « mode boosté », en suivant toutes les autres règles.
+  À l'essai : chaque PR est préparée dans sa propre session, qui n'envoie rien ; la
+  conversation où le plan a été validé envoie et ouvre. Il s'arrête et prévient au
+  moindre écart (test rouge, conflit, tâche hors du plan…) et toutes les 5 PR ;
+  `mode boosté : stop` l'arrête. La relecture et la fusion ne changent pas : une PR
+  boostée se relit et se fusionne comme les autres, dans l'ordre de la pile. Le hook
+  `push_guard.py` refuse à Claude tout envoi hors du plan, et `main` dans tous les
+  cas.
 
 ## Lire `git status`
 

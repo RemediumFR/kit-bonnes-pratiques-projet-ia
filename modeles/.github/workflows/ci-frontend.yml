@@ -1,0 +1,127 @@
+# Intégration continue, module interface (React, TypeScript) : dépendances,
+# types, lint, mise en forme, tests, construction, vérifications dans un vrai
+# navigateur.
+#
+# S'ajoute à ci-socle.yml. Échoue tant que frontend/ n'existe pas (pas de
+# package-lock.json) : l'installer quand l'interface est initialisée (README.md
+# du kit, « Démarrage progressif de la CI »).
+#
+# Chaque « job » tourne sur une machine Linux neuve, en parallèle des autres.
+# Si une commande échoue, la PR s'affiche en rouge : on ne la fusionne pas.
+#
+# Règles de prudence suivies dans ce fichier :
+#   - actions GitHub officielles uniquement, figées par empreinte de commit
+#     (une étiquette comme `v7` peut être déplacée, une empreinte non) ;
+#   - outils installés en version figée (package-lock.json) ;
+#   - droits minimaux : la CI peut lire le dépôt, rien d'autre.
+#
+# <à adapter : l'étape « Vérifier que les types de l'API sont à jour » suppose
+# le pont avec le module backend (frontend/openapi.json, openapi-ts.config.ts) :
+# la retirer sans lui.>
+
+name: CI interface
+
+on:
+  # À chaque PR (ouverture et chaque nouveau push sur sa branche).
+  pull_request:
+  # Et après chaque fusion dans main, pour vérifier main lui-même.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Interface (dépendances, types, lint, mise en forme, construction, navigateur)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Réglages npm (versions exactes, 14 jours minimum, aucun script
+    # d'installation) : frontend/.npmrc. Mêmes commandes sur un poste, depuis
+    # frontend/ (README).
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # Même version de Node que sur les postes.
+          node-version-file: frontend/.node-version
+          # Pas de cache : chaque passage télécharge les paquets du registre et
+          # vérifie leurs empreintes (package-lock.json), sans rien réutiliser
+          # d'un passage précédent.
+          package-manager-cache: false
+
+      - name: Installer les dépendances (exactement celles de package-lock.json)
+        # npm ci refuse un package-lock.json qui ne correspond plus à
+        # package.json, et vérifie l'empreinte de chaque paquet téléchargé.
+        run: npm ci
+
+      - name: Vérifier les signatures des paquets (npm audit signatures)
+        # Chaque paquet doit porter la signature du registre npm : un paquet
+        # modifié après sa publication serait refusé.
+        run: npm audit signatures
+
+      - name: Chercher des failles connues dans les dépendances (npm audit)
+        # Une faille, quelle que soit sa gravité, fait échouer le job.
+        run: npm audit
+
+      - name: Vérifier les types (TypeScript, mode strict)
+        run: npm run typecheck
+
+      - name: Vérifier les règles du code (eslint)
+        run: npm run lint
+
+      - name: Vérifier la mise en forme (Prettier)
+        run: npm run format:check
+
+      - name: Lancer les tests unitaires (Vitest)
+        run: npm test
+
+      - name: Vérifier que les types de l'API sont à jour
+        # Pont avec le module backend : retirer cette étape sans lui.
+        # Les types et les schémas zod de src/api/generated/ sont tirés de
+        # openapi.json (Hey API) : régénérés ici, ils doivent être identiques à
+        # ceux du dépôt. Sinon : `npm run api:generate` et committer.
+        # `git status` voit aussi un fichier généré nouveau (non suivi), que
+        # `git diff` ne verrait pas.
+        run: |
+          npm run api:generate
+          changes="$(git status --porcelain -- src/api/generated)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "Types de l'API pas à jour : npm run api:generate, puis committer."
+            exit 1
+          fi
+
+      - name: Construire l'interface
+        run: npm run build
+
+      - name: Installer le navigateur des vérifications (Chromium de Playwright)
+        # Téléchargé depuis le service officiel de Playwright (Microsoft), dans la
+        # version liée à @playwright/test de package-lock.json. --with-deps installe
+        # les bibliothèques système qu'il demande ; --only-shell : sans fenêtre.
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Vérifier l'interface dans le navigateur (Playwright, axe)
+        # Chaque page aux trois tailles d'écran : titre, accessibilité (axe, WCAG
+        # niveaux A et AA), captures. Sert la construction de l'étape précédente
+        # (playwright.config.ts). Skill verifier-dans-l-application.
+        run: npx playwright test
+
+      - name: Joindre les captures au passage de la CI
+        # Même en cas d'échec : la capture montre ce qui ne va pas. Données
+        # fictives uniquement. Téléchargeables depuis la page du passage.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: captures
+          # Chemin depuis la racine du dépôt : `working-directory` ne vaut que
+          # pour les étapes `run`.
+          path: frontend/test-results/captures/
+          retention-days: 14
+          if-no-files-found: warn

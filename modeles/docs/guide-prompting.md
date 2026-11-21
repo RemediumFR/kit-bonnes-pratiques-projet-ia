@@ -36,7 +36,9 @@ retrouver et à relire, et ne traîne pas le contexte d'un autre sujet. Claude l
 propose quand un tel sujet apparaît. Une conversation qui porte malgré tout
 plusieurs PR les liste toutes dans son titre, dans l'ordre d'ouverture
 (« PR #19, #38 : export PDF, nommage des conversations » ; skill
-`preparer-la-pr`, « Publication »).
+`preparer-la-pr`, « Publication »). Avec le module « mode boosté », la règle
+s'applique d'elle-même, à l'essai : chaque PR du plan est préparée dans sa propre
+session (skill `travailler-en-mode-booste`, section 8).
 
 Une conversation ouverte ailleurs que dans le dossier du dépôt ne charge ni
 `CLAUDE.md`, ni les skills, ni les hooks : ouvrir chaque conversation de travail
@@ -52,6 +54,41 @@ assembler. Chaque note relance en effet un tour, qui relit tout le contexte et m
 un autre sujet à la conversation, et elle ne cite que le début du rapport : le
 résultat se vérifie avant usage. Chaque session liée travaille dans son propre
 dossier de travail, pour ne pas écraser les fichiers de l'autre.
+
+**Résumer ou repartir.** À un moment clé (sujet terminé, PR ouverte, reprise après
+une pause, avertissement de palier du hook « une conversation par sujet » s'il est
+installé), Claude choisit entre continuer tel quel, résumer le contexte
+(`/compact`) ou continuer dans une nouvelle conversation, avec cette grille, et dit
+l'option retenue en une phrase. Cinq critères : le sujet (le même, terminé,
+nouveau) ; la taille du contexte (moins de 200 000 jetons, de 200 000 à 400 000,
+plus de 400 000) ; le travail non commité ; le besoin de l'historique (un skill lu
+en détail et en cours d'application, des décisions prises dans la conversation et
+pas encore écrites) ; une longue pause (plus d'une heure : tout le contexte est
+réécrit au prix fort).
+
+★★ = à préférer, ★ = acceptable, ✗ = à éviter.
+
+| Situation | Continuer tel quel | `/compact` | Nouvelle conversation |
+|---|---|---|---|
+| Nouveau sujet | ✗ | ✗ | ★★ (d'abord commiter, ou noter ce qui reste) |
+| Sujet terminé, PR ouverte | ✗ | ✗ | ★★ |
+| Même sujet, moins de 200 000 jetons | ★★ | ✗ | ✗ |
+| Même sujet, 200 000 à 400 000 jetons, historique nécessaire | ★★ | ★ | ★ |
+| Même sujet, 200 000 à 400 000 jetons, historique inutile | ★ | ★ | ★★ |
+| Même sujet, plus de 400 000 jetons, au milieu d'une étape | ✗ | ★★ (puis relire le skill en cours) | ★ |
+| Même sujet, plus de 400 000 jetons, entre deux étapes | ✗ | ★ | ★★ |
+| Longue pause, contexte de plus de 200 000 jetons | ✗ | ★ | ★★ |
+
+Raisons : une nouvelle conversation repart du seul socle de règles, relues en
+entier ; au-delà de 400 000 jetons, chaque requête relit un contexte énorme et
+coûte bien plus que la moyenne. `/compact` garde le fil mais résume les skills
+lus : c'est un dépannage au milieu d'une étape, suivi de la relecture du skill en
+cours. Le travail non commité reste sur le disque, mais la raison des choix se
+perd : avant de changer de conversation, commiter, ou écrire la demande de départ
+en trois parties. Une session liée ne sert pas à alléger le contexte (paragraphe
+précédent). Le compactage automatique à un pourcentage fixe est écarté, pour la
+même perte des skills lus. Seuils tirés d'un audit des jetons du projet
+d'origine, à confirmer à l'usage.
 
 ## Ce que fait Claude Code à la réception d'une demande
 
@@ -138,8 +175,15 @@ sur le sujet), n'a ni modèle ni bouton.
 - Ajouter ou changer un crochet pour imposer un autre effort (« Q2 [Élevé] : … »).
 - Donner un accord explicite pour lancer le travail (« Go : oui ») : une question
   n'est pas un accord (`CLAUDE.md`, « Façon de travailler »).
-- Avec le module « mode boosté » : la phrase qui valide un plan s'envoie seule dans
-  son message, jamais dans le modèle de réponse (skill `travailler-en-mode-booste`).
+- Avec le module « mode boosté », exception : valider un plan du mode boosté.
+  Envoyer `mode boosté : go <nom>` **seul dans son message**, jamais dans le
+  modèle de réponse (Q1…) : le hook n'active le mode boosté que si le message
+  entier est cette phrase. Même chose pour `mode boosté : stop` (skill
+  `travailler-en-mode-booste`).
+- Avec le même module, pour laisser Claude avancer seul sur un plan, répondre
+  « Go en avancée express : oui » en le validant (skill `avancer-en-express`) : il
+  décide seul ce que sa grille lui laisse, consigne ces décisions au journal et
+  rend un seul message de fin, avec une question « Journal : tout garder ».
 
 ### Niveaux d'effort
 
@@ -197,10 +241,34 @@ ce que Claude lui écrit, et rend un rapport.
   relit tout le contexte. Une petite tâche (commit, push, une correction, une
   vérification en quelques commandes) reste dans la conversation principale : la
   consigne et la relecture du rapport coûteraient plus qu'elle.
-- **Une recherche pure part sur un modèle moins cher** (agent `Explore`, ou
-  paramètre `model` d'un sous-agent) : chercher ou lire ne demande pas le meilleur
-  modèle. Jamais pour une relecture, une revue de sécurité, un diagnostic ni du
-  code : ceux-là restent sur le modèle de la session.
+- **Une lecture simple part sur Haiku, avec l'agent `lecteur`**
+  (`.claude/agents/lecteur.md`, qui fixe `model: haiku` et `effort: low`). Une
+  lecture est simple quand son rapport se vérifie sans la refaire : chemins,
+  numéros de ligne, extraits.
+  - **À Haiku** : chercher où se trouve quelque chose, lister des fichiers ;
+    inventaire (documents, skills, hooks, contrôles) ; lire une documentation ou
+    un long document et citer les passages utiles ; compter, recopier des
+    valeurs, comparer deux listes ; recueillir les faits sur un outil, sans
+    verdict.
+  - **Jamais à Haiku** : relecture de PR, relecture structurelle, revue de
+    sécurité, `/simplify` ; diagnostic ; décision, plan, verdict sur un outil ;
+    écrire du code ou un document ; sujet métier ou réglementaire ; tâche qui a
+    besoin du contexte de la conversation. Ces tâches restent sur le modèle de la
+    session.
+  - **Pas l'agent `Explore`** pour une lecture : il prend le modèle de la
+    session, quelle que soit la tâche. Ni un paramètre `model` à l'appel d'un
+    sous-agent : il l'emporte sur le modèle fixé dans la définition de l'agent, et
+    se perd d'une session à l'autre.
+  - **Risques à surveiller.** Haiku peut se tromper sans le dire : Claude
+    vérifie les preuves du rapport (rubrique ci-dessous) ; si elles manquent ou ne
+    tiennent pas, la tâche revient à la conversation principale. Le coût se juge
+    par tâche terminée : une lecture refaite coûte plus que l'écart de prix. Une
+    relecture ne se déguise pas en « lecture » pour partir sur Haiku : en cas de
+    doute, elle reste sur le modèle de la session.
+  - Dans le projet d'origine, la règle précédente (« une recherche pure part sur
+    un modèle moins cher », sans agent qui le fixe) ne s'est jamais appliquée :
+    aucun sous-agent n'avait tourné sur un autre modèle. Le gain attendu reste
+    modeste, le gros des sous-agents étant des relectures.
 - **Exception : une relecture indépendante** (relecture de PR, revue de sécurité,
   diagnostic qui résiste) part en sous-agent à effort élevé (Extra pour une revue
   de sécurité, grille ci-dessus), justement parce qu'il ne partage pas le point de

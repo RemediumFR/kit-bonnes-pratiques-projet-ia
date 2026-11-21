@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import count_tokens as ct
@@ -13,6 +14,8 @@ import pytest
 MEMBER = "Camille"
 SESSION = "11111111-aaaa-4aaa-8aaa-111111111111"
 OTHER_SESSION = "22222222-bbbb-4bbb-8bbb-222222222222"
+BRANCH = "feat/exemple"
+OTHER_BRANCH = "docs/autre-exemple"
 
 # Tarifs fictifs, choisis pour des calculs faciles à vérifier de tête.
 RATES = """\
@@ -71,8 +74,12 @@ def response(
     tokens: dict[str, object] | None = None,
     speed: str | None = None,
     text: str = "Réponse fictive.",
+    branch: object = BRANCH,
 ) -> dict[str, object]:
-    """Une réponse du modèle, telle que Claude Code l'enregistre."""
+    """Une réponse du modèle, telle que Claude Code l'enregistre.
+
+    `branch` : branche Git notée par Claude Code ; None pour ne pas la noter.
+    """
     entry_usage = dict(tokens if tokens is not None else usage(input=10, output=5))
     if speed is not None:
         entry_usage["speed"] = speed
@@ -89,6 +96,8 @@ def response(
     }
     if session is not None:
         entry["sessionId"] = session
+    if branch is not None:
+        entry["gitBranch"] = branch
     return entry
 
 
@@ -557,3 +566,210 @@ def test_summary_adds_up_members_and_months(
     assert "2026-10 : 1 requêtes" in out
     # 2 membres × (4 $ en octobre + 4 $ en novembre)
     assert "tous membres : 16.00 $" in out
+
+
+# --- Répartition par branche (donc par PR) ----------------------------------------
+
+MILLION = 1_000_000
+
+
+def branch_costs(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> tuple[dict[str, str], str]:
+    """Coût de chaque branche affiché par --by-branch, et le total affiché."""
+    capsys.readouterr()
+    assert ct.main(["--by-branch", "--dir", str(ws.docs)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    # « <branche> : <requêtes> ; <jetons> ; <coût> $ » ; le libellé d'un
+    # regroupement peut lui-même contenir « : », d'où le découpage par la droite.
+    costs = {
+        line.strip().rsplit(" : ", 1)[0]: line.rsplit(" ; ", 1)[1].removesuffix(" $")
+        for line in lines[1:-1]
+    }
+    return costs, lines[-1].rsplit(" : ", 1)[1].removesuffix(" $")
+
+
+def test_request_written_several_times_counts_once_on_its_branch(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Diffusée en continu (deux versions), puis recopiée dans une conversation
+    # copiée qui continue sur une autre branche : la réponse reste sur la sienne.
+    first = response("msg-1", tokens=usage(input=MILLION, output=1))
+    final = response("msg-1", tokens=usage(input=MILLION, output=7))
+    write_jsonl(ws.conversations / f"{SESSION}.jsonl", [first, final])
+    write_jsonl(
+        ws.conversations / f"{OTHER_SESSION}.jsonl",
+        [
+            final,
+            response(
+                "msg-2",
+                session=OTHER_SESSION,
+                branch=OTHER_BRANCH,
+                tokens=usage(input=MILLION),
+            ),
+        ],
+    )
+
+    assert run(ws) == 0
+    rows = {(r["session"], r["branche"]): r for r in read_rows(ws.member_file)}
+    assert set(rows) == {(SESSION, BRANCH), (OTHER_SESSION, OTHER_BRANCH)}
+    assert rows[SESSION, BRANCH]["requetes"] == "1"
+    assert rows[SESSION, BRANCH]["jetons_sortie"] == "7"
+    # 1 million de jetons d'entrée à 4 $ ; 7 jetons de sortie à 20 $ le million.
+    costs, _ = branch_costs(ws, capsys)
+    assert costs == {BRANCH: "4.00", OTHER_BRANCH: "4.00"}
+
+
+def test_conversation_changing_branch_splits_its_cost(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [
+            response("msg-1", tokens=usage(input=MILLION)),
+            response("msg-2", branch=OTHER_BRANCH, tokens=usage(input=MILLION)),
+            response("msg-3", tokens=usage(input=MILLION)),
+        ],
+    )
+
+    assert run(ws) == 0
+    rows = {r["branche"]: r["requetes"] for r in read_rows(ws.member_file)}
+    assert rows == {BRANCH: "2", OTHER_BRANCH: "1"}
+    costs, total = branch_costs(ws, capsys)
+    assert costs == {BRANCH: "8.00", OTHER_BRANCH: "4.00"}
+    assert total == "12.00"
+
+
+def test_total_by_branch_equals_total_by_conversation(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Plusieurs conversations, branches, jours et modèles, et deux membres.
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [
+            response("msg-1", tokens=usage(input=123_457, w5=9, read=77_777)),
+            response(
+                "msg-2",
+                branch=OTHER_BRANCH,
+                at="2026-11-10T08:00:00Z",
+                tokens=usage(w1h=55_555, output=3_333),
+            ),
+            response("msg-3", branch="HEAD", tokens=usage(output=1)),
+        ],
+    )
+    write_jsonl(
+        ws.conversations / f"{OTHER_SESSION}.jsonl",
+        [
+            response(
+                "msg-4",
+                session=OTHER_SESSION,
+                model="modele-b",
+                tokens=usage(input=150_000, output=999),
+            )
+        ],
+    )
+    assert run(ws, "Camille") == 0
+    assert run(ws, "Dominique") == 0
+
+    by_session: dict[str, Decimal] = {}
+    for path in (ws.docs / "camille.csv", ws.docs / "dominique.csv"):
+        for row in read_rows(path):
+            by_session[row["session"]] = by_session.get(
+                row["session"], Decimal(0)
+            ) + Decimal(row["cout_usd"])
+    costs, total = branch_costs(ws, capsys)
+    by_conversation = sum(by_session.values(), Decimal(0))
+    assert Decimal(total) == by_conversation.quantize(Decimal("0.01"))
+    assert sum((Decimal(c) for c in costs.values()), Decimal(0)) == Decimal(total)
+    assert ct.main(["--summary", "--dir", str(ws.docs)]) == 0
+    assert f"tous membres : {total} $" in capsys.readouterr().out
+
+
+def test_head_and_worktree_branches_are_outside_prs(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [
+            response("msg-1", branch="HEAD", tokens=usage(input=MILLION)),
+            response(
+                "msg-2", branch="claude/copie-a1b2c3", tokens=usage(input=MILLION)
+            ),
+            response("msg-3", tokens=usage(input=MILLION)),
+        ],
+    )
+
+    assert run(ws) == 0
+    # Le fichier garde le nom brut ; seul l'affichage regroupe.
+    assert {r["branche"] for r in read_rows(ws.member_file)} == {
+        "HEAD",
+        "claude/copie-a1b2c3",
+        BRANCH,
+    }
+    costs, _ = branch_costs(ws, capsys)
+    assert costs == {ct.OUTSIDE_PR: "8.00", BRANCH: "4.00"}
+
+
+def test_missing_branch_is_unknown(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Une version de Claude Code qui ne note pas la branche.
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [response("msg-1", branch=None, tokens=usage(input=MILLION))],
+    )
+
+    assert run(ws) == 0
+    assert only_row(ws)["branche"] == ""
+    costs, _ = branch_costs(ws, capsys)
+    assert costs == {ct.UNKNOWN_BRANCH: "4.00"}
+
+
+@pytest.mark.parametrize("branch", [12, ["feat/a"], {"nom": "feat/a"}])
+def test_unreadable_branch_is_refused(ws: Workspace, branch: object) -> None:
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl", [response("msg-1", branch=branch)]
+    )
+
+    assert run(ws) == 1
+    assert not ws.member_file.exists()
+
+
+def test_file_without_branch_column_is_read_and_rewritten(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Un fichier compté avant l'ajout de la branche, dont une conversation n'est
+    # plus sur le poste.
+    gone = write_jsonl(
+        ws.conversations / f"{OTHER_SESSION}.jsonl",
+        [response("msg-1", session=OTHER_SESSION, tokens=usage(input=MILLION))],
+    )
+    assert run(ws) == 0
+    old_row = only_row(ws)
+    del old_row["branche"]
+    with ws.member_file.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(
+            handle, fieldnames=ct.LEGACY_USAGE_COLUMNS, lineterminator="\n"
+        )
+        writer.writeheader()
+        writer.writerow(old_row)
+    # Un autre membre, à l'ancien format lui aussi.
+    (ws.docs / "dominique.csv").write_bytes(ws.member_file.read_bytes())
+
+    gone.unlink()
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [response("msg-2", tokens=usage(input=MILLION))],
+    )
+    assert run(ws) == 0
+
+    with ws.member_file.open(encoding="utf-8", newline="") as handle:
+        assert csv.DictReader(handle).fieldnames == ct.USAGE_COLUMNS
+    rows = {r["session"]: r for r in read_rows(ws.member_file)}
+    assert rows[OTHER_SESSION] == {**old_row, "branche": ""}
+    assert rows[SESSION]["branche"] == BRANCH
+    # Les deux formats se lisent ensemble.
+    costs, total = branch_costs(ws, capsys)
+    assert costs == {ct.UNKNOWN_BRANCH: "8.00", BRANCH: "4.00"}
+    assert ct.main(["--summary", "--dir", str(ws.docs)]) == 0
+    assert f"tous membres : {total} $" in capsys.readouterr().out

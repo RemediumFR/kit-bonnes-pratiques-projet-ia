@@ -4,7 +4,7 @@ Ce document dit d'où vient chaque partie du kit, ce qui doit y entrer, ce qui n
 entre pas et pourquoi. Il sert de feuille de route à la mise à jour en trois lots,
 puis de preuve que rien ne s'est perdu en route.
 
-Dernière mise à jour : 17/11/2026.
+Dernière mise à jour : 21/11/2026.
 
 ## 1. Source
 
@@ -106,7 +106,7 @@ versions figées n'ont pas été contrôlées en ligne.
 | Conversations et jetons | skill `archiver-les-conversations` ; `export_conversations.py`, `count_tokens.py` et leurs tests ; jetons par branche ; `tarifs.csv` ; modèle d'audit des jetons ; `.rgignore` ; permissions de `settings.json` ; `.github/workflows/ci-skills.yml` | P, en retard |
 | Reprise d'un logiciel existant | code d'origine en lecture seule ; tests de comparaison ; valeurs propres au premier client en réglages ; exclusions `legacy/` | P |
 | Garde-fous de Claude Code | hook d'avertissement « une conversation par sujet » ; hook qui refuse à Claude l'envoi vers la branche principale et les fusions ; fichier d'outils communs ; leurs tests ; bloc `hooks` de `settings.json` ; règles d'écriture d'un hook | A |
-| Mode boosté (à l'essai) | skill `travailler-en-mode-booste` ; `docs/plans-boost/README.md` ; partie du hook qui lit le plan ; exige les modules PR empilées et garde-fous | A |
+| Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` (ajouté par la source après l'inventaire) ; `docs/plans-boost/README.md` ; partie du hook qui lit le plan ; exige les modules PR empilées et garde-fous | A |
 | Veille et évaluation d'outils | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | A |
 
 ## 4. Non repris, et pourquoi
@@ -288,9 +288,9 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
 | Point | État au 17/11/2026 |
 |---|---|
 | Page d'accueil : la garder courte, renvoyer vers les PR et les documents plutôt que tout raconter | écrite dans le projet d'origine (sa PR #74) et importée au lot 1 |
-| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | à corriger |
+| Skill TypeScript : deux phrases opposées sur le jeton anti-falsification après une connexion | corrigé dans le projet d'origine par sa PR #75, dans le même sens que le kit (jeton lu dans le cookie à chaque requête). Le lot 2 l'avait noté « à corriger » à tort : il avait lu un commit antérieur à cette PR (section 10, « Lot 3A ») |
 | Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | tranché dans le projet d'origine (sa PR #75, ouverte, pas encore fusionnée) : l'ordre n'est écrit que dans la préparation de la PR, le mode boosté ne garde que ses différences ; importé au lot 1 |
-| Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | correction en cours dans la source, pas encore committée |
+| Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | corrigée dans le projet d'origine (sa PR #75) ; les skills du kit dont la description contient « : » l'ont entre guillemets |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -330,12 +330,330 @@ Renvois du tronc commun vers ce qui n'existe pas encore dans le kit :
 
 | Renvoi | Cité par | Arrive au |
 |---|---|---|
-| skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` | `CLAUDE.md` | lot 2 |
-| skill `completer-une-pr-empilee`, contrôle de la pile | `CLAUDE.md`, skills `relire-une-pr` et `preparer-une-modification`, `docs/guide-git.md` | lot 3 |
 | skill `travailler-en-mode-booste`, hooks de Claude Code | `CLAUDE.md`, `docs/guide-prompting.md`, `docs/guide-git.md`, `docs/securite.md` | lot 3 |
-| skill `revue-des-ressources` | `CLAUDE.md` | lot 3 |
-| `.rgignore` | `BONNES-PRATIQUES.md` | lot 3 |
-| `pyproject.toml`, `docker-compose.yml` | `BONNES-PRATIQUES.md`, `docs/outils.md`, `LISEZMOI.md` | lot 2 |
 
 `.gitleaksignore` et le hook Git `pre-push` sont cités sans être fournis : le projet
 les crée lui-même (`LISEZMOI.md`, « Ce que le kit ne contient pas »).
+
+Les deux renvois du lot 2 (skills de l'interface ; `pyproject.toml` et
+`docker-compose.yml`) sont résolus par le lot 2 et retirés du tableau.
+Le renvoi au skill `revue-des-ressources` est résolu par le lot 3B, ceux du skill
+`completer-une-pr-empilee` et de `.rgignore` par le lot 3C : tous retirés du
+tableau.
+
+### Lot 2 : backend et interface (17/11/2026)
+
+État lu : le projet d'origine au commit `46b8711`, sans ses modifications non
+committées. Fichiers repris de ce commit ; les noms propres, les mots du métier et
+les chemins de poste remplacés par des noms génériques (`LISEZMOI.md`, « Noms
+génériques »).
+
+Section « Publication » du skill `preparer-la-pr` recomparée avec la PR #75 du
+projet d'origine : toujours ouverte, sans relecture ni commit depuis `5065dce`. Deux
+précisions manquaient au kit et y sont ajoutées (« forme de l'ouverture et de la
+description » parmi les différences du mode boosté ; archive faite sur la branche
+que désigne le contrôle des autres PR). Le reste des écarts est voulu : noms et
+dates retirés, détail de la pile reporté au lot 3.
+
+#### Backend
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `modeliser-les-donnees` | comparé à la source : rien à reprendre |
+| skill `ecrire-des-tests` | section « Prouver que les tests détectent une erreur » gardée ; le repère sur les outils des droits de la base remplacé par les outils fournis ; la remarque sur les tests `transaction=True` reprise |
+| `ruff.toml` | rien sur le fond ; `config` déclaré comme dossier du projet (`known-first-party`), sans quoi ruff range mal les imports des fichiers du kit tant que `startproject` n'a pas créé `config/__init__.py` |
+| `.env.example` | aligné sur la CI : variables de connexion et de sessions ajoutées (marquées « exemple »), ports locaux, `APP_PORT` lu aussi par l'interface |
+| `pyproject.toml` | créé dans `backend/`, avec `.python-version`. Date `exclude-newer` du projet d'origine, marquée à adapter |
+| `Dockerfile`, `.dockerignore` | créés dans `backend/` |
+| `docker-compose.yml` | une base et le backend, au lieu de deux bases et deux services : les trois règles en tête, et une phrase pour le cas de plusieurs parties. Le second service du projet d'origine n'est pas repris (section 4) |
+| fonctions `require_env` | `backend/config/env.py`, avec en tête l'extrait de réglages des deux comptes de la base, que lisent les outils de test |
+| script du compte de base aux droits limités | `backend/database/create-app-role.sh`. **Ajouté** : le modèle de la migration qui donne ses droits au compte (`database/migrations/app_account_privileges.py`, rangé sous `migrations/` pour que ruff le traite comme une migration), sans lequel le script ne sert à rien |
+| outils de test : rôle limité, pannes provoquées | `tests/database_roles.py`, `tests/database_faults.py`, et `tests/conftest.py` qui les branche. **Ajoutés** : leurs tests (`test_database.py`, qui vérifie aussi le journal de la base ; `test_database_faults.py`). Jeu de données fictif en squelette (`fake_tenant.py`, avec le test de la langue de Faker) |
+| `.github/workflows/ci-backend.yml` | créé depuis le job `backend` de `ci.yml`, avec les deux étapes ajoutées ; le job `backend` est retiré de `ci.yml`, qui ne garde que le job `skills` (lot 3) et les deux jobs du socle |
+| `docs/architecture.md` | une section par décision, datée dans son titre ; deux sections d'exemple qui accompagnent les modules (droits du compte de la base, schéma OpenAPI) |
+
+#### Interface
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` | généralisés : maquette de référence, système de design (jetons à adapter), noms des fichiers communs décrits par leur rôle. Les rubriques propres au code de l'interface du projet d'origine (sortes d'erreurs de son client de l'API, mot de passe provisoire, adresses) sont réduites à leur règle |
+| `package.json` (scripts), `.npmrc`, `.node-version` | repris ; versions exactes du projet d'origine ; ses `overrides` (correctifs npm du moment, section 4) non repris ; sa police non reprise non plus, choix d'apparence propre au projet |
+| `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore` | repris ; renvois vers les documents du projet d'origine retirés ; règle Tailwind marquée à retirer sans Tailwind |
+| `playwright.config.ts`, outils `e2e/` | `playwright.config.ts` et `e2e/axe.ts` repris ; `e2e/fakeApi.ts` et `e2e/screens.ts` réécrits en squelette (connexion d'une session Django classique) ; **ajouté** `e2e/pages.spec.ts`, sans lequel `playwright test` ne trouve rien à lancer |
+| `vite.config.ts`, script de contrôle du CSS construit | repris ; variable du port renommée ; contrôle du CSS marqué propre à Tailwind |
+| `launch.json` | réécrit sans chemin de poste : `uv` et `npm` appelés par leur nom (non vérifié dans l'application de bureau) |
+| `.github/workflows/ci-frontend.yml` | créé depuis le job `frontend` du projet d'origine |
+| pont backend et interface | commande `export_openapi`, son test, `openapi-ts.config.ts`, et les deux étapes de CI ; les corrections du schéma propres au projet d'origine décrites dans un repère, pas reprises |
+
+#### Lignes des sections 5 et 6 marquées lot 2
+
+| Ligne | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| 5, thème 6 : tests avec pytest | Vitest et Playwright ajoutés (section 6 du catalogue, « Interface ») |
+| 6, Tests | les quatre pratiques ajoutées |
+| 6, Sécurité et données | ajoutées : journal de la base, message de refus et erreur 500, textes échappés et fichiers déposés, lien entre services, et les pratiques de l'interface (nouvelle rubrique « Interface »). **Reporté** au lot 3 : « réponses non mises en cache », qui relève du module « données personnelles » |
+| 6, CI, outils et dépendances | ajoutées : npm, navigateur intégré. Déjà là depuis le lot 1 : fausse alerte du détecteur, action GitHub, recopie avec licence. **Reporté** au lot 3 : « scripts des skills et des hooks vérifiés par la CI », avec `ci-skills.yml` |
+
+#### Report du lot 1 vers le lot 2
+
+| Élément | Ce qui a été fait |
+|---|---|
+| `.gitignore` | partie Node et résultats de Playwright déplacés dans `frontend/.gitignore`. La partie Python reste à la racine : les scripts des skills, hors de `backend/`, produisent les mêmes caches |
+| `.gitattributes` | ligne de l'interface déplacée dans `frontend/.gitattributes` |
+| bloc ruff de `.pre-commit-config.yaml` | reste à sa place, repéré par son commentaire : pre-commit ne lit qu'un fichier, à la racine |
+| `modeles/CLAUDE.md`, rubriques des modules | « Architecture » (deux comptes de la base, types tirés du schéma), « Sécurité » (journal de la base, interface) et tableau « Procédures » (skills de l'interface) mis à jour. **Reportés** au lot 3 : « Isolation des données », « Reprise d'un logiciel existant » |
+
+### Lot 3A : rattrapage du tronc commun et de l'interface (17/11/2026)
+
+Le lot 3 est découpé en quatre PR empilées (décidé le 17/11/2026) : A rattrapage,
+B modules légers, C conversations, jetons et PR empilées, D garde-fous, mode boosté
+et avancée express.
+
+**Correction des états lus.** Le lot 2 a lu le commit `46b8711`, qui est
+*antérieur* au commit `011c6ed` du lot 1 dans la pile des PR du projet d'origine
+(vérifié avec `git merge-base --is-ancestor`). Pour les fichiers du lot 2, seul le
+skill TypeScript a changé entre les deux (correction du jeton, déjà dans le kit).
+
+**État lu pour le lot 3** : le haut de la pile du projet d'origine, sa PR #86,
+commit `112d92c` ; aucune de ses PR n'est fusionnée. Changements du tronc commun et
+de l'interface depuis `011c6ed`, repris ou non :
+
+| Fichier de la source | Ce qui a été fait |
+|---|---|
+| `CLAUDE.md` | dossier `.claude/agents/` et règle de l'agent `lecteur` repris. **Reportés** : vérification du haut de la pile au démarrage (lot 3C, PR empilées, et 3D, son hook), exceptions du mode boosté et de l'avancée express (lot 3D) |
+| `docs/guide-prompting.md` | « Résumer ou repartir » et « lecture simple sur Haiku » repris, sans les chiffres de l'audit des jetons (section 4) ; la phrase de l'avancée express est **reportée** au lot 3D |
+| `.claude/agents/lecteur.md` | nouveau dans le kit, généralisé |
+| skill `concevoir-un-ecran` | saisie tolérante, règles d'animation, pires données, questions « à trancher » et sources reprises ; renvois aux captures de veille non repris (archives) |
+| skill `ecrire-du-typescript` | correction du jeton déjà dans le kit ; description entre guillemets déjà dans le kit |
+| skill `preparer-la-pr` | renvoi précis à la section du mode boosté : **reporté** au lot 3D, avec le skill |
+| `docs/outils.md` | outils évalués repris (agent `lecteur`, QA-swarm, `claude-code-setup`, Find Skills, skills d'Emil Kowalski, Strix), sans les chiffres de coût ; « Vérification de la version au démarrage » et « Avancée express » **reportées** au lot 3D |
+| `docs/listes-de-controle.md` | compte de démonstration (pré-commercialisation), usage sur mobile (avant le pilote) repris ; cases propres au projet non reprises |
+| `docs/journal-des-problemes.md`, `docs/questions-ouvertes.md`, `docs/securite.md`, `docs/bienvenue.md` | entrées propres au projet (section 4) : rien à reprendre sur la forme |
+
+### Lot 3B : modules légers (17/11/2026)
+
+État lu : le projet d'origine au commit `112d92c` (haut de sa pile, PR #86), par
+`git show`, sans toucher à son arbre de travail. Noms propres et mots du métier
+remplacés par les noms génériques du kit (`tenant_id`, locataire, `make_tenant`,
+préfixe `APP_`) ; le réglage de connexion de la Row-Level Security devient
+`app.current_tenant_id`. Décisions du 17/11/2026 : les extraits de code vont dans
+une app `backend/tenants/` ; les tests de la source sont repris généralisés, avec
+des modèles d'exemple (`accounts.User`, `records.Record`) marqués à adapter ; le
+code du journal d'audit et du verrouillage optimiste n'est pas copié, seules leurs
+règles sont comparées.
+
+#### Lignes de la section 3
+
+| Module, élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| Plusieurs entreprises clientes : règles d'isolation | rubrique « Isolation des données » de `modeles/CLAUDE.md` reliée aux fichiers ; catalogue complété (connexion qui demande le locataire à la base, un seul point de création, aucun accès à tous les locataires, fermé par défaut, modèles fournis) |
+| modèle de base et manager filtrés | `backend/tenants/models.py` (`Tenant`, `TenantScopedModel`, `TenantScopedManager`, `TenantScopedQuerySet`, écritures vérifiées), `errors.py`, `context.py` (locataire courant, transmis à la base), `apps.py`. **Ajoutés** : `middleware.py`, réécrit sans le modèle d'utilisateur de la source (qui le rangeait avec ses comptes), et `services/tenants.py` (`new_tenant`) |
+| seconde barrière en base | `backend/tenants/row_security.py` (`tenant_row_security`), migrations `0001_initial` (écrite comme `makemigrations`) et `0002_tenant_row_security` ; section « Isolation entre locataires » de `docs/architecture.md` ; trois risques dans `docs/securite.md`. **Non repris** : les fonctions de la base qui donnent le locataire d'un email à la connexion (SQL propre au modèle d'utilisateur de la source) : décrites dans `docs/architecture.md`, à écrire par le projet (`LISEZMOI.md`) |
+| service unique de visibilité | `backend/tenants/services/visibility.py`, modèle à adapter (rôles d'exemple : administrateur, membre, assistant) |
+| tests d'isolation | `backend/tests/tenants/` : `test_tenant_context.py` (tel quel), `test_tenant_scoped_models.py` et `test_row_level_security.py` (généralisés), `test_visibility.py` (squelette). Le test de la source qui passait par une vraie connexion HTTP est remplacé par deux tests du middleware (`RequestFactory`). Champs attendus du jeu fictif listés dans `tests/fake_tenant.py`. **Non lancés** dans le kit, faute de projet Django : ruff seulement |
+| Données personnelles : données fictives | déjà dans `CLAUDE.md` et le catalogue : rien à reprendre |
+| journal d'audit | code non copié (décision du 17/11/2026) ; règles comparées : deux précisions ajoutées au catalogue (action refusée sans ligne ; connexion refusée inscrite dans le locataire du compte visé) ; suppression à l'échéance avec les lignes du journal, case « avant le pilote » |
+| verrouillage optimiste | code non copié ; une précision ajoutée au catalogue (toute écriture sur la fiche passe par la version) |
+| journaux de la base sans valeurs | fait au lot 2 ; case « avant le pilote » ajoutée pour chaque serveur qui recevra des données réelles |
+| réponses non mises en cache | report du lot 2 traité : catalogue (rubrique « Interface ») et case « avant le pilote » (`Cache-Control: no-store` côté backend) ; ajoutée aussi : journaux d'accès sans paramètres d'adresse |
+| `check_personal_data.py` | **reporté** au lot 3C, avec le dossier du skill `archiver-les-conversations` qui le contient ; aucune mention ajoutée ici, pour ne pas renvoyer vers un fichier absent |
+| `docs/conformite.md` | comparé : aide à l'analyse d'impact (AIPD) pour les clients et durées fixées par la réglementation du secteur ajoutées ; obligations propres au métier de la source non reprises (section 4) ; guide RGPD de la CNIL, case « avant le pilote » |
+| Reprise d'un logiciel existant : code d'origine en lecture seule | rubrique de `modeles/CLAUDE.md` complétée (copie sans secret, original qui continue de tourner, inventaire du logiciel repris) |
+| tests de comparaison | rubrique et catalogue : écarts voulus (défauts de l'original) ; vérification ciblée en quatre points dans le skill `preparer-une-modification` (report du lot 1 traité) |
+| valeurs propres au premier client en réglages | rubrique : par locataire s'il y en a plusieurs, valeurs de l'original pour le premier client, droits des modèles de documents |
+| exclusions `legacy/` | déjà dans `.pre-commit-config.yaml`, `ruff.toml` et `.semgrepignore`, repérées par un commentaire. **Pas déplacées** (report du lot 1) : pre-commit, ruff et Semgrep ne lisent chacun qu'un fichier, à la racine ; même raison qu'au lot 2 pour le bloc ruff |
+| Veille : skill `revue-des-ressources` | créé, généralisé : ni captures, ni comptes suivis, ni dates ni numéros de PR de la veille de la source ; outil de transcription cité en exemple ; surfaces de l'application sans le document propre à la source ; recueil des faits possible par l'agent `lecteur`. Ligne ajoutée au tableau « Procédures » de `modeles/CLAUDE.md`, pratique ajoutée au catalogue (section 9). **Reporté** au lot 3D : la phrase qui renvoie au skill `avancer-en-express` |
+
+#### Lignes des sections 5 et 6
+
+| Ligne | Ce qui a été fait |
+|---|---|
+| 5 | aucune ligne ne concerne ces modules |
+| 6, Sécurité et données personnelles : « réponses non mises en cache » | ajoutée (ligne précédente) |
+
+#### Section 7
+
+- **Hypothèses d'organisation** : le module « plusieurs entreprises clientes » exige
+  le backend et suppose un modèle d'utilisateur qui hérite de `TenantScopedModel` ;
+  dit dans `LISEZMOI.md` (tableau des blocs, étape 7).
+- **Liens croisés de la CI** : aucun nouveau. Les tests de `tests/tenants/` tournent
+  avec `ci-backend.yml` une fois les apps d'exemple remplacées.
+- Les autres points (modules liés, paires à mettre à jour, hooks) concernent les
+  lots 3C et 3D.
+
+#### Autres fichiers touchés
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/ruff.toml` | `accounts` et `records` ajoutés à `known-first-party` : sans eux, ruff range mal les imports des modèles du module tant que ces apps n'existent pas (même raison que `config` au lot 2) |
+| skills `modeliser-les-donnees`, `ecrire-des-tests` | renvois vers `tenant_row_security` et `tests/tenants/` |
+| `LISEZMOI.md` | tableau des blocs, retrait d'un module, étape 7, repères (99 lignes dans 42 fichiers), renvois |
+
+Non fait dans cette PR : relecture indépendante par un sous-agent (écartée par la
+décision du 17/11/2026).
+
+### Lot 3C : conversations et jetons, PR empilées (17/11/2026)
+
+État lu : le commit `112d92c` du projet d'origine, comme le lot 3A. Écrite
+depuis la PR 3A en parallèle de la PR 3B, puis reposée sur elle le 18/11/2026 :
+conflits dans `LISEZMOI.md`, `BONNES-PRATIQUES.md`, ce document et le tableau
+« Procédures » de `modeles/CLAUDE.md`, résolus en gardant les deux apports. Noms propres, dates et numéros de PR du projet
+d'origine retirés des scripts, des tests et des documents ; les tests restent ceux
+de la source, généralisés.
+
+**Choix de la CI des scripts (décidé le 17/11/2026).** `ci-skills.yml` ne dépend
+plus du backend : `uv run --no-project`, pytest et mypy en version figée dans le
+fichier, au lieu du verrou `backend/uv.lock` de la source. Le module « conversations
+et jetons » s'installe ainsi sans le module backend, et le lien croisé de la
+section 7 (« le job des scripts emprunte le verrou du backend ») disparaît. Les
+commandes des skills suivent (`uv run --no-project --python 3.12 python …`) : les
+scripts n'importent que la bibliothèque standard.
+
+#### Conversations et jetons
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `archiver-les-conversations` | repris : moment de l'archive (à l'ouverture de la PR, sous le même accord), contrôle des autres PR avant d'écrire, sous-agents, bilan, conversations en cours, recherche des données personnelles par script, répartition par branche, renommage des branches `claude/...`. Nouvelle section 6 (tests des scripts). Abonnement de l'équipe en repère |
+| `export_conversations.py`, `count_tokens.py` et leurs tests | repris de la source ; décisions et revues datées du projet d'origine réduites à leur raison |
+| `conversation_folders.py`, `redaction.py`, `check_personal_data.py` et leurs tests | nouveaux dans le kit. Nom du fichier de mots à masquer (`redaction.py`) en repère ; dossiers d'exemple `projet`, `projet-clients`, `projet/frontend` |
+| `valeurs-ignorees.txt` | en-tête seul (section 4). Le test qui exigeait au moins une valeur accepte une liste vide |
+| jetons par branche | repris (`count_tokens.py --by-branch`, colonne `branche`) |
+| `tarifs.csv` | identique à la source : rien à reprendre |
+| modèle d'audit des jetons | `docs/consommation-ia/modele-audit.md`, squelette tiré de l'audit de la source : méthode et pistes de mesure, sans aucun chiffre (section 4) |
+| `.rgignore` | repris tel quel |
+| permissions de `.claude/settings.json` | celles du kit sont déjà celles de la source, hors les deux règles `deny` des captures de veille (module veille, PR 3B). Le bloc `hooks` est **reporté** à la PR 3D |
+| `.github/workflows/ci-skills.yml` | créé (choix ci-dessus) ; `ci.yml` supprimé. Les étapes des hooks de la source (`HOOK_DIR`) sont **reportées** à la PR 3D |
+| `docs/outils.md`, « Conversations » et « Comptage des jetons » | reprises : recherche et `.rgignore`, effet sur VS Code, branche d'archivage, répartition par branche, audit ponctuel ; contexte de l'offre Claude en repère ; ligne « Intégration continue » refaite pour `ci-skills.yml` |
+
+#### PR empilées
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| skill `completer-une-pr-empilee` | repris, généralisé ; renvoi au mode boosté marqué comme module |
+| `stack_status.py`, `stack_check.py` et leurs tests | repris, rangés dans le dossier du skill d'archivage (section 7, « Modules liés »), ce que disent le skill, `docs/guide-git.md` et `LISEZMOI.md` (« Modules liés ») |
+| « PR empilées » de `docs/guide-git.md` | reprise : commande et codes de sortie du contrôle, partir du haut de la pile, pile à deux hauts (exemple généralisé), récupération par `git fetch` puis `git reset --hard`. La puce du mode boosté est **reportée** à la PR 3D |
+| contrôle de la pile dès le plan | skill `preparer-une-modification`, section 2 : commande et réponse citée dans le plan |
+| skill `preparer-la-pr`, détail du contrôle de la pile | commande et codes de sortie (0, 1, 2) repris dans l'étape 1 de la publication. La forme imposée des envois est déjà dans le kit (paragraphe « garde-fous ») ; son hook est **reporté** à la PR 3D |
+| `modeles/CLAUDE.md` | rubrique « Git » : exception des envois de `completer-une-pr-empilee`, vérification du haut de la pile au début de chaque conversation ; ligne du skill dans « Procédures ». Le hook de démarrage qui le vérifie (`stack_guard.py`) est **reporté** à la PR 3D |
+
+#### Lignes des sections 5, 6 et 7 marquées lot 3
+
+| Ligne | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| 5, thème 2 : archives protégées par les seules permissions | `.rgignore` livré, catalogue renvoyé au module |
+| 5, thème 2 : jetons par branche | catalogue à jour |
+| 5, thème 3 : PR empilées, partir du haut de la pile | catalogue à jour (section 3) |
+| 5, thèmes 3, 4 et 9 : hook qui refuse envois et fusions, exception du mode boosté | **reportés** à la PR 3D |
+| 6, Git et PR, ligne du lot 3 | catalogue à jour |
+| 6, CI : scripts des skills et des hooks vérifiés par la CI | scripts des skills : fait (`ci-skills.yml`). Hooks : **reporté** à la PR 3D |
+| 6, Leçons : script qui réécrit des fichiers partagés | ajoutée au tableau de la section 11 du catalogue, avec celle des branches préparées hors du haut de la pile |
+| 6, Leçons : hook qui bloque en cas de panne | **reportée** à la PR 3D |
+| 6, Leçons de l'audit des jetons | déjà au catalogue depuis le lot 1 ; la méthode renvoie au modèle d'audit |
+| 7, Modules liés | `LISEZMOI.md`, étape 2 (« Modules liés »), et les deux skills |
+| 7, Paires à mettre à jour ensemble | moment de l'archive relu dans les deux skills : à l'ouverture de la PR, sous le même accord, dans les deux |
+| 7, Liens croisés de la CI | lien du job des scripts avec le backend supprimé (choix ci-dessus) ; les deux autres liens ne relèvent pas de cette PR |
+
+### Lot 3D : garde-fous de Claude Code, mode boosté et avancée express (17/11/2026)
+
+État lu : le commit `112d92c` du projet d'origine, comme le lot 3A. Écrite depuis le
+lot 3A en parallèle des lots 3B et 3C, puis reposée sur le lot 3C le 18/11/2026
+(conflits dans les documents communs, les deux apports gardés). Ses fichiers ne sont pas repris ici : skill
+`archiver-les-conversations` (dont `stack_status.py` et `stack_check.py`),
+`completer-une-pr-empilee`, `.rgignore`, permissions de `settings.json`,
+`ci-skills.yml`.
+
+Noms propres remplacés par des noms neutres, chacun avec un repère `<à adapter>` :
+variable `PROJET_CONTEXT_THRESHOLD`, dossiers d'état `projet-conversation-guard` et
+`projet-push-guard`. L'étiquette « mode boosté » et les phrases `mode boosté : go
+<nom>` et `mode boosté : stop` sont gardées (français courant, pas un nom du
+projet), avec un repère dans `push_guard.py`. Prénoms, dates de décision, numéros de
+PR et mesures de poste retirés ou rendus en « projet d'origine ».
+
+#### Section 3
+
+| Élément | Ce qui a été fait, ou ce qui est reporté |
+|---|---|
+| hook « une conversation par sujet » | `conversation_guard.py` repris, avec ses tests |
+| hook de garde (envois vers `main`, fusions) | `push_guard.py`, `push_guard_commands.py`, `push_guard_plan.py`, `push_guard_shell.py` repris, avec leurs tests |
+| hook de vérification de la version au démarrage | `stack_guard.py` repris tel quel ; il lance `stack_status.py` du module « PR empilées » (lot 3C), dépendance dite dans son en-tête, `LISEZMOI.md` et `docs/outils.md` |
+| fichier d'outils communs | `hook_support.py` et son test |
+| bloc `hooks` de `settings.json` | ajouté à `modeles/.claude/settings.json`, identique à la source ; les permissions ne changent pas (lot 3C) |
+| règles d'écriture d'un hook | pas de section à part dans la source : reprises dans `docs/outils.md` (sections des trois hooks : ne jamais bloquer un message, `exit 1` en cas d'échec, `onFailure`, état hors du dépôt, `python -I`) et dans le catalogue, section 1 |
+| skills `travailler-en-mode-booste` et `avancer-en-express` | repris, généralisés. Dans `avancer-en-express` : agent `Explore` remplacé par l'agent `lecteur` (règle du kit : pas `Explore` pour une lecture), exemple du journal aligné sur la lecture simple sur Haiku, lignes « montants » et « isolation » réécrites pour le kit (repère sur les calculs du métier) |
+| `docs/plans-boost/README.md` | repris, date en `JJ/MM/AAAA` |
+| partie du hook qui lit le plan | `push_guard_plan.py` (ci-dessus) |
+| tests des hooks dans la CI | fait à la repose sur le lot 3C (18/11/2026) : étapes `HOOK_DIR` de `ci-skills.yml`. `docs/outils.md` décrit déjà ces étapes et donne les commandes d'un poste |
+
+#### Sections 5 et 6, lignes du lot 3
+
+| Ligne | Ce qui a été fait |
+|---|---|
+| 5, thèmes 3 et 9 : branche principale protégée par le seul hook de commit | catalogue, section 3 : le hook de Claude Code nommé, renvoi vers `docs/outils.md` |
+| 5, thème 4 : exception du mode boosté | catalogue, section 4 : « à l'essai », renvoi vers la nouvelle sous-section |
+| 6, Garde-fous et mode boosté | nouvelle sous-section du catalogue, section 1 : « Garde-fous de Claude Code et mode boosté » |
+| 6, leçon « un hook qui bloque en cas de panne… » | catalogue, section 11, avec la leçon de la forme simple |
+| 6, CI : « scripts des skills et des hooks vérifiés par la CI » | fait à la repose sur le lot 3C : étapes des hooks dans `ci-skills.yml` |
+
+#### Section 7
+
+- « Le mode boosté ne tient pas sans le hook de garde » : dit dans `LISEZMOI.md`
+  (« Dépendances entre ces modules »), le skill, `docs/outils.md` et le catalogue.
+- « Hooks : la partie délicate » : noms renommés, puis tests, mypy strict et ruff
+  relancés dans le kit (résultats dans la description de la PR). Deux tests exigent `stack_status.py`
+  (`test_default_check_is_the_stack_status_script` et
+  `test_stack_status_needs_only_the_standard_library`) : ils passent depuis la
+  repose sur le lot 3C.
+
+#### Reports des lots précédents vers le lot 3D
+
+| Report | Ce qui a été fait |
+|---|---|
+| `preparer-la-pr`, forme imposée des envois | le hook nommé (`push_guard.py`) et le renvoi « Mode boosté », « Forme simple » de `docs/outils.md` ajoutés ; le reste de la section « Publication » ne change pas |
+| `preparer-la-pr`, renvoi à la section du mode boosté | « section 4, étape 6 » ajouté |
+| `CLAUDE.md`, exceptions du mode boosté et de l'avancée express | ajoutées dans « Façon de travailler », avec l'exception des leçons ajoutées à un skill ; aussi : dossiers `.claude/hooks/` et `docs/plans-boost/`, branches `boost/`, hook nommé dans « Interdits », deux lignes du tableau « Procédures ». Chaque ajout est marqué de son module |
+| `CLAUDE.md`, vérification du haut de la pile au démarrage | partie hook (`stack_guard.py`) ajoutée dans un paragraphe à part ; la règle elle-même vient avec le lot 3C |
+| `docs/guide-prompting.md`, phrase de l'avancée express | ajoutée, avec la phrase de validation du mode boosté complétée |
+| `docs/outils.md`, « Vérification de la version au démarrage » et « Avancée express » | ajoutées, avec « Avertissement une conversation par sujet » et « Mode boosté » ; ligne « Hooks de Claude Code » dans « Environnement » |
+| renvois du tronc commun vers les hooks et le mode boosté (lot 1) | résolus : `docs/guide-git.md` (ligne `boost` des préfixes, paragraphe « Mode boosté » des PR empilées) et `docs/securite.md` les nomment (et `docs/securite.md` reprend le risque du `.venv` d'un dossier parent) ; `LISEZMOI.md`, « Ce que le kit ne contient pas », mis à jour |
+
+**Ajouté** : les trois questions « à l'essai » de la source dans
+`docs/questions-ouvertes.md` (pause des 5 PR, une session par PR, avancée express),
+que les skills citent.
+
+**Relecture indépendante** (sous-agent) : corrigés, la commande mypy des hooks
+(pytest manquait), le guide Git (ligne `boost`, paragraphe du mode boosté), la grille
+de l'avancée express (pas de verdict sur un outil confié à Haiku), le risque du
+`.venv` (aussi `push_guard.py`), la consigne de retrait des modules, les repères des
+phrases du mode boosté. **À vérifier à la repose sur le lot 3C** : la règle de
+`CLAUDE.md` « au début de chaque conversation, vérifier le haut de la pile », et la
+description de `stack_status.py` et de ses codes de sortie, que cite le skill du
+mode boosté.
+
+**Non repris** : le paragraphe de la source sur l'historique des PR qui ont ajouté
+les hooks à la CI (dates, titres des PR du projet d'origine) ; les chiffres de
+l'audit des jetons dans « Avertissement une conversation par sujet » (section 4).
+
+### Rattrapage de `main` (21/11/2026)
+
+**Constat.** Les sept PR des lots 1 à 3 (#1 à #7 de ce dépôt) ont été fusionnées le
+18/11/2026, mais seule la #1 visait `main`. Les #2 à #7, empilées, sont parties
+chacune dans la branche du dessous : `main` ne contenait que le lot 1 (44 fichiers
+sur 140). Cause : une PR empilée n'est redirigée vers `main` que si la branche
+fusionnée sous elle est supprimée ; ici, aucune ne l'a été (suppression automatique
+désactivée dans le dépôt) et aucune base n'a été corrigée avant la fusion. Le projet
+d'origine est tombé dans le même piège le 19/11/2026 et en a tiré une règle de son
+guide Git (vérifier « … into main » avant chaque fusion), à reprendre dans la mise à
+jour suivante.
+
+**Ce qui a été fait.** Branche `maj/rattrapage-main`, partie de `main` : contenu
+repris tel quel de `maj/lot-3c-conversations-pile`, où la PR #7 a été fusionnée
+(arbre identique au dernier commit du lot 3D, `9aae947`). Seule différence gardée de
+`main` : le mode d'emploi, renommé de `LISEZMOI.md` en `README.md` sur GitHub le
+18/11/2026. Renvois actifs corrigés (catalogue, `CLAUDE.md` du kit, trois fichiers
+de CI et `backend/pyproject.toml` des modèles) ; ceux des sections précédentes de ce
+document, historiques, gardent l'ancien nom. Paragraphe « Statut » du mode d'emploi
+corrigé : il ne citait que les lots 1, 2 et 3B.
+
+**Reste ouvert**, repris par la mise à jour suivante : le point « À vérifier à la
+repose sur le lot 3C » du lot 3D ci-dessus (règle du haut de la pile dans
+`CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie).

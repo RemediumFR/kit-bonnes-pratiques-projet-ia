@@ -6,5 +6,110 @@
     "ask": [
       "Read(./docs/archives/conversations/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stack_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/conversation_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*push*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(*erge*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(* pr *)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "PowerShell(*push*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*erge*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(* pr *)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Monitor|mcp__terminal__run_in_terminal|mcp__ccd_pr__set_auto_merge",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
   }
 }

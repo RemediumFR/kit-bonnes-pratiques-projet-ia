@@ -1,0 +1,12 @@
+# Fichiers que Prettier ne met pas en forme.
+# Produits par la construction.
+dist/
+# Écrit par npm, dans sa propre mise en forme.
+package-lock.json
+# Résultats des vérifications Playwright (captures, traces).
+test-results/
+playwright-report/
+# Écrits par des outils (schéma de l'API par le backend, types et schémas zod par
+# Hey API) : jamais modifiés à la main, vérifiés « à jour » par la CI.
+openapi.json
+src/api/generated/

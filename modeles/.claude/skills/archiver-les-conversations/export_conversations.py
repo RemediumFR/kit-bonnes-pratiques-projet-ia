@@ -15,9 +15,14 @@ tâches, les messages internes, le raisonnement interne, les résultats des
 commandes et le contenu des fichiers écrits. Les fichiers bruts restent sur le
 poste.
 
+Le travail de chaque sous-agent (trace rangée dans
+<dossier>/<session>/subagents/agent-<id>.jsonl) est exporté dans un fichier à
+part, selon les mêmes règles ; la conversation porte, à l'endroit du lancement,
+le nom de ce fichier.
+
 Usage (depuis la racine du dépôt ou d'une copie de travail) :
     python .claude/skills/archiver-les-conversations/export_conversations.py \
-        --member <Prénom> --dest docs/archives/conversations [--session <id>]
+        --member Camille --dest docs/archives/conversations [--session <id>]
 
 Par défaut, il lit les dossiers de conversations du dépôt principal et de toutes
 ses copies de travail (worktrees), et les affiche avant d'exporter.
@@ -30,14 +35,17 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import shutil
-import subprocess
 import sys
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from conversation_folders import default_source_dirs
+from redaction import load_masked_words, mask_file, redact
+from stack_check import StackCheckError, check_archive_target
 
 # Taille maximale d'un fichier Markdown produit, en octets. Le hook
 # check-added-large-files refuse les fichiers de plus de 500 Ko : on reste
@@ -49,24 +57,33 @@ MAX_TOOL_SUMMARY = 300
 
 SYSTEM_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 
-# Un lien web, jusqu'au premier caractère qui ne peut pas en faire partie dans
-# un texte Markdown ou une commande (espace, guillemet, parenthèse...).
-URL = re.compile(r"https?://[^\s<>\"'`()\[\]\\]+")
-# Lien signé : il contient une clé d'accès temporaire à un fichier. Il ne doit
-# jamais arriver dans le dépôt. Marques reconnues : signatures récentes d'Amazon
-# S3 et de Google Cloud Storage (x-amz-, x-goog-), anciennes signatures et
-# CloudFront (Signature, AWSAccessKeyId, GoogleAccessId, Key-Pair-Id), Azure
-# (sig). « ; » avant le paramètre : lien copié depuis du HTML (« &amp; »).
-SIGNED_URL_MARK = re.compile(
-    r"x-amz-|x-goog-|[?&;](sig|signature|awsaccesskeyid|googleaccessid|key-pair-id)=",
-    re.IGNORECASE,
-)
-SIGNED_URL_REPLACEMENT = "lien-signe-retire-de-l-archive"
+# Sous-agents. Claude Code range la trace d'un sous-agent à côté de sa
+# conversation (<dossier>/<session>/subagents/agent-<id>.jsonl) ; dans la
+# conversation, le résultat du lancement porte son identifiant (`agentId`).
+SUBAGENT_SPEAKER = "Sous-agent"
+# Dans la trace, les messages « utilisateur » sont les consignes de Claude.
+SUBAGENT_BRIEF_SPEAKER = "Claude (consigne)"
+# L'identifiant vient d'un fichier lu sur le poste et sert à construire des noms
+# de fichiers : minuscules et chiffres seulement, comme ceux de Claude Code. Ni
+# « ../ » (lire ou écrire hors des dossiers prévus), ni « _ » (un nom pris pour
+# celui d'une autre conversation), ni majuscule (sous Windows, « ABC » et « abc »
+# désignent le même fichier) : relevé par une revue de sécurité.
+SUBAGENT_ID = re.compile(r"[a-z0-9]{1,64}")
+# Caractère nul : retiré de tout texte lu, avant le nettoyage. Sinon, glissé au
+# milieu d'un mot à masquer ou d'un lien signé, il les cacherait au nettoyage
+# (relevé par une revue de sécurité). Il ne sert plus qu'au repère ci-dessous.
+NUL = "\x00"
+# Repère laissé à l'endroit du lancement, remplacé à l'écriture par le nom du
+# fichier du sous-agent, qui n'est connu qu'à ce moment. Le texte lu ne contenant
+# plus de caractère nul, il ne peut ni imiter ce repère, ni être pris pour lui.
+SUBAGENT_MARK = NUL + "{}" + NUL
+SUBAGENT_MARK_PATTERN = re.compile(NUL + "([a-z0-9]{1,64})" + NUL)
+SUBAGENT_TRACE_MISSING = "trace absente du poste"
 
-# Liste des mots à masquer, propre au poste du membre et hors du dépôt : la
-# mettre dans le dépôt y publierait justement ce qu'elle doit cacher.
-MASK_FILE_NAME = "projet-mots-a-masquer.txt"  # <à adapter : nom du projet>
-MASK_REPLACEMENT = "[retiré]"
+# Une conversation dont le dernier message a moins de 30 minutes est peut-être
+# encore en cours : son export n'en a que le début, et la suite partira au
+# prochain archivage. Simple avertissement (décision d'équipe).
+ACTIVE_MINUTES = 30
 
 
 @dataclass
@@ -79,64 +96,29 @@ class Block:
 
 
 @dataclass
+class SubagentLaunch:
+    """Un sous-agent lancé dans une conversation."""
+
+    agent_id: str
+    description: str
+    model: str
+
+
+@dataclass
 class Conversation:
-    """Ce que l'on garde d'une conversation pour l'export."""
+    """Ce que l'on garde d'une conversation (ou d'un sous-agent) pour l'export."""
 
     session_id: str
     title: str
     first_timestamp: str
     last_timestamp: str
     blocks: list[Block]
-
-
-def main_repository_root(start: Path) -> Path:
-    """Racine du dépôt principal, que `start` soit dans celui-ci ou dans une copie
-    de travail (worktree).
-
-    Une copie de travail a sa propre racine (`.claude/worktrees/<nom>/`), mais
-    partage le dossier `.git` du dépôt principal : Git le donne avec
-    `--git-common-dir`, et son dossier parent est la racine du dépôt principal.
-    """
-    git = shutil.which("git")
-    if git is None:
-        raise RuntimeError("Git est introuvable sur ce poste.")
-    # Arguments fixes, sans shell : aucune saisie extérieure ne peut modifier la
-    # commande (règle ruff S603 levée pour cette ligne).
-    result = subprocess.run(  # noqa: S603
-        [
-            git,
-            "-C",
-            str(start),
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-common-dir",
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"{start} n'est pas dans un dépôt Git : {result.stderr.strip()}"
-        )
-    return Path(result.stdout.strip()).resolve().parent
-
-
-def default_source_dirs(start: Path) -> list[Path]:
-    """Dossiers où Claude Code range les conversations de ce dépôt.
-
-    Claude Code nomme le dossier d'un projet d'après son chemin, chaque caractère
-    autre qu'une lettre ou un chiffre devenant « - ». Les copies de travail
-    (worktrees), rangées dans le dépôt principal, ont un dossier dont le nom
-    commence comme celui du dépôt principal : on part donc toujours de celui-ci,
-    même lancé depuis une copie de travail. Les dossiers des copies supprimées
-    depuis sont lus aussi.
-    """
-    root = main_repository_root(start)
-    slug = re.sub(r"[^A-Za-z0-9]", "-", str(root))
-    projects = Path.home() / ".claude" / "projects"
-    return sorted(p for p in projects.glob(f"{slug}*") if p.is_dir())
+    # Fichier JSONL lu : ses sous-agents sont rangés dans un dossier voisin.
+    source: Path | None = None
+    launches: list[SubagentLaunch] = field(default_factory=list)
+    # Pour un sous-agent seulement : sa conversation d'origine et son modèle.
+    parent: Conversation | None = None
+    model: str = ""
 
 
 def format_timestamp(value: str) -> str:
@@ -152,6 +134,15 @@ def clean_member_text(text: str) -> str:
     return SYSTEM_REMINDER.sub("", text).strip()
 
 
+def one_line(text: str) -> str:
+    """Texte ramené à une ligne courte, sans accent grave : un accent grave
+    fermerait le bloc de code Markdown qui l'entoure. Sans caractère nul."""
+    line = " ".join(text.replace(NUL, "").split())
+    if len(line) > MAX_TOOL_SUMMARY:
+        line = line[:MAX_TOOL_SUMMARY] + " […]"
+    return line.replace("`", "'")
+
+
 def summarize_tool(name: str, tool_input: dict[str, Any]) -> str:
     """Résume un appel d'outil sur une ligne, sans contenu de fichier."""
     description = str(tool_input.get("description", "")).strip()
@@ -162,13 +153,24 @@ def summarize_tool(name: str, tool_input: dict[str, Any]) -> str:
         detail = str(tool_input.get("file_path", ""))
     else:
         detail = json.dumps(tool_input, ensure_ascii=False)
-    detail = " ".join(detail.split())
-    if len(detail) > MAX_TOOL_SUMMARY:
-        detail = detail[:MAX_TOOL_SUMMARY] + " […]"
     label = f"{description} : " if description else ""
-    # Un accent grave dans la commande fermerait le bloc de code Markdown.
-    safe_detail = detail.replace("`", "'")
-    return f"> Outil `{name}` — {label}`{safe_detail}`"
+    return f"> Outil `{name}` — {label}`{one_line(detail)}`"
+
+
+def subagent_launch_line(result: dict[str, Any]) -> tuple[str, SubagentLaunch | None]:
+    """Ligne affichée à l'endroit où un sous-agent est lancé, sans le repère du
+    lien, et le lancement retenu (aucun si l'identifiant est inutilisable comme
+    nom de fichier)."""
+    agent_id = str(result.get("agentId", ""))
+    if not SUBAGENT_ID.fullmatch(agent_id):
+        return "> Sous-agent : identifiant de sous-agent illisible, non exporté", None
+    launch = SubagentLaunch(
+        agent_id,
+        one_line(str(result.get("description", ""))),
+        one_line(str(result.get("resolvedModel", ""))),
+    )
+    label = f" — {launch.description}" if launch.description else ""
+    return f"> Sous-agent `{agent_id}`{label} : ", launch
 
 
 def _member_text_from_content(content: Any) -> str:
@@ -185,14 +187,27 @@ def _member_text_from_content(content: Any) -> str:
     return ""
 
 
-def read_conversation(path: Path, member: str) -> Conversation | None:
-    """Lit un fichier JSONL et en extrait les messages à archiver."""
+def read_conversation(
+    path: Path, member: str, *, subagent: bool = False
+) -> Conversation | None:
+    """Lit un fichier JSONL et en extrait les messages à archiver.
+
+    `subagent` : le fichier est la trace d'un sous-agent. Tous ses messages y sont
+    marqués « sidechain » ; ceux de l'« utilisateur » sont les consignes de
+    Claude, et les réponses sont celles du sous-agent.
+    """
     session_id = path.stem
     title = ""
     first = last = ""
     blocks: list[Block] = []
+    launches: list[SubagentLaunch] = []
+    asker = SUBAGENT_BRIEF_SPEAKER if subagent else member
+    answerer = SUBAGENT_SPEAKER if subagent else "Claude"
 
-    def add(speaker: str, timestamp: str, line: str) -> None:
+    def add(speaker: str, timestamp: str, line: str, mark: str = "") -> None:
+        # Tout texte lu perd ses caractères nuls avant le nettoyage (NUL) ; seul
+        # le repère d'un lien de sous-agent (`mark`), ajouté ici, en contient.
+        line = line.replace(NUL, "") + mark
         # Les morceaux successifs d'une même réponse forment un seul bloc.
         if blocks and blocks[-1].speaker == speaker:
             blocks[-1].lines.append(line)
@@ -210,11 +225,13 @@ def read_conversation(path: Path, member: str) -> Conversation | None:
             kind = entry.get("type")
             timestamp = str(entry.get("timestamp") or "")
             if kind == "custom-title":
-                title = str(entry.get("customTitle", "")) or title
+                title = str(entry.get("customTitle", "")).replace(NUL, "") or title
                 continue
             if kind not in {"user", "assistant", "attachment"}:
                 continue
-            if entry.get("isSidechain") or entry.get("isMeta"):
+            # Dans une conversation, un message « sidechain » vient d'un sous-agent
+            # (ancien format de Claude Code) : son travail n'y est pas repris.
+            if entry.get("isMeta") or (entry.get("isSidechain") and not subagent):
                 continue
             if entry.get("isCompactSummary"):
                 continue
@@ -223,6 +240,9 @@ def read_conversation(path: Path, member: str) -> Conversation | None:
                 last = timestamp
 
             if kind == "attachment":
+                # Le membre n'écrit jamais directement à un sous-agent.
+                if subagent:
+                    continue
                 attachment = entry.get("attachment") or {}
                 # Message envoyé par le membre pendant que Claude travaillait.
                 if attachment.get("type") == "queued_command" and "human" in str(
@@ -235,24 +255,34 @@ def read_conversation(path: Path, member: str) -> Conversation | None:
 
             content = (entry.get("message") or {}).get("content")
             if kind == "user":
+                result = entry.get("toolUseResult")
+                # Résultat du lancement d'un sous-agent : un lien vers son
+                # travail, à la place du rapport (un résultat d'outil, écarté).
+                if not subagent and isinstance(result, dict) and "agentId" in result:
+                    line, launch = subagent_launch_line(result)
+                    mark = SUBAGENT_MARK.format(launch.agent_id) if launch else ""
+                    add("Claude", timestamp, line, mark)
+                    if launch and all(launch.agent_id != x.agent_id for x in launches):
+                        launches.append(launch)
+                    continue
                 text = clean_member_text(_member_text_from_content(content))
                 # Notifications automatiques de fin de tâche : pas un message.
                 if text and not text.startswith("<task-notification>"):
-                    add(member, timestamp, text)
+                    add(asker, timestamp, text)
                 continue
 
-            # Réponse de Claude : texte et appels d'outils, sans raisonnement interne.
+            # Réponse : texte et appels d'outils, sans raisonnement interne.
             if not isinstance(content, list):
                 continue
             for item in content:
                 if not isinstance(item, dict):
                     continue
                 if item.get("type") == "text" and str(item.get("text", "")).strip():
-                    add("Claude", timestamp, str(item["text"]).strip())
+                    add(answerer, timestamp, str(item["text"]).strip())
                 elif item.get("type") == "tool_use":
                     tool_input = item.get("input")
                     add(
-                        "Claude",
+                        answerer,
                         timestamp,
                         summarize_tool(
                             str(item.get("name", "?")),
@@ -262,66 +292,43 @@ def read_conversation(path: Path, member: str) -> Conversation | None:
 
     if not blocks:
         return None
-    return Conversation(session_id, title or "Sans titre", first, last, blocks)
-
-
-def mask_file() -> Path:
-    """Emplacement de la liste des mots à masquer, sur le poste du membre."""
-    return Path.home() / ".claude" / MASK_FILE_NAME
-
-
-def load_masked_words(path: Path) -> list[str]:
-    """Mots ou expressions à masquer : un par ligne ; lignes vides et lignes
-    commençant par « # » ignorées. Aucune liste : rien à masquer."""
-    if not path.is_file():
-        return []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    return [w for w in (line.strip() for line in lines) if w and not w.startswith("#")]
-
-
-def redact(conversation: Conversation, words: list[str]) -> tuple[int, int]:
-    """Retire de la conversation les liens signés et masque les mots de la liste.
-
-    Appliqué à chaque export : un nouvel export remplace le précédent, et
-    remettrait sinon ce qu'une relecture avait retiré à la main. Un mot est
-    masqué partout, sans tenir compte des majuscules, même collé à d'autres
-    caractères (« Paris » masque aussi « Parisien », ou « \\nParis » écrit dans
-    une commande) : mieux vaut masquer trop que laisser passer. Renvoie le
-    nombre de liens retirés et de mots masqués.
-    """
-    links = 0
-
-    def replace_signed(match: re.Match[str]) -> str:
-        nonlocal links
-        if not SIGNED_URL_MARK.search(match.group()):
-            return match.group()
-        links += 1
-        return SIGNED_URL_REPLACEMENT
-
-    # Une seule recherche, du plus long au plus court : avec « Marie » puis
-    # « Marie Dupont » dans la liste, remplacer d'abord « Marie » laisserait
-    # « [retiré] Dupont ».
-    longest_first = sorted(words, key=len, reverse=True)
-    pattern = (
-        re.compile("|".join(map(re.escape, longest_first)), re.IGNORECASE)
-        if words
-        else None
+    return Conversation(
+        session_id,
+        title or "Sans titre",
+        first,
+        last,
+        blocks,
+        source=path,
+        launches=launches,
     )
-    masked = 0
 
-    def clean(text: str) -> str:
-        nonlocal masked
-        text = URL.sub(replace_signed, text)
-        if pattern is not None:
-            text, count = pattern.subn(MASK_REPLACEMENT, text)
-            masked += count
-        return text
 
-    # Le titre aussi : il donne son nom au fichier.
-    conversation.title = clean(conversation.title)
-    for block in conversation.blocks:
-        block.lines = [clean(line) for line in block.lines]
-    return links, masked
+def read_subagents(conversation: Conversation, member: str) -> list[Conversation]:
+    """Travail des sous-agents lancés dans la conversation.
+
+    Lu dans le dossier du fichier de la conversation : pour une conversation
+    présente dans deux dossiers, celui de la copie gardée. Une trace absente est
+    passée : la conversation le signale à l'endroit du lancement.
+    """
+    if conversation.source is None:
+        return []
+    folder = conversation.source.parent / conversation.source.stem / "subagents"
+    subagents: list[Conversation] = []
+    for launch in conversation.launches:
+        trace = folder / f"agent-{launch.agent_id}.jsonl"
+        if not trace.is_file():
+            continue
+        subagent = read_conversation(trace, member, subagent=True)
+        if subagent is None:
+            continue
+        subagent.session_id = launch.agent_id
+        subagent.title = (
+            f"Sous-agent : {launch.description}" if launch.description else "Sous-agent"
+        )
+        subagent.parent = conversation
+        subagent.model = launch.model
+        subagents.append(subagent)
+    return subagents
 
 
 def slugify(text: str) -> str:
@@ -333,22 +340,46 @@ def slugify(text: str) -> str:
     return slug[:60].strip("-") or "conversation"
 
 
-def render(conversation: Conversation, member: str) -> list[str]:
-    """Produit le Markdown, découpé en parties de taille raisonnable."""
-    header = [
+def header_lines(conversation: Conversation, member: str) -> list[str]:
+    """En-tête de l'export : d'où vient le texte, et ce qui en a été retiré."""
+    dates = (
+        f"- Du {format_timestamp(conversation.first_timestamp)} "
+        f"au {format_timestamp(conversation.last_timestamp)}"
+    )
+    parent = conversation.parent
+    if parent is None:
+        origin = [
+            f"- Session Claude Code : `{conversation.session_id}`",
+            f"- Membre : {member}",
+            dates,
+            (
+                "- Version lisible produite par le skill `archiver-les-conversations` "
+                ": messages et commandes, sans les résultats des commandes ni le "
+                "contenu des fichiers. Le fichier brut reste sur le poste du membre."
+            ),
+        ]
+    else:
+        origin = [
+            f"- Sous-agent Claude Code : `{conversation.session_id}`",
+            (
+                f"- Lancé depuis la conversation « {parent.title} » (session "
+                f"`{parent.session_id}`), archivée sous le même nom de fichier, "
+                "sans la fin `_sous-agent-…`"
+            ),
+            f"- Modèle : {conversation.model or 'inconnu'}",
+            f"- Membre : {member}",
+            dates,
+            (
+                "- Version lisible produite par le skill `archiver-les-conversations` "
+                ": consignes de Claude, messages et commandes du sous-agent, sans "
+                "les résultats des commandes ni le contenu des fichiers. La trace "
+                "brute reste sur le poste du membre."
+            ),
+        ]
+    return [
         f"# {conversation.title}",
         "",
-        f"- Session Claude Code : `{conversation.session_id}`",
-        f"- Membre : {member}",
-        (
-            f"- Du {format_timestamp(conversation.first_timestamp)} "
-            f"au {format_timestamp(conversation.last_timestamp)}"
-        ),
-        (
-            "- Version lisible produite par le skill `archiver-les-conversations` : "
-            "messages et commandes, sans les résultats des commandes ni le contenu "
-            "des fichiers. Le fichier brut reste sur le poste du membre."
-        ),
+        *origin,
         "",
         (
             "> Archive historique, non normative : la référence reste les documents "
@@ -356,6 +387,28 @@ def render(conversation: Conversation, member: str) -> list[str]:
         ),
         "",
     ]
+
+
+def render(
+    conversation: Conversation, member: str, links: dict[str, str] | None = None
+) -> list[str]:
+    """Produit le Markdown, découpé en parties de taille raisonnable.
+
+    `links` : pour chaque sous-agent exporté, le texte qui remplace le repère
+    laissé à l'endroit de son lancement (le nom de son fichier).
+    """
+    found = links or {}
+
+    def with_links(line: str) -> str:
+        line = SUBAGENT_MARK_PATTERN.sub(
+            lambda match: found.get(match.group(1), SUBAGENT_TRACE_MISSING), line
+        )
+        # Un repère abîmé par un mot masqué ne laisse aucun caractère nul dans le
+        # fichier. Seuls les repères en contiennent (NUL) : les retirer après le
+        # nettoyage ne peut plus faire réapparaître un mot ou un lien.
+        return line.replace(NUL, "")
+
+    header = header_lines(conversation, member)
     continuation = [header[0], "", "(suite)", ""]
     parts: list[list[str]] = [header.copy()]
     size = len("\n".join(header).encode("utf-8"))
@@ -363,7 +416,7 @@ def render(conversation: Conversation, member: str) -> list[str]:
     for block in conversation.blocks:
         text = "\n".join(
             [f"## {block.speaker} — {format_timestamp(block.timestamp)}", ""]
-            + [line + "\n" for line in block.lines]
+            + [with_links(line) + "\n" for line in block.lines]
         )
         # +1 : le saut de ligne qui sépare les blocs dans le fichier.
         block_size = len(text.encode("utf-8")) + 1
@@ -384,16 +437,8 @@ def render(conversation: Conversation, member: str) -> list[str]:
     ]
 
 
-def export(conversation: Conversation, member: str, dest: Path) -> list[Path]:
-    """Écrit l'export d'une conversation et remplace l'export précédent."""
-    short_id = conversation.session_id[:8]
-    dest.mkdir(parents=True, exist_ok=True)
-    # Un nouvel export remplace l'ancien (titre ou nombre de parties changés).
-    for old in dest.glob(f"*_{short_id}*.md"):
-        old.unlink()
-    date = (conversation.first_timestamp or "0000-00-00")[:10]
-    base = f"{date}_{slugify(conversation.title)}_{short_id}"
-    contents = render(conversation, member)
+def write_parts(dest: Path, base: str, contents: list[str]) -> list[Path]:
+    """Écrit les parties d'un export : `<base>.md`, ou `<base>_partie-N.md`."""
     written: list[Path] = []
     for index, content in enumerate(contents, start=1):
         suffix = f"_partie-{index}" if len(contents) > 1 else ""
@@ -403,9 +448,110 @@ def export(conversation: Conversation, member: str, dest: Path) -> list[Path]:
     return written
 
 
+def export(
+    conversation: Conversation,
+    member: str,
+    dest: Path,
+    subagents: Sequence[Conversation] = (),
+) -> list[Path]:
+    """Écrit l'export d'une conversation et de ses sous-agents, et remplace
+    l'export précédent.
+
+    Le fichier d'un sous-agent porte le nom de sa conversation suivi de
+    `_sous-agent-<identifiant>` : il se range juste après elle.
+    """
+    short_id = conversation.session_id[:8]
+    dest.mkdir(parents=True, exist_ok=True)
+    # Un nouvel export remplace l'ancien (titre ou nombre de parties changés),
+    # fichiers des sous-agents compris. Seuls les noms au format exact de cette
+    # conversation sont effacés : un simple « contient l'identifiant » effacerait
+    # aussi une autre conversation dont le titre commence par lui (relevé par
+    # une revue de sécurité).
+    previous = re.compile(
+        r"\d{4}-\d{2}-\d{2}_[a-z0-9-]*_"
+        + re.escape(short_id)
+        + r"(_sous-agent-[a-z0-9]{1,64})?(_partie-\d+)?\.md"
+    )
+    for old in dest.glob(f"*_{short_id}*.md"):
+        if previous.fullmatch(old.name):
+            old.unlink()
+    date = (conversation.first_timestamp or "0000-00-00")[:10]
+    base = f"{date}_{slugify(conversation.title)}_{short_id}"
+    subagent_files: list[Path] = []
+    links: dict[str, str] = {}
+    for subagent in subagents:
+        # Identifiant déjà vérifié (SUBAGENT_ID) : sans risque dans un nom.
+        files = write_parts(
+            dest, f"{base}_sous-agent-{subagent.session_id}", render(subagent, member)
+        )
+        links[subagent.session_id] = f"fichier `{files[0].name}`"
+        subagent_files.extend(files)
+    return write_parts(dest, base, render(conversation, member, links)) + subagent_files
+
+
 def completeness(conversation: Conversation) -> tuple[str, int]:
     """Clé de comparaison entre deux copies d'une même conversation."""
     return (conversation.last_timestamp, len(conversation.blocks))
+
+
+def snapshot(dest: Path) -> dict[str, bytes]:
+    """Contenu des exports déjà présents dans `dest`, avant d'en écrire."""
+    if not dest.is_dir():
+        return {}
+    return {path.name: path.read_bytes() for path in dest.glob("*.md")}
+
+
+def export_report(
+    before: dict[str, bytes], dest: Path, written: Sequence[Path]
+) -> list[str]:
+    """Bilan de l'export, comparé à ce que contenait `dest` (`before`) : ce qui
+    est nouveau, mis à jour, inchangé ou retiré (titre changé, partie en moins).
+    Seuls les changements sont nommés : ce sont eux qui partiront au commit."""
+    new = [path for path in written if path.name not in before]
+    updated = [
+        path
+        for path in written
+        if path.name in before and path.read_bytes() != before[path.name]
+    ]
+    removed = sorted(name for name in before if not (dest / name).exists())
+    unchanged = len(written) - len(new) - len(updated)
+    lines = [
+        (
+            f"Bilan : {len(new)} nouveau(x), {len(updated)} mis à jour, "
+            f"{unchanged} inchangé(s), {len(removed)} retiré(s) "
+            "(titre changé ou partie en moins)."
+        )
+    ]
+    for label, paths in (("Nouveau", new), ("Mis à jour", updated)):
+        lines.extend(
+            f"  {label} : {path.name} ({path.stat().st_size // 1024} Ko)"
+            for path in paths
+        )
+    lines.extend(f"  Retiré : {name}" for name in removed)
+    return lines
+
+
+def active_conversations(
+    conversations: Sequence[Conversation], now: datetime
+) -> list[str]:
+    """Conversations dont le dernier message a moins de `ACTIVE_MINUTES`
+    minutes à l'instant `now` : peut-être encore en cours."""
+    lines: list[str] = []
+    for conversation in conversations:
+        try:
+            last = datetime.fromisoformat(conversation.last_timestamp)
+        except ValueError:
+            continue
+        if last.tzinfo is None:
+            continue
+        age = now - last
+        if timedelta(0) <= age < timedelta(minutes=ACTIVE_MINUTES):
+            title = conversation.title or "sans titre"
+            lines.append(
+                f"  « {title} » ({conversation.session_id[:8]}), dernier message "
+                f"il y a {int(age.total_seconds() // 60)} min"
+            )
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -444,6 +590,14 @@ def main(argv: list[str] | None = None) -> int:
     for source in missing:
         print(f"Dossier de conversations introuvable : {source}", file=sys.stderr)
     if missing:
+        return 1
+
+    # Avant toute écriture : aucune autre PR ouverte ne doit porter d'archives
+    # absentes de cette branche (stack_check.py).
+    try:
+        check_archive_target(args.dest)
+    except StackCheckError as error:
+        print(error, file=sys.stderr)
         return 1
 
     # Affichés à chaque export : un dossier manquant se voit aussitôt.
@@ -486,16 +640,33 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Aucune liste de mots à masquer ({words_path} absent ou vide).")
 
-    count = links = masked = 0
+    before = snapshot(args.dest)
+    written: list[Path] = []
+    links = masked = subagent_count = 0
     for conversation in kept.values():
-        conversation_links, conversation_masked = redact(conversation, words)
-        links += conversation_links
-        masked += conversation_masked
-        for target in export(conversation, args.member, args.dest):
-            print(f"{target.name} ({target.stat().st_size // 1024} Ko)")
-            count += 1
+        # Tout est nettoyé avant l'écriture : l'en-tête d'un sous-agent reprend
+        # le titre de sa conversation.
+        exported = [conversation, *read_subagents(conversation, args.member)]
+        for part in exported:
+            part_links, part_masked = redact(part, words)
+            links += part_links
+            masked += part_masked
+        subagent_count += len(exported) - 1
+        written.extend(export(conversation, args.member, args.dest, exported[1:]))
     print(f"{links} lien(s) signé(s) retiré(s), {masked} mot(s) masqué(s)")
-    print(f"{count} fichier(s) écrit(s) dans {args.dest}")
+    print(f"{subagent_count} sous-agent(s) exporté(s)")
+    print(f"{len(written)} fichier(s) écrit(s) dans {args.dest}")
+    for line in export_report(before, args.dest, written):
+        print(line)
+    active = active_conversations(list(kept.values()), datetime.now(UTC))
+    if active:
+        print(
+            f"Conversations peut-être encore en cours (dernier message il y a "
+            f"moins de {ACTIVE_MINUTES} minutes) : leur suite partira au "
+            "prochain archivage."
+        )
+        for line in active:
+            print(line)
     return 0
 
 
