@@ -659,6 +659,71 @@ corrigé : il ne citait que les lots 1, 2 et 3B.
 repose sur le lot 3C » du lot 3D ci-dessus (règle du haut de la pile dans
 `CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie).
 
+### Lot 4A : tronc commun et PR empilées (21/11/2026)
+
+État lu : le commit `41e5cc5` du projet d'origine (section 11), par `git show`, sans
+changer de branche dans sa copie de travail. Le haut de sa pile avait avancé
+(`d300b8f`) : pour les fichiers de ce lot, une seule ligne diffère, sans rapport
+(tableau des outils de l'interface). Écrit sur `maj/rattrapage-main` (PR #8 encore
+ouverte). Noms propres, dates de décision, numéros de PR et mesures datées retirés
+ou rendus en « projet d'origine ». Aucun nouveau repère : 111 lignes dans
+49 fichiers, comme avant.
+
+#### Lot 4A : tronc commun
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Propositions au tutoiement | `docs/guide-prompting.md`, règle 2 et exemple de modèle rempli ; catalogue, section 1 |
+| Modèle contrôlé par un hook | `docs/guide-prompting.md` : paragraphe marqué « avec le module garde-fous », à retirer sans lui ; **renvoi en attente** vers `docs/outils.md`, « Contrôles de fin de tour », qui arrive avec le hook `turn_guard.py` au lot 4B |
+| Agent `lecteur-web` | `.claude/agents/lecteur-web.md` (« nom de cabinet » devenu « nom de client ») ; `docs/guide-prompting.md`, « Sous-agents » ; structure du dépôt de `CLAUDE.md` ; catalogue, section 1 ; tronc commun du mode d'emploi. Son emploi par le skill `revue-des-ressources` est au lot 4C (veille) |
+| Vérifier « … into main » | `docs/guide-git.md`, « 8. Fusionner », et « PR empilées », « Relire et fusionner dans l'ordre » ; catalogue, section 3 |
+| Branche envoyée jamais réécrite | `docs/guide-git.md` : règle d'or, « 5. Publier », « Lire `git status` », « Corriger un commit », « En cas de problème », aide-mémoire ; catalogue, section 3 |
+| CI indisponible | `docs/guide-git.md`, « 8. Fusionner » : règle générale (panne, quota, facturation), et non plus provisoire ; la cause va dans « Limites connues de la CI ». Dans la source, sa PR #122 est encore « en préparation » : règle relue au commit lu, inchangée depuis |
+| Case « Reporté — » / « Sans objet — » | `preparer-la-pr`, section 6 ; catalogue, section 3. La lecture de ces cases par un hook est au lot 4B |
+| Appelants et choix sensibles | `preparer-une-modification`, section 3 (dans la source, ces leçons sont dans le skill du mode boosté ; ici, pour toute modification, comme décidé au tri) ; catalogue, section 1 |
+
+#### Lot 4A : PR empilées
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Mise à jour par fusion | `docs/guide-git.md`, « Mettre à jour une PR empilée », « Après chaque fusion » (`-s ours`, `git diff` vide) ; `completer-une-pr-empilee` réécrit (fusions en cascade, arrêt au premier conflit dans le code d'un autre membre) ; `CLAUDE.md`, « Git » ; seule exception, le retrait d'un secret |
+| Rattraper, deux hauts, « Update branch » | `docs/guide-git.md` : « Rattraper la PR du dessous », marche à suivre des deux hauts par fusion, remarque sur le bouton dans « 8. Fusionner » |
+| Réserver sa place | `preparer-une-modification`, section 7 (cases de la description selon les modules installés ; pas de branche `discussion/…`, qui vient au lot 4B) ; `preparer-la-pr`, section 6 ; `docs/guide-git.md` ; `docs/outils.md`, nouvelle section « Réservation de la pile » ; `CLAUDE.md`, « Git » ; étape 3 de `revue-des-ressources`, section 7 |
+| Skills au haut de la pile | `CLAUDE.md`, « Git » |
+| `preparer-la-pr`, code 1 | section 6 : repose ou fusion, plusieurs hauts, accord sur le passage en « prête à relire » d'une PR réservée |
+| Scripts et tests | `stack_status.py`, `stack_check.py`, `tests/conftest.py`, `tests/test_stack_status.py`, `tests/test_stack_check.py` repris de la source et généralisés comme au lot 3D (commentaires datés, prénoms, commande `uv run --no-project`). `conftest.py` sait aussi répondre à `gh pr list --state all`, que le comptage par branche utilisera au lot 4B |
+
+#### Laissé au lot 4B
+
+- Forme exacte des envois (`git -C`, jamais `cd … &&`) et refus d'un second envoi
+  tant qu'une étape manque (`pr_followup_guard.py`) : dans la source, décrits dans
+  `preparer-la-pr` et `preparer-une-modification` ; ici, ces skills n'en disent
+  rien avant que les hooks n'arrivent.
+- Mode boosté : intégration par fusion, réservation de toute la chaîne. Le skill
+  `travailler-en-mode-booste`, la section « Mode boosté » de `docs/outils.md` (arrêt
+  sur « conflit à la repose ») et le message de `stack_guard.py` (« ou repose avec la
+  commande ci-dessus ») parlent encore de repose : cohérents avec le contrôle (il
+  propose une repose pour une branche jamais envoyée), à mettre à jour au lot 4B.
+- Branches `discussion/…`, comptage hebdomadaire (`CLAUDE.md`, guide Git).
+
+#### Points restés ouverts, clos ici
+
+- Point « À vérifier à la repose sur le lot 3C » du lot 3D, repris par le
+  rattrapage de `main` : la règle du haut de la pile est bien dans `CLAUDE.md`
+  (« Git ») ; les codes de sortie de `stack_status.py` (0, 1, 2) cités par le skill
+  du mode boosté (sortie 2, sortie 1) sont ceux du script repris ici, décrits de
+  même dans `docs/guide-git.md` et `preparer-la-pr`.
+- Section 11, « À recomparer » : sa PR #122 (CI) relue, ci-dessus ; ses #125, #128
+  et #131 ne touchent pas ce lot (mode boosté, interface, hook) : à recomparer aux
+  lots 4B et 4C.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff, mypy strict, tests des scripts de la pile et du hook de démarrage
+(`test_stack_guard.py`, qui lance le nouveau `stack_status.py`), repères recomptés,
+relecture indépendante.
+
 ## 11. Mise à jour 4 (21/11/2026)
 
 ### Source
