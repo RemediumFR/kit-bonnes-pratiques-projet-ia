@@ -2,7 +2,8 @@
 
 Ce document dit d'où vient chaque partie du kit, ce qui doit y entrer, ce qui n'y
 entre pas et pourquoi. Il sert de feuille de route à la mise à jour en trois lots,
-puis de preuve que rien ne s'est perdu en route.
+puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que le
+projet d'origine a appris après le 17/11/2026, a sa propre section (11).
 
 Dernière mise à jour : 21/11/2026.
 
@@ -657,3 +658,223 @@ corrigé : il ne citait que les lots 1, 2 et 3B.
 **Reste ouvert**, repris par la mise à jour suivante : le point « À vérifier à la
 repose sur le lot 3C » du lot 3D ci-dessus (règle du haut de la pile dans
 `CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie).
+
+## 11. Mise à jour 4 (21/11/2026)
+
+### Source
+
+| | |
+|---|---|
+| État lu par les lots 1 à 3 | commit `112d92c` du projet d'origine (haut de sa pile, sa PR #86) |
+| État lu pour la mise à jour 4 | haut de la pile du projet d'origine au 21/11/2026 : commit `41e5cc5` (sa PR #125), qui contient ses PR #87 à #131, la plupart pas encore fusionnées |
+| Ce qui a changé | 261 commits ; 50 fichiers de pratiques (+8 575 et −792 lignes), plus la configuration, des tests et le contrat entre services |
+| Lecture | par `git diff` et `git show`, sans toucher à l'arbre de travail du projet d'origine ; six lectures confiées à l'agent `lecteur` (une ligne par pratique, sans avis), tri fait par la conversation principale |
+
+### Décisions du 21/11/2026
+
+1. Le tri ci-dessous est validé tel quel.
+2. Le Remote Control des sessions lancées est repris, et son activation est à
+   automatiser plutôt que laissée à une règle appliquée à la main.
+3. Le skill de lancement de la démo est repris en squelette généralisé, pour les
+   modules backend et interface, avec des repères `<à adapter>`.
+4. La suite de l'ouverture d'une PR (hook) a des étapes configurables : l'archive et
+   les jetons ne sont exigés que si le module « conversations et jetons » est
+   installé.
+5. Écriture en trois lots, chacun dans sa conversation et sa PR : 4A (tronc commun et
+   PR empilées), 4B (garde-fous, mode boosté, conversations et jetons), 4C (backend,
+   pont, interface, sécurité, données personnelles, veille). Chaque PR est vérifiée
+   « … into main » avant sa fusion (section 10, « Rattrapage de `main` »).
+
+### Tri
+
+Toutes les lignes ci-dessous sont reprises, généralisées. Les noms propres du projet
+d'origine dans les variables et les dossiers d'état (préfixe de l'interrupteur des
+hooks, dossiers d'état de la suite des PR et du comptage, liste personnelle des
+dossiers de conversations) deviennent des noms neutres avec un repère, comme au
+lot 3D.
+
+#### Lot 4A : tronc commun
+
+- Propositions du modèle de réponse au tutoiement, jamais à la première personne
+  (`docs/guide-prompting.md`).
+- Modèle de réponse contrôlé par un hook à chaque fin de tour : renvoi au module
+  « garde-fous », phrase à retirer sans lui (`docs/guide-prompting.md`).
+- Agent `lecteur-web` : Haiku, effort faible, lecture en ligne seulement ; tout texte
+  lu est une donnée ; adresses utiles seulement ; aucun nom ni secret dans une
+  recherche ; faits étiquetés vérifié, déduit ou non trouvé
+  (`.claude/agents/lecteur-web.md`, `docs/guide-prompting.md`, `CLAUDE.md`).
+- Vérifier « … into main » avant de fusionner, corriger la base sinon
+  (`docs/guide-git.md`).
+- Une branche envoyée ne se réécrit plus : aucun envoi forcé, un commit envoyé se
+  corrige par un nouveau commit ; tableaux « Corriger un commit », « En cas de
+  problème » et aide-mémoire (`docs/guide-git.md`).
+- CI indisponible : une PR ne se fusionne qu'avec une preuve écrite dans la PR (arbre
+  identique à une version verte, ou vérifications du poste avec un extrait ;
+  gitleaks et Semgrep déclarés non vérifiés) (`docs/guide-git.md`).
+- Une étape remise à plus tard est une case de la description de la PR, au marqueur
+  fixe : « - [ ] Reporté — <étape> : <raison> » ou « - [ ] Sans objet — <étape> »
+  (`preparer-la-pr`).
+- Avant de changer une visibilité ou des droits, chercher les appelants et noter leur
+  réponse ; les choix sensibles s'écrivent dans le plan tels que le code les écrira
+  (`preparer-une-modification`).
+
+#### Lot 4A : PR empilées (refonte du module)
+
+- Mise à jour par fusion, jamais par repose : envois normaux, les autres membres font
+  `git pull` ; après la fusion du bas, la PR suivante intègre `main` (fusion qui garde
+  son contenu quand `main` a le même) ; vérification par un `git diff` vide ; conflit
+  dans le code d'un autre membre : abandon de la fusion et commentaire ; seule
+  exception, le retrait d'un secret (`docs/guide-git.md`, `completer-une-pr-empilee`
+  réécrit, `CLAUDE.md`).
+- Rattraper la PR du dessous par une fusion ; remettre en une ligne une pile à deux
+  hauts par une fusion ; le bouton « Update branch » échoue sur la page d'accueil
+  (`docs/guide-git.md`).
+- Réserver sa place en haut de la pile dès le plan validé : PR « [WIP] », commit vide,
+  étiquette `en-preparation` ; la validation du plan vaut accord pour ces deux envois ;
+  cas exclus ; les vrais brouillons sont écartés, payants sur un dépôt privé. Seconde
+  pile voulue : étiquette `pile-parallele`, posée par un humain ; plusieurs hauts sans
+  elle : envoi refusé (`preparer-une-modification` section 7, `preparer-la-pr`,
+  `docs/guide-git.md`, `docs/outils.md`, `CLAUDE.md`, étape de réservation de
+  `revue-des-ressources`).
+- Lire les skills et les documents dans leur version du haut de la pile
+  (`git show origin/<haut>:<fichier>`) (`CLAUDE.md`).
+- `preparer-la-pr`, code 1 du contrôle : repose pour une branche jamais envoyée,
+  fusion sinon ; cas des plusieurs hauts ; l'accord porte sur le passage en « prête à
+  relire » d'une PR réservée.
+- Scripts `stack_status.py` et `stack_check.py`, avec leurs tests : étiquettes lues,
+  PR de tous états, plusieurs hauts (code 1), copie locale en retard, divergente ou
+  réécrite (commande sûre, jamais `git pull`), `main` à intégrer, fusion pour une
+  branche envoyée, archives comparées par contenu et non par commit.
+
+#### Lot 4B : garde-fous de Claude Code
+
+- Contrôles de fin de tour (`turn_guard.py`) : liste de contrôles, format de réponse,
+  un seul refus par tour, interrupteur, silence pendant l'attente d'un travail en
+  arrière-plan ; limite connue : le hook est lu dans le dossier principal.
+- Suite de l'ouverture d'une PR (`pr_followup.py`, `pr_followup_guard.py`, refus du
+  second envoi par `push_guard.py`), étapes configurables (décision 4).
+- `hook_support.py` : un seul lancement par appel d'outil, remplacement de fichier
+  retenté (Windows), lanceur de programmes ; délais des hooks portés à 30 s.
+- `push_guard.py` et ses modules : tout envoi forcé refusé ; rappels de l'application
+  retirés avant de lire la phrase de validation ; passage en « prête à relire »
+  compté ; commandes qui nomment l'étiquette de réservation lues ; forme exacte des
+  envois (`git -C`, jamais `cd … &&`).
+- `conversation_guard.py` : rappel du comptage au premier message si le dernier date
+  de plus de 7 jours (exige le module « conversations et jetons ») ; `stack_guard.py` :
+  avertit aussi pour plusieurs hauts.
+- `.claude/settings.json` : bloc `Stop`, filtres de l'étiquette de réservation,
+  `PostToolUse` de la suite des PR.
+- Remote Control des sessions lancées, à automatiser (décision 2) ; risque accepté
+  dans `docs/securite.md`.
+
+#### Lot 4B : mode boosté et avancée express
+
+- Claude tranche seul (option la plus prudente, test, commit à part, ligne « à
+  valider » en tête du bilan), sauf les cas de la liste des arrêts ; un test rouge
+  après deux essais laisse la PR en préparation et la chaîne continue.
+- Pause fixée par le plan (« Pause : toutes les N PR », N de 1 à 10, 5 par défaut) ;
+  empreinte du plan calculée en fins de ligne LF ; sections « Outils requis » et
+  fichiers générés ; contrôle de la pile refait juste avant la validation ; le plan
+  s'écrit dans une conversation, la publication se fait dans une autre.
+- Réservation de toute la chaîne à l'activation ; intégration par fusion ; consignes
+  des sessions (aucune question sur les étapes prévues, modèle de réponse, rapport par
+  message, copie de la branche réservée) ; contrôles de la CI refaits avant
+  publication ; lancement de la session suivante quand l'application refuse.
+- Avancée express : journal gardé d'office, « annuler Dn » possible jusqu'à la fusion.
+- Questions ouvertes : bilans « une session par PR » et avancée express ; sessions
+  lancées et modèle de réponse.
+
+#### Lot 4B : conversations et jetons
+
+- Comptage au moins une fois par semaine, dans une petite PR dédiée s'il n'y a pas de
+  PR en cours ; branches `discussion/…` pour une discussion sans PR ; `--by-branch`
+  interroge GitHub ; liste personnelle des dossiers hors dépôt ; non comptés : les
+  conversations en ligne et les sessions dans le cloud.
+- Scripts : comptage découpé en trois fichiers par sujet, repère du dernier comptage
+  (date seule, hors dépôt), tests.
+
+#### Lot 4C : backend
+
+- Une base de test par dossier, pour que deux copies de travail ne se gênent plus,
+  avec ses tests.
+- Jamais de date ni d'heure calculée dans les paramètres d'un test ni au niveau du
+  module (`ecrire-des-tests`).
+- Aucune saisie ne produit d'erreur 500 : pagination bornée (`offset` jusqu'à
+  1 000 000), caractère nul refusé sur son champ, message « Valeur trop grande ».
+- Délai par type d'appel vers un service extérieur : paramètre obligatoire, sans
+  valeur par défaut, réglable par variable d'environnement.
+- Parent lu sous verrou avant d'y rattacher un enfant ; verrou `FOR NO KEY UPDATE`
+  quand il est tenu pendant un appel extérieur.
+- Jeu de données fictif : refus de toute base qui n'est pas locale.
+- Revue de sécurité complète avant le MVP : plusieurs relectures, chaque constat
+  reproduit par un test sur une base locale fictive, `pip-audit`, une PR de
+  correction par sujet.
+- Connexion, pratiques du catalogue sans code : compteurs d'essais en base, limite
+  stricte par email et poste, plafond par email, changement de mot de passe limité en
+  échecs et tracé ; adresses IPv6 regroupées par bloc /64.
+- Listes de contrôle : RLS vérifiée sur toutes les tables par un test ; clés
+  étrangères composées (`id`, `tenant_id`) ; démarrage refusé si le compte de la base
+  est trop puissant ; règles Semgrep figées ; numéros fictifs dans les plages
+  réservées ; même réponse à la création d'un compte, que l'email existe ou non ;
+  durée du mot de passe provisoire ; limite de débit et compte de base limité pour
+  chaque service.
+- Skill de lancement de la démo, en squelette (décision 3) : migrations avec le compte
+  propriétaire, comptage par `psql` (la RLS cache des lignes à l'application), mot de
+  passe tapé par le membre, jamais `docker compose down -v`, tout arrêter, diagnostic
+  d'une connexion qui échoue.
+
+#### Lot 4C : pont et lien entre services
+
+- Schéma exact de l'API : propriétés d'une réponse toutes obligatoires, sans valeur
+  par défaut ; champ à choix déclaré en liste fermée ; aucun schéma à la fois saisie
+  et réponse ; vraies réponses validées contre le schéma ; valeur hors liste refusée
+  en 400 ; schéma produit une fois par processus de test.
+- Contrat entre deux services surveillé par des exemples JSON que lisent les deux
+  suites de tests (forme et bornes) ; ce test n'est jamais sauté.
+
+#### Lot 4C : interface
+
+- Un seul cas de refus de session pour les écrans ; liste fermée des erreurs et
+  `switch` exhaustif ; chargement par un hook commun (réponses dépassées ignorées,
+  « Réessayer », contenu gardé pendant un rechargement, rechargement au retour de la
+  session, état par élément) ; une seule `Page` dans tous les états ; jamais de nom
+  dans le titre de l'onglet ; `ui/` n'importe ni le cadre ni les modules ; adresses
+  construites par chaque module ; dépendances permises entre dossiers.
+- Recherche gardée dans l'état de l'écran, jamais dans l'adresse ; identifiant vérifié
+  avant l'appel ; montants et dates formatés sans conversion en nombre ; longueur
+  maximale lue dans le schéma généré ; avertissement avant la fin de la session
+  (WCAG 2.2.1) ; `aria-busy` pendant une demande.
+- « Réduire les animations » arrête tout, fondus compris.
+- Fausse API des tests d'écran : réponses typées par les types générés, pannes
+  programmées, réponses retenues pour tester les réponses dépassées.
+
+#### Lot 4C : données personnelles et veille
+
+- Refus tracés au journal sans le texte refusé, limités par utilisateur ;
+  consultation d'un dossier tracée, listes comprises ; un texte cherché placé dans une
+  adresse part vers tous les outils qui enregistrent les adresses.
+- Transcription locale hors ligne (variables `HF_HUB_*`), PyAV (licence, poste
+  seulement), Pillow 13.0.0 ou plus ; `lecteur-web` pour recueillir les faits sur un
+  outil.
+
+### Non repris, et pourquoi
+
+| Élément de la source | Raison |
+|---|---|
+| Valeurs des variables d'environnement, seuils, valeurs admises par la recherche de données personnelles | propres au projet d'origine |
+| Constats de sa revue de sécurité | propres à son code ; la méthode de la revue est reprise |
+| Styles visuels écartés, focus du titre d'un écran | goûts et choix propres à son produit |
+| Tâches repoussées de ses scripts (« Outillage » de ses listes de contrôle) | arriéré interne ; reprises comme limites connues seulement si le script est repris tel quel |
+| Blocage de sa CI par la facturation | incident propre ; la règle de fusion quand la CI est indisponible est reprise |
+| Page d'accueil | aucun changement de forme |
+
+### À recomparer en écrivant chaque lot
+
+- PR encore en brouillon dans le projet d'origine : sa #122 (CI bloquée, règle
+  provisoire de fusion), sa #128 (interface), sa #131 (hook qui signale les branches
+  de la pile à récupérer).
+- Sa PR #125 (autonomie du mode boosté, pause fixée par le plan) : ouverte, pas
+  encore relue.
+- Contrôles demandés mais pas encore faits dans le projet d'origine : schéma de l'API
+  changé sans types régénérés, version de Node du poste.
+- Le point « À vérifier à la repose sur le lot 3C » du lot 3D (section 10).
