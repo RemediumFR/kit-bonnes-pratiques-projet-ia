@@ -120,6 +120,10 @@ point se perde ou soit mal compris.
    repartent de Q1 à chaque réponse : la réponse du membre porte toujours sur le
    dernier message de Claude. Une ligne vide sépare chaque question de la
    suivante, dans les deux blocs, pour la lisibilité.
+   Les propositions du bloc du bas s'écrivent à la **deuxième personne du
+   singulier** : le membre renvoie ce bloc à Claude, qui y est donc tutoyé
+   (« corrige… », « lance… », « oui »), jamais « je ». Écrites à la première
+   personne, elles se lisent comme si Claude parlait au nom du membre.
 3. **L'effort entre crochets, seulement pour un travail confié ailleurs.** Une
    ligne du modèle ne finit par un effort entre crochets (grille ci-dessous) que
    si elle propose de lancer un sous-agent ou d'ouvrir une autre conversation (ou
@@ -151,9 +155,9 @@ point se perde ou soit mal compris.
 Exemple de modèle rempli, en bas de réponse :
 
 ```text
-Q1 (base de la nouvelle branche) : main, à jour
+Q1 (base de la nouvelle branche) : pars de main, à jour
 
-Q2 (revue de sécurité de la PR) : oui, en sous-agent (relecture indépendante) [Extra]
+Q2 (revue de sécurité de la PR) : lance-la en sous-agent (relecture indépendante) [Extra]
 
 Q3 (Go pour le plan) : oui
 ```
@@ -161,6 +165,17 @@ Effort conseillé pour la session : Moyen
 
 Seule une réponse sans aucune question, pas même la suite (rien ne reste à faire
 sur le sujet), n'a ni modèle ni bouton.
+
+Avec le module « garde-fous de Claude Code » : un hook vérifie le modèle à chaque
+fin de tour (`docs/outils.md`, « Contrôles de fin de tour ») : modèle vide en haut,
+modèle rempli en bas avec les mêmes questions et des propositions à la deuxième
+personne, effort conseillé sous chacun des deux blocs (un niveau de la grille,
+jamais dans le bloc), ligne vide entre les questions. S'il manque quelque chose,
+Claude écrit un message de plus qui corrige, une seule fois par tour. Un message
+d'attente, écrit pendant qu'un travail tourne en arrière-plan, n'est pas contrôlé.
+Sans ce module, retirer ce paragraphe : le format n'est alors tenu que par cette
+règle. Dans le projet d'origine, deux oublis du modèle, dont un après une revue
+qui imposait son format, ont décidé de ce contrôle.
 
 ### Ce que fait le membre
 
@@ -245,6 +260,12 @@ ce que Claude lui écrit, et rend un rapport.
   (`.claude/agents/lecteur.md`, qui fixe `model: haiku` et `effort: low`). Une
   lecture est simple quand son rapport se vérifie sans la refaire : chemins,
   numéros de ligne, extraits.
+  - **Lecture en ligne : l'agent `lecteur-web`** (`.claude/agents/lecteur-web.md`,
+    Haiku aussi), qui n'a que WebFetch et WebSearch. `lecteur` n'a pas accès à
+    Internet, `lecteur-web` n'a pas accès au poste : aucun agent ne réunit une
+    page qui pourrait le piéger, un accès aux fichiers et des commandes. La
+    consigne donne à `lecteur-web` ce qu'il doit savoir du dépôt (la grille de
+    `docs/outils.md`, par exemple), puisqu'il ne peut pas le lire.
   - **À Haiku** : chercher où se trouve quelque chose, lister des fichiers ;
     inventaire (documents, skills, hooks, contrôles) ; lire une documentation ou
     un long document et citer les passages utiles ; compter, recopier des
