@@ -34,6 +34,11 @@ approuvée est fusionnée dans `main`.
   avec les fusions.
 - **Une branche = un sujet.** Un nouveau besoin découvert en cours de route mérite sa
   propre branche.
+- **Une branche envoyée sur GitHub ne se réécrit plus.** Pour la mettre à jour, on y
+  intègre sa base par une fusion (`git merge`), puis on l'envoie normalement ; seule
+  une branche jamais envoyée se repose (`git rebase`). Ainsi, n'importe quel membre
+  peut mettre à jour une PR à tout moment, même celle d'un autre, et `git pull`
+  reste sûr pour tous (« PR empilées », « Mettre à jour une PR empilée »).
 - **Le `.env` ne part jamais sur GitHub.** S'il y part par erreur, le retirer ne suffit
   pas : il faut changer immédiatement tous les secrets qu'il contenait, car ils restent
   lisibles dans l'historique.
@@ -122,10 +127,10 @@ commit ». Ce n'est pas une étape du parcours normal.
 | --- | --- | --- |
 | Premier envoi de la branche | `git push -u origin feat/export-pdf` | **Publish Branch** |
 | Envois suivants | `git push` | **Sync** |
-| Après un `--amend` d'un commit déjà publié | `git push --force-with-lease` | — (ne pas utiliser **Sync**) |
 
-`--force-with-lease` réécrit l'historique en ligne : **uniquement sur sa propre branche,
-jamais sur `main`**, et seulement si personne d'autre ne l'a récupérée.
+Une branche envoyée ne se réécrit plus (« Règles d'or ») : pas d'envoi forcé, même
+sur sa propre branche, car une autre PR peut déjà être posée dessus. Un commit envoyé
+se corrige par un nouveau commit (« Corriger un commit »).
 
 ## 6. Ouvrir la pull request
 
@@ -138,9 +143,13 @@ jamais sur `main`**, et seulement si personne d'autre ne l'a récupérée.
    est touché, Choix, Ce qui peut casser, Scénarios de vérification, Raccourcis, Non
    vérifié / risques, Points d'attention). Claude Code la prépare avec le skill
    `preparer-la-pr` : « Prépare la pull request de cette branche par rapport à main ».
-5. Travail pas encore prêt à être relu : l'indiquer dans le titre (« [WIP] ») ou la
-   description. Les pull requests en brouillon (*Create draft pull request*) ne sont
-   disponibles sur un dépôt privé qu'avec le plan Team.
+5. Travail pas encore prêt à être relu : « [WIP] » en tête du titre. Avec le module
+   « PR empilées », s'y ajoute l'étiquette `en-preparation` : c'est la forme d'une
+   place réservée dans la pile (« PR empilées », « Réserver sa place dans la pile ») ;
+   **ne jamais fusionner une PR qui porte cette étiquette**. Les pull requests en
+   brouillon (*Create draft pull request*) ne sont disponibles sur un dépôt privé
+   qu'avec une offre payante de GitHub (Team) : vérifier l'offre de son organisation
+   avant d'en dépendre (`gh api orgs/<organisation> --jq .plan.name`).
 6. Si des vérifications automatiques tournent sur GitHub (CI), attendre qu'elles soient
    vertes avant de demander une relecture.
 
@@ -188,10 +197,35 @@ problème :
 **Qui fusionne** : <à adapter : par exemple le relecteur, juste après avoir
 approuvé>. Dans tous les cas, la CI doit être verte.
 
+**Si la CI est indisponible** (panne de GitHub, quota ou facturation épuisés : les
+jobs sont refusés avant de tourner), une PR ne se fusionne que si l'une de ces deux
+preuves est écrite dans la PR (description ou relecture) :
+
+- **Contenu déjà vérifié** : son arbre (`git rev-parse <branche>^{tree}`) est
+  identique à celui d'une version qui avait la CI verte, par exemple une PR remise
+  sur `main` sans conflit.
+- **Vérifications faites sur un poste** : lint, types et tests des parties touchées
+  (`pre-commit run --all-files`, mypy, pytest ; eslint, build et tests pour
+  l'interface), avec la commande et un extrait du résultat. Ce qu'un poste ne
+  refait pas (gitleaks sur tout l'historique, Semgrep, selon la CI du projet) est
+  déclaré non vérifié dans « Non vérifié / risques ».
+
+La cause de l'indisponibilité et sa date de fin vont dans `docs/outils.md`
+(« Limites connues de la CI »).
+
+**Avant de cliquer sur *Squash and merge*, vérifier en haut de la PR qu'elle vise
+`main`** (« … into main »). Supprimer la branche fusionnée (*Delete branch*) ne
+redirige la PR suivante que vers la base de la PR fusionnée : si celle-ci ne visait
+pas `main`, corriger la base d'abord (*Edit*, ou `gh pr edit <n> --base main`). Sans
+cette vérification, des PR empilées partent chacune dans la branche du dessous au
+lieu de `main` : c'est arrivé au projet d'origine, et au kit qui en est tiré.
+
 1. **Si `main` a avancé** depuis la création de la branche (un collègue a fusionné
    entre-temps), mettre la branche à jour : bouton **Update branch** sur la pull
    request, ou en local `git pull origin main` puis `git push`. Relancer ensuite les
-   tests.
+   tests. Pour une PR qui était empilée sur celle qu'on vient de fusionner, le
+   bouton échoue presque toujours sur `docs/bienvenue.md` : suivre plutôt « PR
+   empilées », « Après chaque fusion ».
 2. **En cas de conflit** (deux personnes ont modifié les mêmes lignes) : le résoudre en
    local dans VS Code, avec l'aide de Claude Code si besoin, tester, committer, puis
    `git push`.
@@ -231,97 +265,196 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
 ```
 
 Il ne fait que lire. Il dit où est le haut de la pile sur GitHub (la PR qui ne sert
-de base à aucune autre), si la branche est posée dessus (sinon, il affiche la
-commande pour la reposer) et quelles autres branches locales non envoyées partent du
-même point. Codes de sortie : 0 rien à reposer, 1 branche à reposer ou à compléter,
-2 GitHub ou Git n'a pas permis de vérifier.
+de base à aucune autre, place réservée comprise), s'il y a plusieurs hauts, si la
+branche est posée dessus (sinon, il affiche la commande pour l'y mettre : une
+repose pour une branche jamais envoyée, une fusion pour une branche déjà sur
+GitHub), si la branche locale a pris du retard sur sa copie GitHub ou si cette
+copie a été réécrite (avec la commande sûre pour la récupérer), si une PR qui vise
+`main` doit l'intégrer, et quelles autres branches locales non envoyées partent du
+même point. Codes de sortie : 0 rien à faire, 1 branche à mettre à jour ou à
+compléter, 2 GitHub ou Git n'a pas permis de vérifier.
 
 - **Créer** : `git switch -c chore/suite chore/precedente`. La PR vise la branche
   précédente (champ *base*), pas `main` ; sa description le signale et donne l'ordre
   de fusion. Claude Code lance le contrôle de la pile dès le plan, avant de proposer
   la branche de départ (skill `preparer-une-modification`, section 2), et au début
   de chaque conversation de travail (`CLAUDE.md`, « Git »).
+- **Mettre à jour une PR empilée : intégrer, ne pas reposer.**
+  - **Pourquoi.** Reposer (`git rebase`) une branche envoyée oblige à un envoi
+    forcé : les commits changent d'identifiant, les PR posées dessus doivent être
+    reposées à leur tour, et un membre qui a la branche sur son poste récupère des
+    doublons à son prochain `git pull`, avec son travail non envoyé à replacer à la
+    main. Si deux membres reposent la même pile au même moment, l'un écrase
+    l'autre. Le projet d'origine a frôlé ce cas : des commits ajoutés à une PR du
+    bas, pendant qu'un autre membre reposait toute la pile au-dessus.
+  - **Règle.** Une branche qui est sur GitHub ne se réécrit plus : on y intègre sa
+    base par une fusion, puis on l'envoie normalement. Une branche jamais envoyée
+    se repose, comme avant. Toute PR réservée étant envoyée dès sa création (commit
+    vide, « Réserver sa place dans la pile » ci-dessous), presque toutes les mises
+    à jour se font donc par fusion.
+  - **Pourquoi c'est sûr à tout moment.** Une fusion ne fait qu'ajouter un commit :
+    rien n'est réécrit. N'importe quel membre peut mettre à jour la PR d'un autre.
+    Si deux membres envoient en même temps, Git refuse le second envoi
+    (« non-fast-forward ») : celui-là récupère d'abord (`git merge --no-edit
+    origin/<branche>`, ou `git pull`), puis renvoie, sans rien perdre. Pour
+    récupérer le travail d'un autre, `git pull` suffit : pas de doublon, et le
+    travail non envoyé reste en place. Vérifié dans le projet d'origine sur un
+    dépôt jetable (deux postes, pile de trois branches) : ces trois cas, sans perte
+    ni doublon.
+  - **Ce que ça coûte.** Des commits de fusion dans l'onglet *Commits* des PR ; ils
+    disparaissent au « Squash and merge ». Sur GitHub, la PR du dessus reste juste
+    sans être mise à jour : elle ne montre que ses propres changements.
+  - **Corriger une PR du milieu** (skill `completer-une-pr-empilee`) : le commit va
+    sur sa branche (envoi normal), puis chaque PR du dessus, de bas en haut, intègre
+    la PR juste en dessous (`git switch <branche>`, `git merge --no-edit
+    origin/<branche du dessous>`, envoi normal), jusqu'au haut de la pile. On
+    s'arrête au premier conflit dans le code d'un autre membre : on lui laisse la
+    suite, par un commentaire sur sa PR. Ordre de grandeur mesuré dans le projet
+    d'origine : 60 fusions en cascade en un peu plus d'une minute en local, envois
+    non compris.
+  - **Conflits** : dans les documents communs (`bienvenue.md`, listes de contrôle,
+    dates), garder les deux apports, sans doublon ; fichiers de jetons ou de
+    conversations : ne pas résoudre à la main, relancer le comptage ou l'export
+    (skill `archiver-les-conversations`) ; dans le code : résoudre, relancer les
+    tests, ou `git merge --abort` et demander.
+  - **Exception : une réécriture obligatoire**, par exemple pour retirer un secret
+    de l'historique (`docs/securite.md`, « En cas d'incident »). Elle se décide avec
+    chaque membre concerné, qui récupère ensuite avec la commande que le contrôle
+    affiche pour une copie réécrite (elle ne rejoue que les commits non envoyés) ;
+    jamais `git pull` dans ce cas. Avec le module « garde-fous de Claude Code »,
+    `push_guard.py` refuse à Claude tout envoi forcé en mode boosté.
+- **Réserver sa place dans la pile.** Deux membres qui préparent chacun une PR sur
+  le même haut, sans se voir, créent deux hauts de pile, à remettre en une ligne
+  (cas constaté dans le projet d'origine). Le contrôle avant l'envoi arrive trop
+  tard : le travail est déjà fait sur la même base. GitHub sert donc de **mémoire
+  commune de l'ordre des PR**, la même pour tous les postes :
+  - dès que le plan d'une PR est validé, avant d'écrire le code, on ouvre sa PR sur
+    le haut de la pile, avec un commit vide, « [WIP] » dans le titre et l'étiquette
+    `en-preparation` (marche à suivre : skill `preparer-une-modification`,
+    section 7). Elle devient le haut de la pile : le membre suivant pose sa branche
+    dessus, et le contrôle l'affiche (« Haut de la pile : PR #N (…)
+    [en préparation] ») ;
+  - la validation du plan vaut accord pour cette seule réservation ; le passage en
+    « prête à relire » (étiquette retirée, titre sans « [WIP] ») demande l'accord
+    habituel ;
+  - **une PR `en-preparation` ne se relit ni ne se fusionne** : sur un dépôt privé
+    en offre gratuite, GitHub ne sait pas l'empêcher, seuls l'étiquette et le titre
+    le signalent ;
+  - **une seconde pile voulue** (deux sujets indépendants développés en parallèle)
+    porte l'étiquette `pile-parallele` sur la PR qui l'ouvre ; elle vaut pour toutes
+    les PR posées au-dessus. Décision humaine, notée dans le plan ;
+  - **plusieurs hauts sans cette étiquette** sont une anomalie : le contrôle refuse
+    alors tout envoi (code 1), même d'une branche posée sur l'un des hauts. On
+    remet la pile en une seule ligne (ci-dessous) ou on pose l'étiquette ;
+  - **ce qui reste à faire après l'ouverture** (par exemple l'archive et les
+    jetons, avec le module « conversations et jetons », ou `bienvenue.md`) est une
+    case à cocher dans la description de la PR, visible de tous ;
+  - les deux étiquettes se créent une fois sur GitHub (écriture, avec l'accord d'un
+    membre) ;
+  - **limites** : deux réservations à quelques secondes d'écart donnent encore deux
+    hauts (le contrôle le détecte ensuite, il ne l'empêche pas) ; une réservation
+    abandonnée se ferme, et la PR posée dessus intègre la PR du dessous, puis change
+    de base ; plus les PR du bas restent longtemps en préparation, plus une
+    correction déclenche de fusions en cascade (skill `completer-une-pr-empilee`).
 - **Partir du haut de la pile.** Une nouvelle branche part du haut de la pile, pas
   d'une PR plus basse. Sinon l'archive des conversations est refusée après
-  l'ouverture (module « conversations et jetons ») et il faut reposer la PR, forcer
-  l'envoi et résoudre un conflit dans `docs/bienvenue.md` (constaté plusieurs fois
-  dans le projet d'origine). Claude Code le vérifie de lui-même avant de demander
-  l'accord d'envoyer (skill `preparer-la-pr`, section 6, qui donne aussi l'ordre
-  complet de la publication).
+  l'ouverture (module « conversations et jetons ») et il faut mettre la PR à jour et
+  résoudre un conflit dans `docs/bienvenue.md` (constaté plusieurs fois dans le
+  projet d'origine). Claude Code le vérifie de lui-même avant de demander l'accord
+  d'envoyer (skill `preparer-la-pr`, section 6, qui donne aussi l'ordre complet de
+  la publication).
 - **Remettre en une seule ligne une pile à deux hauts.** Deux PR ouvertes depuis la
   même PR (B et C posées sur A) donnent deux hauts ; le contrôle l'annonce par
-  « Hauts de la pile (plusieurs piles) ». Une nouvelle branche ne peut alors pas se
-  poser sur les deux : sur C seule, elle perdrait les commits de B, et son archive
-  serait refusée (elle n'aurait pas celle de B). On repose donc l'une des deux PR
-  sur l'autre, puis la nouvelle branche sur le haut obtenu. Marche à suivre (Claude
-  Code la suit si on lui demande « Remets la pile en une seule ligne »), chaque
-  envoi avec l'accord de l'auteur de la PR :
+  « Hauts de la pile (plusieurs piles) » et, sans étiquette `pile-parallele`,
+  refuse tout envoi jusqu'à ce que ce soit réglé. Une nouvelle branche ne peut
+  alors pas se poser sur les deux : sur C seule, elle perdrait les commits de B, et
+  son archive serait refusée (elle n'aurait pas celle de B). On intègre donc l'une
+  des deux PR dans l'autre, puis la nouvelle branche se pose sur le haut obtenu.
+  Marche à suivre (Claude Code la suit si on lui demande « Remets la pile en une
+  seule ligne ») ; rien n'est réécrit, mais changer la base de la PR d'un autre se
+  fait avec son accord :
   1. **Voir l'état** : `git fetch`, puis le contrôle ci-dessus. Arbre de travail
-     propre (`git status`), branche locale à déplacer identique à GitHub
-     (`git rev-parse B origin/B`).
+     propre (`git status`) ; le contrôle signale une branche locale qui n'est pas à
+     jour de GitHub.
   2. **Choisir la PR à déplacer.** `git log --oneline origin/A..origin/B` et
      `git log --oneline origin/A..origin/C` montrent ce que chacune apporte ; les
      fichiers qu'elles ont en commun annoncent les conflits. Déplacer de préférence
-     la sienne : réécrire la PR d'un autre se décide avec lui. Ici, B va sur C.
-  3. **Noter l'ancienne pointe** de B : `git rev-parse B` (elle protège l'envoi
-     forcé, étape 8).
-  4. **Reposer B** : `git rebase --onto origin/C origin/A B`. Seuls les commits
-     propres à B sont rejoués (`--onto` : voir le skill `completer-une-pr-empilee`,
-     section 4). Un commit déjà présent dans C est sauté de lui-même (« patch
-     contents already upstream »).
-  5. **Conflits** : dans les documents communs (`bienvenue.md`, listes de contrôle,
+     la sienne. Ici, B va sur C.
+  3. **Intégrer C dans B** : `git switch B`, puis `git merge --no-edit origin/C`.
+  4. **Conflits** : dans les documents communs (`bienvenue.md`, listes de contrôle,
      dates), garder les deux apports, dans l'ordre de la nouvelle pile (celui de C
-     d'abord) ; `git add`, puis `git rebase --continue`. Fichiers de jetons ou de
+     d'abord) ; `git add`, puis `git merge --continue`. Fichiers de jetons ou de
      conversations : ne pas résoudre à la main, relancer le comptage ou l'export.
-  6. **Vérifier que B apporte toujours la même chose** : comparer ses changements
+  5. **Vérifier que B apporte toujours la même chose** : comparer ses changements
      avant et après, `diff <(git diff origin/A origin/B) <(git diff origin/C B)`.
      Ne doivent rester que des différences attendues (ce que C avait déjà fait).
-  7. **Corriger ce que la repose rend faux**, dans un commit sur B : par exemple une
-     phrase qui décrit l'ordre de la pile.
-  8. **Envoyer B et changer sa base** :
-     `git push --force-with-lease=B:<ancienne pointe> origin B` (refusé si
-     quelqu'un a poussé entre-temps : s'arrêter et demander), puis
-     `gh pr edit <n° de B> --base C`, et une ligne dans la description de B (« reposée
-     sur la #… le … », nouvel ordre de fusion).
-  9. **Reposer les branches posées sur B**, s'il y en a, de bas en haut :
-     `git rebase --onto B <ancienne pointe de B> <branche>`.
-  10. **Contrôler** : relancer le contrôle, qui doit répondre 0 et un seul haut.
-  11. **Prévenir** ceux qui ont B sur leur poste : `git fetch`, puis
-      `git reset --hard origin/B` (seulement sans travail non envoyé dessus), jamais
-      `git pull`. L'auteur de C pose sa prochaine PR sur le nouveau haut.
+  6. **Corriger ce que le déplacement rend faux**, dans un commit sur B : par
+     exemple une phrase qui décrit l'ordre de la pile.
+  7. **Envoyer B et changer sa base** : `git push` (normal), puis
+     `gh pr edit <n° de B> --base C`, et une ligne dans la description de B
+     (« posée sur la #… le … », nouvel ordre de fusion).
+  8. **Branches posées sur B** : rien à faire tout de suite, leur PR reste juste.
+     Elles intègrent B (fusion) quand leur auteur en a besoin.
+  9. **Contrôler** : relancer le contrôle, qui doit répondre 0 et un seul haut.
+  10. **Prévenir** ceux qui ont B sur leur poste : `git pull` suffit. L'auteur de C
+      pose sa prochaine PR sur le nouveau haut.
 
   > **Exemple du projet d'origine, pour illustrer** (ce n'est pas une règle : chaque
   > cas se décide avec les personnes concernées). Deux membres avaient ouvert chacun
   > une PR depuis la même PR : la pile avait deux hauts, ce que le contrôle a montré
   > au moment de préparer la PR suivante. La poser sur un seul des deux hauts lui
-  > aurait fait perdre les commits de l'autre, dont son archive. Choix fait :
-  > reposer l'une des deux PR sur l'autre (conflit dans `bienvenue.md`, les deux
-  > entrées gardées), puis la nouvelle PR sur le haut obtenu.
+  > aurait fait perdre les commits de l'autre, dont son archive. Choix fait : placer
+  > l'une des deux PR sur l'autre (conflit dans `bienvenue.md`, les deux entrées
+  > gardées), puis la nouvelle PR sur le haut obtenu. C'était alors par repose ; la
+  > même opération se fait aujourd'hui par une fusion.
+
+- **Rattraper la PR du dessous : fusionner, ne pas reposer.** La PR du dessous (A) a
+  reçu des commits après l'envoi de la sienne (B) : `git switch B`, puis
+  `git merge --no-edit origin/A`, tests relancés si A a changé du code, puis
+  `git push` (normal). Si B a été reposée en local entre-temps, la remettre d'abord
+  sur la version envoyée (`git reset --hard origin/B`, après avoir noté les commits
+  locaux à garder), puis rapporter ces commits un par un (`git cherry-pick
+  <commit>`).
+
+  > **Exemple du projet d'origine.** Une PR B était posée sur une PR A. Après l'envoi
+  > de B, l'auteur de A y a ajouté puis retiré des commits, et un troisième membre a
+  > ouvert une PR C sur B telle qu'envoyée. Entre-temps, B avait été reposée deux
+  > fois en local sur A : l'envoyer aurait demandé un envoi forcé et cassé la base
+  > de C. Choix fait : B locale remise sur sa version envoyée, A intégrée par une
+  > fusion (sans effet sur les fichiers), le commit local à garder rapporté par
+  > `git cherry-pick`, puis un envoi normal.
 
 - **Relire et fusionner dans l'ordre**, de la plus ancienne à la plus récente ; jamais
-  une PR avant celle qu'elle vise.
+  une PR avant celle qu'elle vise, et chaque fois après avoir vérifié qu'elle vise
+  `main` (« 8. Fusionner »).
 - **Après chaque fusion** (Squash and merge, puis *Delete branch*) : GitHub redirige
   la PR suivante vers `main`, mais elle contient encore les commits d'origine de la
-  branche fusionnée, que le squash a remplacés par un seul. Il faut donc la reposer
-  sur `main` :
-  1. garder la branche fusionnée en local jusqu'à la fin de l'opération ;
-  2. `git fetch`, puis
-     `git rebase --onto origin/main chore/precedente chore/suite` ;
-  3. résoudre les conflits éventuels (souvent dans les documents communs : page
-     d'accueil, `docs/outils.md`), relancer les tests ;
-  4. `git push --force-with-lease`, puis vérifier que la PR vise bien `main`.
+  branche fusionnée, que le squash a remplacés par un seul. Elle intègre donc
+  `main`, et elle seule : les PR du dessus restent justes sans y toucher.
+  1. `git fetch`, puis, sur la branche de la PR suivante, le contrôle ci-dessus.
+  2. Il affiche la commande. Le plus souvent, `main` a exactement le contenu d'un
+     commit de la branche (celui de la PR fusionnée) : la branche contient déjà
+     tout, et `git merge -s ours --no-edit origin/main` l'intègre sans conflit, sans
+     changer son contenu. Une fusion normale, elle, échoue presque toujours sur
+     `docs/bienvenue.md`, où la branche et le commit « squash » ont ajouté les
+     mêmes lignes (constaté sur un dépôt jetable). Si `main` a reçu autre chose, le
+     contrôle propose une fusion normale : résoudre les conflits, relancer les
+     tests.
+  3. Vérifier : après `-s ours`, `git diff origin/<branche> <branche>` est vide (le
+     contenu déjà vérifié reste valable, « 8. Fusionner ») ; puis `git push`
+     (normal) et vérifier que la PR vise bien `main`.
 
-  Le plus simple : demander à Claude Code « La PR #N vient d'être fusionnée, repose la
-  PR suivante sur main ».
+  Le plus simple : demander à Claude Code « La PR #N vient d'être fusionnée, mets à
+  jour la PR suivante ».
 - **Une correction issue de la relecture d'une PR va dans cette PR**, même si
   d'autres PR sont empilées au-dessus : chaque PR se relit et se valide en entier,
-  elle doit contenir tout son sujet. Les PR du dessus sont ensuite reposées sur la
-  nouvelle version, chacune à son tour : plus la pile est haute, plus cela coûte. Le
-  plus simple : demander à Claude Code « Ajoute cette correction à la PR #N » (skill
+  elle doit contenir tout son sujet. Les PR du dessus intègrent ensuite la nouvelle
+  version par des fusions en cascade (« Mettre à jour une PR empilée »). Le plus
+  simple : demander à Claude Code « Ajoute cette correction à la PR #N » (skill
   `completer-une-pr-empilee`).
-- **Récupérer une PR reposée** sur son poste : `git fetch`, puis `git reset --hard
-  origin/<branche>` sur cette branche (seulement sans travail non envoyé dessus),
-  jamais `git pull`, qui mélangerait l'ancien et le nouvel historique.
+- **Récupérer sur son poste une PR mise à jour par un autre** : `git pull` sur
+  cette branche. Seule exception, une copie réécrite (retrait d'un secret) : la
+  commande qu'affiche le contrôle, jamais `git pull`.
 - **Mode boosté : enchaîner les PR d'un plan sans donner son accord à chaque PR**
   (module « mode boosté », à l'essai, skill `travailler-en-mode-booste`). On demande
   à Claude Code « prépare un plan en mode boosté pour … » : il écrit le plan dans
@@ -345,7 +478,7 @@ même point. Codes de sortie : 0 rien à reposer, 1 branche à reposer ou à com
 | up to date | Identique à GitHub |
 | ahead by N commits | Commits locaux pas encore envoyés : `git push` |
 | behind by N commits | Nouveautés sur GitHub : `git pull` |
-| have diverged | Historiques local et distant différents, souvent après un `--amend` d'un commit déjà publié : voir « Corriger un commit » |
+| have diverged | Historiques local et distant différents : des commits de chaque côté (`git pull` les réunit), ou une copie réécrite (avec le module « PR empilées », le contrôle de la pile le dit et affiche la commande sûre ; « Corriger un commit », « En cas de problème ») |
 | Changes to be committed | Fichiers sélectionnés pour le prochain commit |
 | Changes not staged for commit | Fichiers modifiés mais pas sélectionnés (les hooks peuvent en produire) |
 | Untracked files | Nouveaux fichiers que Git ne suit pas encore |
@@ -353,15 +486,16 @@ même point. Codes de sortie : 0 rien à reposer, 1 branche à reposer ou à com
 ## Corriger un commit
 
 Règle générale : une fois un commit envoyé sur GitHub, on corrige par un **nouveau
-commit**. Exception : le dernier commit de sa propre branche, que personne d'autre n'a
-récupérée.
+commit**, sans exception (« Règles d'or » : une branche envoyée ne se réécrit plus ;
+une autre PR peut déjà être posée dessus).
 
 | Situation | Commandes |
 | --- | --- |
 | Changer le message du dernier commit, pas encore envoyé | `git commit --amend -m "nouveau message"` |
-| Changer le message du dernier commit, déjà envoyé | `git commit --amend -m "nouveau message"` puis `git push --force-with-lease` |
-| Ajouter des fichiers oubliés au dernier commit | `git add <fichiers>` puis `git commit --amend -m "..."` (puis `git push --force-with-lease` s'il était déjà envoyé) |
-| Plusieurs corrections après un `--amend` pas encore envoyé | Tout regrouper : `git add <fichiers>`, `git commit --amend -m "..."`, puis un seul `git push --force-with-lease` |
+| Changer le message d'un commit déjà envoyé | Le réécrire au moment du **Squash and merge** |
+| Ajouter des fichiers oubliés au dernier commit, pas encore envoyé | `git add <fichiers>` puis `git commit --amend -m "..."` |
+| Ajouter des fichiers oubliés à un commit déjà envoyé | Un nouveau commit, puis `git push` |
+| Plusieurs corrections avant l'envoi | Tout regrouper : `git add <fichiers>`, `git commit --amend -m "..."`, puis un seul `git push` |
 | Annuler le dernier commit en gardant les fichiers, pas encore envoyé | `git reset --soft HEAD~1` |
 | Corriger le message sans réécrire l'historique | Le réécrire au moment du **Squash and merge** |
 
@@ -377,8 +511,8 @@ sélectionné : il serait intégré au commit.
 | Claude Code a créé ou modifié des fichiers sans que le plan ait été validé (rien n'est committé) | 1. Voir ce qui a changé : `git status`, puis `git diff`. 2. Décider : garder, ou annuler. 3. Pour annuler une modification : `git restore chemin/du/fichier`. 4. Pour supprimer un fichier créé (marqué *untracked*) : le supprimer à la main. 5. Rappeler à Claude Code la règle : présenter la logique et attendre la validation avant de créer ou modifier quoi que ce soit. |
 | Git refuse de changer de branche (« local changes would be overwritten ») | Committer le travail en cours, ou le mettre de côté : `git stash`, changer de branche, puis `git stash pop --index` (`--index` conserve les fichiers sélectionnés). |
 | `git push` refusé (« rejected », « fetch first ») **sans avoir fait de `--amend`** | Quelqu'un a poussé sur la même branche : `git pull`, puis `git push`. |
-| `git push` refusé (« non-fast-forward ») **après un `--amend`** | Normal : l'historique a été réécrit. `git push --force-with-lease`. **Surtout pas** de `git pull` ni de **Sync** : ils créeraient un doublon du commit. |
-| `git push --force-with-lease` refusé avec le mot « stale » | Quelqu'un a envoyé des modifications sur la branche entre-temps. Ne pas forcer autrement : s'arrêter et demander. |
+| `git push` refusé (« non-fast-forward ») **après un `--amend` d'un commit déjà envoyé** | L'historique a été réécrit, ce que la règle exclut. Ne pas forcer, et pas de `git pull` ni de **Sync** (doublon du commit) : `git reset --soft origin/<branche>` garde les fichiers corrigés et revient sur la version envoyée ; committer alors la correction comme un nouveau commit, puis `git push`. |
+| Le contrôle de la pile dit que la copie GitHub de la branche a été réécrite | Quelqu'un a forcé un envoi (exception : retrait d'un secret). Jamais `git pull` : lancer la commande qu'il affiche, qui ne rejoue que les commits non envoyés. |
 | Conflit après un `git pull` | VS Code surligne les zones en conflit : choisir *Accept Current*, *Accept Incoming* ou *Accept Both*, tester, puis `git add` et `git commit`. |
 | La CI est rouge sur ma PR | Onglet *Checks* de la PR, cliquer sur le job en échec et lire le message. Un hook a corrigé un fichier : `pre-commit run --all-files` sur son poste, committer, pousser. Alerte sans rapport apparent avec la modification : voir « Limites connues de la CI » dans `docs/outils.md`. Ne pas fusionner tant que la CI est rouge. |
 | Un hook a modifié des fichiers de `legacy/` | Ne pas committer ces modifications : `git restore chemin/du/fichier`, puis vérifier que `legacy/` est bien exclu des hooks dans `.pre-commit-config.yaml`. |
@@ -433,11 +567,11 @@ base de test à chaque essai.
 | 2. Créer une branche | `git switch -c feat/nom-court` |
 | 3. Relire les changements | `git diff` |
 | 4. Committer | `git status` · `git add chemin/du/fichier` · `git commit -m "feat(scope): message"` |
-| Corriger le dernier commit | `git commit --amend -m "nouveau message"` |
+| Corriger le dernier commit (non envoyé) | `git commit --amend -m "nouveau message"` |
 | Annuler le dernier commit (non envoyé) | `git reset --soft HEAD~1` |
 | Mettre son travail de côté | `git stash` · `git stash pop --index` |
 | Retrouver le commit fautif | `git bisect start` · `git bisect bad` · `git bisect good <commit>` · … · `git bisect reset` |
 | 5. Publier (première fois) | `git push -u origin feat/nom-court` |
-| 5. Publier (ensuite) | `git push` · après un amend : `git push --force-with-lease` |
-| 8. Mettre la branche à jour | `git pull origin main` · `git push` |
+| 5. Publier (ensuite) | `git push` (jamais d'envoi forcé : « Règles d'or ») |
+| 8. Mettre la branche à jour | `git pull origin main` · `git push` ; PR empilée : `git merge --no-edit origin/<branche du dessous>` · `git push` |
 | 9. Faire le ménage | `git switch main` · `git pull` · `git branch -d feat/nom-court` · `git fetch --prune` |

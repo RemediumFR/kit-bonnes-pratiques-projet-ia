@@ -88,7 +88,8 @@ frontend/        interface (React + TypeScript)
 docs/            plan et décisions, architecture, listes de contrôle
 docs/archives/   documents historiques, non normatifs
 .claude/skills/  procédures de travail pour Claude Code (voir « Procédures »)
-.claude/agents/  sous-agents du projet (`lecteur` : lectures simples sur Haiku)
+.claude/agents/  sous-agents du projet (`lecteur` : lectures simples sur Haiku ;
+                 `lecteur-web` : lecture en ligne, sans accès au poste)
 ```
 
 Avec le module « garde-fous de Claude Code » : `.claude/hooks/`, hooks de Claude
@@ -252,13 +253,27 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Avant de demander l'accord d'envoyer une branche ou d'ouvrir une PR, quand
   l'équipe empile ses PR : contrôle automatique de la pile (module « PR
   empilées », skill `preparer-la-pr`, section 6). Une branche qui n'est pas en
-  haut de la pile est signalée et reposée avant l'accord, pas après l'ouverture.
-  Seule exception : les envois du skill `completer-une-pr-empilee`, qui repose
-  lui-même la pile.
+  haut de la pile est signalée et mise à jour avant l'accord, pas après
+  l'ouverture. Seule exception : les envois du skill `completer-une-pr-empilee`, qui
+  met lui-même la pile à jour.
+- Avec le module « PR empilées » : une branche envoyée sur GitHub ne se réécrit
+  plus. Elle se met à jour en y intégrant sa base par une fusion, envoyée
+  normalement ; jamais d'envoi forcé, sauf pour retirer un secret de l'historique,
+  décidé avec chaque membre concerné (`docs/guide-git.md`, « PR empilées »).
+- Avec le module « PR empilées » : une seule pile, sauf seconde pile voulue
+  (étiquette `pile-parallele`, décision humaine). Dès la validation de son plan,
+  une PR réserve sa place en haut de la pile, ouverte avec l'étiquette
+  `en-preparation` ; la validation du plan vaut accord pour cette seule
+  réservation (skill `preparer-une-modification`, section 7). Une PR
+  `en-preparation` ne se fusionne pas.
 - Au début de chaque conversation de travail, quand l'équipe empile ses PR :
   `git fetch`, puis vérifier que le dossier est sur le haut de la pile (même
   contrôle), pas seulement sur `main`. Sinon, le signaler avant tout travail : les
-  skills et les règles en vigueur sont ceux du haut de la pile.
+  skills et les règles en vigueur sont ceux du haut de la pile. Même quand le
+  travail se fait sur une branche plus basse (PR empilée à compléter, session du
+  mode boosté), lire les skills et les documents dans leur version la plus avancée,
+  celle du haut de la pile (`git show origin/<haut>:<fichier>`), et signaler toute
+  différence avec la version du dossier.
 - Avec le module « mode boosté » : `boost/...` est réservé au mode boosté, et le
   contrôle de la pile, sans demande d'accord, est refait juste avant chaque envoi
   (skill `travailler-en-mode-booste`).
