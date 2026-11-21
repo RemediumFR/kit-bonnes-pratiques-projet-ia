@@ -9,12 +9,23 @@ fallait alors la reposer, forcer l'envoi et résoudre un conflit dans
 Ce script ne fait que lire. Il dit :
 
 - où est le haut de la pile sur GitHub : la PR qui ne sert de base à aucune
-  autre (`main` s'il n'y a aucune PR ouverte) ;
-- si la branche est posée dessus, et sinon la commande pour la reposer ;
+  autre (`main` s'il n'y a aucune PR ouverte), PR « en préparation » comprise
+  (une place réservée par un membre qui prépare sa branche) ;
+- s'il y a plusieurs hauts sans l'étiquette `pile-parallele` : deux membres
+  posés au même endroit sans le savoir, à régler avant tout envoi
+  (docs/guide-git.md, « Réserver sa place dans la pile ») ;
+- si la branche est posée dessus, et sinon la commande pour l'y mettre : une
+  fusion (`git merge`) si la branche est déjà sur GitHub, une repose (`git
+  rebase`) si elle n'a jamais été envoyée
+  (docs/guide-git.md, « PR empilées » : une branche envoyée ne se réécrit plus) ;
+- si la branche locale a pris du retard sur sa copie GitHub, ou si cette copie
+  a été réécrite par un autre poste, et la commande sûre pour la récupérer ;
+- pour une PR qui vise `main` sans le contenir (la PR du dessous vient d'être
+  fusionnée), la commande pour intégrer `main`, sans conflit quand c'est sûr ;
 - quelles autres branches locales non envoyées partent du même point (la
   seconde ouverte serait à reposer).
 
-Codes de sortie : 0 rien à reposer, 1 branche à reposer ou à compléter, 2
+Codes de sortie : 0 rien à faire, 1 branche à mettre à jour ou à compléter, 2
 GitHub ou Git n'a pas permis de vérifier. Rangé ici, et non dans le skill
 `preparer-la-pr` qui l'utilise, pour réutiliser la lecture des PR ouvertes de
 stack_check.py et ses tests (job CI `skills`).
@@ -39,6 +50,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from stack_check import (
+    PARALLEL_LABEL,
     OpenPullRequest,
     Repository,
     StackCheckError,
@@ -64,20 +76,43 @@ MAIN_BRANCH = "main"
 SAFE_NAME = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._/-]*")
 
 
-def restack_lines(onto: str, upstream: str, branch: str) -> list[str]:
-    """La commande qui repose `branch` sur `onto`, ou, si un nom n'est pas sûr
-    à afficher, de quoi le faire à la main."""
-    if all(SAFE_NAME.fullmatch(name) for name in (onto, upstream, branch)):
-        return [
-            "À reposer avant l'envoi :",
-            f"  git rebase --onto {onto} {upstream} {branch}",
-        ]
-    manual = (
-        "À reposer avant l'envoi, à la main : un nom de branche contient des "
-        "caractères qu'un terminal interpréterait, la commande n'est donc pas "
-        "affichée (docs/guide-git.md, « PR empilées »)."
+def safe_names(*names: str) -> bool:
+    """Tous ces noms peuvent-ils être affichés dans une commande à lancer ?"""
+    return all(SAFE_NAME.fullmatch(name) for name in names)
+
+
+def manual_line(what: str) -> str:
+    """Phrase qui remplace une commande qu'un nom de branche rend dangereuse."""
+    return (
+        f"{what}, à la main : un nom de branche contient des caractères qu'un "
+        "terminal interpréterait, la commande n'est donc pas affichée "
+        "(docs/guide-git.md, « PR empilées »)."
     )
-    return [manual]
+
+
+def restack_lines(onto: str, upstream: str, branch: str, pushed: bool) -> list[str]:
+    """La commande qui met `branch` sur `onto`, ou, si un nom n'est pas sûr à
+    afficher, de quoi le faire à la main.
+
+    Une branche déjà envoyée (`pushed`) ne se réécrit plus : on y intègre `onto`
+    par une fusion, et l'envoi reste normal, sans rien casser chez un autre
+    membre qui l'a sur son poste. Une branche jamais envoyée se repose, ce qui
+    garde son historique en ligne droite."""
+    if not safe_names(onto, upstream, branch):
+        return [manual_line("À mettre à jour avant l'envoi")]
+    if pushed:
+        return [
+            (
+                "À mettre à jour par une fusion avant l'envoi (branche déjà sur "
+                "GitHub : jamais réécrite) :"
+            ),
+            f"  git switch {branch}",
+            f"  git merge --no-edit {onto}",
+        ]
+    return [
+        "À reposer avant l'envoi (branche jamais envoyée) :",
+        f"  git rebase --onto {onto} {upstream} {branch}",
+    ]
 
 
 @dataclass(frozen=True)
@@ -161,6 +196,27 @@ class LocalRepository(Repository):
             f"refs/heads/{branch}",
         )
 
+    def is_ancestor(self, older: str, newer: str) -> bool:
+        """Le commit `older` est-il contenu dans `newer` ? Deux identifiants de
+        commit : Git répond 0 (oui) ou 1 (non) ; tout autre code est une panne."""
+        result = self.run("merge-base", "--is-ancestor", older, newer)
+        if result.returncode not in (0, 1):
+            detail = (result.stderr.strip().splitlines() or ["(aucun message)"])[0]
+            raise StackCheckError(f"Git a échoué (`git merge-base`) : {detail}")
+        return result.returncode == 0
+
+    def commit_with_tree(self, tree_of: str, branch: str) -> str | None:
+        """Un commit de `branch` dont le contenu est exactement celui du commit
+        `tree_of`, ou None. Sert à savoir si la branche contient déjà tout
+        `main` après un « Squash and merge »."""
+        tree = self.output("rev-parse", f"{tree_of}^{{tree}}")
+        log = self.output("log", "--format=%H %T", f"refs/heads/{branch}")
+        for line in log.splitlines():
+            commit, _, commit_tree = line.partition(" ")
+            if commit_tree == tree:
+                return commit
+        return None
+
 
 class PullStack:
     """Arbre des PR ouvertes : quelle PR est posée sur quelle autre."""
@@ -191,6 +247,48 @@ class PullStack:
     def tops_above(self, pull: OpenPullRequest) -> list[OpenPullRequest]:
         """Hauts de pile posés, directement ou non, sur `pull`."""
         return [top for top in self.tops if top != pull and pull in self.chain(top)]
+
+    def is_parallel(self, top: OpenPullRequest) -> bool:
+        """Le haut `top` est-il celui d'une seconde pile voulue : une PR de sa
+        chaîne porte-t-elle l'étiquette `PARALLEL_LABEL` ?"""
+        return any(pull.parallel for pull in self.chain(top))
+
+    @property
+    def main_tops(self) -> list[OpenPullRequest]:
+        """Hauts de la pile principale : ceux qui ne sont pas d'une pile
+        parallèle voulue. Plus d'un, c'est une anomalie : deux membres ont posé
+        leur branche au même endroit sans le savoir."""
+        return [top for top in self.tops if not self.is_parallel(top)]
+
+    def fork_lines(self) -> list[str]:
+        """Message de l'anomalie « plusieurs hauts non voulus » (vide sinon)."""
+        tops = self.main_tops
+        if len(tops) < 2:
+            return []
+        return [
+            (
+                "Plusieurs hauts de pile sans l'étiquette "
+                f"{PARALLEL_LABEL} : " + ", ".join(t.short_name for t in tops) + ". "
+                "À régler avant tout envoi : intégrer l'une dans l'autre par une "
+                "fusion, puis changer la base de sa PR (docs/guide-git.md, « "
+                "Remettre en une seule ligne une pile à deux hauts »), ou, si "
+                "une seconde pile est voulue, "
+                f"poser l'étiquette {PARALLEL_LABEL} sur la PR qui l'ouvre "
+                "(décision humaine, docs/guide-git.md, « Réserver sa place dans "
+                "la pile »)."
+            )
+        ]
+
+    def label_of(self, top: OpenPullRequest) -> str:
+        """Le haut, tel qu'affiché : « PR #60 (c) [en préparation, pile
+        parallèle] ». En préparation : une place réservée par un membre qui
+        prépare sa branche."""
+        tags: list[str] = []
+        if top.reserved:
+            tags.append("en préparation")
+        if self.is_parallel(top):
+            tags.append("pile parallèle")
+        return top.name + (f" [{', '.join(tags)}]" if tags else "")
 
 
 class StackStatus:
@@ -251,10 +349,31 @@ class StackStatus:
         )
 
     def verdict(self, branch: str) -> tuple[int, list[str]]:
-        """Code de sortie et lignes qui disent où est la branche. Une branche
-        bien posée passe aussi le contrôle des archives : son refus se voit
-        ainsi avant l'envoi, pas après l'ouverture."""
-        code, lines = self._position(branch)
+        """Code de sortie et lignes qui disent où est la branche. Deux règles
+        s'ajoutent à sa position, ici seulement :
+
+        - plusieurs hauts sans l'étiquette `PARALLEL_LABEL` refusent tout envoi,
+          sauf d'une branche posée sur une pile parallèle voulue : envoyer
+          ajouterait à l'anomalie, ou la ferait oublier ;
+        - une branche bien posée passe aussi le contrôle des archives : son
+          refus se voit ainsi avant l'envoi, pas après l'ouverture.
+
+        Avant tout cela, une branche en retard sur sa copie GitHub, ou dont la
+        copie a été réécrite, est à récupérer d'abord : sa position, lue sur
+        une version périmée, ne voudrait rien dire."""
+        copy = self.own_copy_lines(branch)
+        if copy:
+            return EXIT_RESTACK, copy
+        code, lines, top = self._position(branch)
+        main_lines = self.main_merge_lines(branch)
+        if main_lines:
+            code = EXIT_RESTACK
+            lines += main_lines
+        if top is None or not self.stack.is_parallel(top):
+            fork = self.stack.fork_lines()
+            if fork:
+                code = EXIT_RESTACK
+                lines += fork
         if code == EXIT_OK:
             missing = archives_missing_from(
                 self.repo, self.stack.pulls, f"refs/heads/{branch}"
@@ -268,76 +387,242 @@ class StackStatus:
                 )
         return code, lines
 
-    def _position(self, branch: str) -> tuple[int, list[str]]:
-        """Où est la branche par rapport au haut de la pile."""
+    def own_copy_lines(self, branch: str) -> list[str]:
+        """Lignes à afficher si la branche locale n'est pas à jour de sa propre
+        copie GitHub (`origin/<branche>`), vide sinon. Trois cas :
+
+        - en retard : un autre poste a envoyé des commits, la branche locale
+          n'a rien de plus ; une fusion « fast-forward » suffit ;
+        - divergente, copie seulement allongée : des commits de chaque côté ;
+          une fusion les réunit, sans doublon ;
+        - copie réécrite (repose puis envoi forcé, ailleurs) : l'ancienne
+          position notée par `git fetch` n'est plus dans la copie. Jamais `git
+          pull`, qui mêlerait l'ancien et le nouvel historique (commits en
+          double) : on ne rejoue que les commits locaux pas encore envoyés."""
+        local = self.repo.commit_of(f"refs/heads/{branch}")
+        remote = self.repo.commit_of(f"refs/remotes/{REMOTE}/{branch}")
+        if local is None or remote is None or remote == local:
+            return []
+        if self.repo.is_ancestor(remote, local):
+            return []
+        copy = f"{REMOTE}/{branch}"
+        if self.repo.is_ancestor(local, remote):
+            lines = [
+                (
+                    f"Branche {branch} : en retard sur sa copie GitHub (commits "
+                    "envoyés depuis un autre poste). La mettre à jour avant tout "
+                    "travail :"
+                )
+            ]
+            commands = [f"  git switch {branch}", f"  git merge --ff-only {copy}"]
+            return lines + (
+                commands if safe_names(branch) else [manual_line("Mise à jour")]
+            )
+        old = self.repo.fork_point(copy, branch)
+        if old is not None and self.repo.is_ancestor(old, remote):
+            lines = [
+                (
+                    f"Branche {branch} : des commits envoyés depuis un autre poste et "
+                    "des commits locaux pas encore envoyés. Les réunir par une "
+                    "fusion, puis relancer les tests :"
+                )
+            ]
+            commands = [f"  git switch {branch}", f"  git merge --no-edit {copy}"]
+            return lines + (commands if safe_names(branch) else [manual_line("Fusion")])
+        lines = [
+            (
+                f"Branche {branch} : sa copie GitHub a été réécrite (repose et envoi "
+                "forcé) depuis la dernière récupération. Jamais `git pull` (commits "
+                "en double)."
+            )
+        ]
+        if not safe_names(branch):
+            return lines + [manual_line("Récupération")]
+        if old is None:
+            return lines + [
+                (
+                    "Ancienne position introuvable sur ce poste : comparer à la main "
+                    f"`git log --oneline {copy}..{branch}` et rapporter les commits "
+                    "non envoyés un par un (`git cherry-pick`), sur une branche "
+                    f"partie de {copy}."
+                )
+            ]
+        return lines + [
+            (
+                "Rejouer seulement les commits locaux non envoyés sur la nouvelle "
+                "version :"
+            ),
+            f"  git rebase --onto {copy} {old} {branch}",
+        ]
+
+    def main_merge_lines(self, branch: str) -> list[str]:
+        """Pour une PR qui vise `main` sans contenir `origin/main` (souvent :
+        la PR du dessous vient d'être fusionnée en « Squash and merge »), la
+        commande qui y intègre `main`. Vide pour toute autre branche.
+
+        Une fusion normale échoue presque toujours sur `docs/bienvenue.md` :
+        la branche et le commit « squash » ont ajouté les mêmes lignes
+        (constaté sur un dépôt jetable). Quand `main` a
+        exactement le contenu d'un commit de la branche, la branche contient
+        déjà tout `main` : la fusion qui garde la branche telle quelle (`-s
+        ours`) est alors exacte, et son contenu ne change pas."""
+        own = next((p for p in self.stack.pulls if p.branch == branch), None)
+        main_commit = self.repo.commit_of(f"refs/remotes/{REMOTE}/{MAIN_BRANCH}")
+        if own is None or own.base != MAIN_BRANCH or main_commit is None:
+            return []
+        if self.contains(branch, main_commit):
+            return []
+        if not safe_names(branch):
+            return [manual_line(f"Intégrer {MAIN_BRANCH}")]
+        same = self.repo.commit_with_tree(main_commit, branch)
+        upstream = f"{REMOTE}/{MAIN_BRANCH}"
+        if same is not None:
+            return [
+                (
+                    f"La {own.short_name} vise {MAIN_BRANCH} sans le contenir. "
+                    f"{MAIN_BRANCH} a exactement le contenu du commit {same[:7]} de "
+                    "cette branche : elle contient déjà tout, la fusion qui la garde "
+                    "telle quelle est sûre (contenu inchangé, à vérifier par un "
+                    "`git diff` vide avec l'ancienne pointe) :"
+                ),
+                f"  git switch {branch}",
+                f"  git merge -s ours --no-edit {upstream}",
+            ]
+        return [
+            (
+                f"La {own.short_name} vise {MAIN_BRANCH} sans le contenir, et "
+                f"{MAIN_BRANCH} a un contenu qu'aucun commit de la branche n'a : "
+                "fusion normale, conflits possibles, puis tests relancés :"
+            ),
+            f"  git switch {branch}",
+            f"  git merge --no-edit {upstream}",
+        ]
+
+    def _position(self, branch: str) -> tuple[int, list[str], OpenPullRequest | None]:
+        """Où est la branche par rapport au haut de la pile : code, lignes, et
+        le haut qu'elle est ou sur lequel elle est posée (None sinon)."""
         pulls, tops = self.stack.pulls, self.stack.tops
         own = next((p for p in pulls if p.branch == branch), None)
         if own is not None:
             if own not in tops:
                 above = ", ".join(top.short_name for top in self.stack.tops_above(own))
-                return EXIT_RESTACK, [
-                    (
-                        f"Branche {branch} : c'est la {own.short_name}, sous la "
-                        f"{above}. Pour y ajouter un commit : skill "
-                        "completer-une-pr-empilee (les PR du dessus seront à "
-                        "reposer)."
-                    )
-                ]
+                return (
+                    EXIT_RESTACK,
+                    [
+                        (
+                            f"Branche {branch} : c'est la {own.short_name}, sous la "
+                            f"{above}. Pour y ajouter un commit : skill "
+                            "completer-une-pr-empilee (les PR du dessus seront "
+                            "mises à jour par une fusion)."
+                        )
+                    ],
+                    None,
+                )
             if not self.contains(branch, own.head):
-                return EXIT_RESTACK, [
-                    (
-                        f"Branche {branch} : c'est la {own.short_name}, le haut de "
-                        f"la pile, mais des commits de la {own.short_name} absents "
-                        "de cette branche sont sur GitHub. La mettre à jour "
-                        "(`git pull`) avant l'envoi."
-                    )
-                ]
-            return EXIT_OK, [
-                f"Branche {branch} : c'est la {own.short_name}, le haut de la pile."
-            ]
+                return (
+                    EXIT_RESTACK,
+                    [
+                        (
+                            f"Branche {branch} : c'est la {own.short_name}, le haut "
+                            f"de la pile, mais des commits de la {own.short_name} "
+                            "absents de cette branche sont sur GitHub. La mettre à "
+                            "jour (`git pull`) avant l'envoi."
+                        )
+                    ],
+                    own,
+                )
+            return (
+                EXIT_OK,
+                [self._top_line(own, f"Branche {branch} : c'est la {own.short_name}")],
+                own,
+            )
 
         point = self.start_point(branch)
         if not pulls:
             # Sans PR ouverte, le seul point de départ possible est `main`.
             if point is not None:
-                return EXIT_OK, [
-                    f"Branche {branch} : posée sur {MAIN_BRANCH}, le haut de la pile."
-                ]
-            return EXIT_RESTACK, [
-                (
-                    f"Branche {branch} : ne contient pas {REMOTE}/{MAIN_BRANCH} à "
-                    f"jour. La reposer sur {REMOTE}/{MAIN_BRANCH} avant l'envoi."
+                return (
+                    EXIT_OK,
+                    [
+                        f"Branche {branch} : posée sur {MAIN_BRANCH}, le haut de la pile."
+                    ],
+                    None,
                 )
-            ]
+            return (
+                EXIT_RESTACK,
+                [
+                    (
+                        f"Branche {branch} : ne contient pas {REMOTE}/{MAIN_BRANCH} à "
+                        f"jour. La reposer sur {REMOTE}/{MAIN_BRANCH} avant l'envoi."
+                    )
+                ],
+                None,
+            )
 
         for top in tops:
             if self.contains(branch, top.head):
-                return EXIT_OK, [
-                    f"Branche {branch} : posée sur la {top.name}, le haut de la pile."
-                ]
+                return (
+                    EXIT_OK,
+                    [
+                        self._top_line(
+                            top, f"Branche {branch} : posée sur la {top.name}"
+                        )
+                    ],
+                    top,
+                )
 
         for top in tops:
             old = self.repo.fork_point(f"{REMOTE}/{top.branch}", branch)
             if old is not None and old != top.head:
-                return EXIT_RESTACK, [
-                    (
-                        f"Branche {branch} : posée sur une ancienne version de la "
-                        f"{top.name}, renvoyée depuis."
-                    ),
-                    *restack_lines(f"{REMOTE}/{top.branch}", old, branch),
-                ]
+                return (
+                    EXIT_RESTACK,
+                    [
+                        (
+                            f"Branche {branch} : posée sur une ancienne version de "
+                            f"la {top.name}, renvoyée depuis."
+                        ),
+                        *restack_lines(
+                            f"{REMOTE}/{top.branch}", old, branch, self.pushed(branch)
+                        ),
+                    ],
+                    top,
+                )
 
         where = point.phrase if point is not None else "aucune PR ouverte ni sur main"
         lines = [f"Branche {branch} : posée sur {where}, pas sur le haut de la pile."]
-        if point is not None and len(tops) == 1:
+        # La repose proposée vise le haut de la pile principale, s'il n'y en a
+        # qu'un ; une pile parallèle voulue ne se choisit pas d'office. Avec
+        # plusieurs hauts principaux, le message de l'anomalie (verdict) dit
+        # déjà quoi faire.
+        main_tops = self.stack.main_tops
+        if point is not None and len(main_tops) == 1:
             lines += restack_lines(
-                f"{REMOTE}/{tops[0].branch}", point.remote_ref, branch
+                f"{REMOTE}/{main_tops[0].branch}",
+                point.remote_ref,
+                branch,
+                self.pushed(branch),
             )
-        elif len(tops) > 1:
+        elif len(tops) > 1 and len(main_tops) < 2:
             lines.append(
                 "Plusieurs piles : choisir celle sur laquelle poser la branche."
             )
-        return EXIT_RESTACK, lines
+        return EXIT_RESTACK, lines, None
+
+    def pushed(self, branch: str) -> bool:
+        """La branche a-t-elle une copie sur GitHub (`origin/<branche>`) ?"""
+        return self.repo.commit_of(f"refs/remotes/{REMOTE}/{branch}") is not None
+
+    def _top_line(self, top: OpenPullRequest, start: str) -> str:
+        """Phrase d'une branche qui est, ou est posée sur, le haut `top`
+        (`start` : son début)."""
+        if self.stack.is_parallel(top):
+            return (
+                f"{start}, le haut d'une pile parallèle voulue (étiquette "
+                f"{PARALLEL_LABEL})."
+            )
+        if len(self.stack.main_tops) > 1:
+            return f"{start}, l'un des hauts de la pile."
+        return f"{start}, le haut de la pile."
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -369,7 +654,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if len(tops) == 1
             else "Hauts de la pile (plusieurs piles)"
         )
-        print(f"{label} : " + ", ".join(top.name for top in tops))
+        print(f"{label} : " + ", ".join(status.stack.label_of(top) for top in tops))
     else:
         print(f"Haut de la pile : {MAIN_BRANCH} (aucune PR ouverte)")
     for line in lines:

@@ -7,10 +7,12 @@ from __future__ import annotations
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 import stack_status as ss
 from conftest import FakeGitHub, commit_file, git, pull
+from stack_check import PARALLEL_LABEL, RESERVED_LABEL
 
 ARCHIVES = Path("docs") / "archives" / "conversations"
 
@@ -284,34 +286,158 @@ def test_without_open_pull_request_the_top_is_main(
     assert "posée sur main" in output
 
 
-def test_several_tops_are_all_listed(
+# --- Plusieurs hauts : seconde pile voulue ou non ---
+
+
+def second_pile(repo: Repo, *labels: str, start: str = "main") -> dict[str, object]:
+    """Une seconde pile : la PR #61 (independante), posée sur `start`."""
+    repo.branch("independante", start)
+    repo.push("independante")
+    return pull(
+        61, "independante", repo.head("independante"), base=start, labels=labels
+    )
+
+
+def test_two_unlabelled_tops_are_listed_and_block_the_push(
     repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    repo.branch("independante", "main")
-    repo.push("independante")
-    pulls = [
-        *stack_pulls(repo),
-        pull(61, "independante", repo.head("independante"), base="main"),
-    ]
-    fake_gh.open_pulls(pulls)
+    """Deux membres posés au même endroit sans le savoir (cas constaté dans
+    le projet d'origine) : l'envoi attend que ce soit réglé."""
+    fake_gh.open_pulls([*stack_pulls(repo), second_pile(repo, start="b")])
+    repo.branch("nouvelle", "c")
+
+    code, output = run(capsys, "--branch", "nouvelle")
+
+    assert code == ss.EXIT_RESTACK
+    assert "PR #60 (c)" in output
+    assert "PR #61 (independante)" in output
+    assert "l'un des hauts de la pile" in output
+    assert "sans l'étiquette pile-parallele : PR #60, PR #61" in output
+
+
+def test_the_top_pull_request_itself_is_blocked_by_an_unwanted_second_top(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_gh.open_pulls([*stack_pulls(repo), second_pile(repo)])
+
+    code, output = run(capsys, "--branch", "c")
+
+    assert code == ss.EXIT_RESTACK
+    assert "pile-parallele" in output
+
+
+def test_a_wanted_parallel_pile_is_accepted_on_both_tops(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_gh.open_pulls([*stack_pulls(repo), second_pile(repo, PARALLEL_LABEL)])
+    repo.branch("sur-la-principale", "c")
+    repo.branch("sur-la-parallele", "independante")
+
+    main_code, main_output = run(capsys, "--branch", "sur-la-principale")
+    parallel_code, parallel_output = run(capsys, "--branch", "sur-la-parallele")
+
+    assert main_code == ss.EXIT_OK
+    assert "le haut de la pile." in main_output
+    assert "PR #61 (independante) [pile parallèle]" in main_output
+    assert parallel_code == ss.EXIT_OK
+    assert "pile parallèle voulue" in parallel_output
+
+
+def test_the_label_on_the_pull_request_opening_the_pile_covers_those_above(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opening = second_pile(repo, PARALLEL_LABEL)
+    repo.branch("dessus", "independante")
+    repo.push("dessus")
+    above = pull(62, "dessus", repo.head("dessus"), base="independante")
+    fake_gh.open_pulls([*stack_pulls(repo), opening, above])
     repo.branch("nouvelle", "c")
 
     code, output = run(capsys, "--branch", "nouvelle")
 
     assert code == ss.EXIT_OK
-    assert "PR #60 (c)" in output
-    assert "PR #61 (independante)" in output
+    assert "PR #62 (dessus) [pile parallèle]" in output
+
+
+def test_a_label_on_another_pile_does_not_cover_an_unwanted_fork(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L'étiquette vaut pour sa pile seulement : une troisième pile, sans
+    étiquette, reste une anomalie."""
+    labelled = second_pile(repo, PARALLEL_LABEL)
+    repo.branch("troisieme", "b")
+    repo.push("troisieme")
+    fork = pull(62, "troisieme", repo.head("troisieme"), base="b")
+    fake_gh.open_pulls([*stack_pulls(repo), labelled, fork])
+    repo.branch("nouvelle", "c")
+
+    code, output = run(capsys, "--branch", "nouvelle")
+
+    assert code == ss.EXIT_RESTACK
+    assert "PR #60, PR #62" in output
+
+
+def test_restacking_targets_the_main_pile_not_a_parallel_one(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_gh.open_pulls([*stack_pulls(repo), second_pile(repo, PARALLEL_LABEL)])
+    repo.branch("nouvelle", "a")
+
+    code, output = run(capsys, "--branch", "nouvelle")
+
+    assert code == ss.EXIT_RESTACK
+    assert "git rebase --onto origin/c origin/a nouvelle" in output
+
+
+# --- Place réservée dans la pile : étiquette en-preparation, ou brouillon ---
+
+
+@pytest.mark.parametrize(
+    "reservation",
+    [{"labels": (RESERVED_LABEL,)}, {"draft": True}],
+    ids=["etiquette", "brouillon"],
+)
+def test_a_reserved_pull_request_is_the_top_and_is_shown_as_such(
+    repo: Repo,
+    fake_gh: FakeGitHub,
+    capsys: pytest.CaptureFixture[str],
+    reservation: dict[str, Any],
+) -> None:
+    """Un membre a réservé sa place (PR #61 en préparation, sur c) : la
+    branche suivante se pose dessus, pas à côté."""
+    repo.branch("reservee", "c")
+    repo.push("reservee")
+    reserved = pull(61, "reservee", repo.head("reservee"), base="c", **reservation)
+    fake_gh.open_pulls([*stack_pulls(repo), reserved])
+    repo.branch("a-cote", "c")
+    repo.branch("dessus", "reservee")
+
+    beside_code, beside_output = run(capsys, "--branch", "a-cote")
+    above_code, above_output = run(capsys, "--branch", "dessus")
+
+    assert beside_code == ss.EXIT_RESTACK
+    assert "Haut de la pile : PR #61 (reservee) [en préparation]" in beside_output
+    assert "git rebase --onto origin/reservee origin/c a-cote" in beside_output
+    assert above_code == ss.EXIT_OK
+    assert "posée sur la PR #61 (reservee), le haut de la pile." in above_output
 
 
 def test_another_top_with_archives_missing_here_is_flagged(
     repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """L'archive serait refusée après l'ouverture : on le dit avant."""
+    """L'archive serait refusée après l'ouverture : on le dit avant. La
+    seconde pile est voulue, pour que seul le contrôle des archives refuse."""
     repo.branch("independante", "main", ARCHIVES / "conversation.md")
     repo.push("independante")
     pulls = [
         *stack_pulls(repo),
-        pull(61, "independante", repo.head("independante"), base="main"),
+        pull(
+            61,
+            "independante",
+            repo.head("independante"),
+            base="main",
+            labels=(PARALLEL_LABEL,),
+        ),
     ]
     fake_gh.open_pulls(pulls)
     repo.branch("nouvelle", "c")
@@ -321,6 +447,160 @@ def test_another_top_with_archives_missing_here_is_flagged(
     assert code == ss.EXIT_RESTACK
     assert "#61 (independante)" in output
     assert "archive" in output
+
+
+# --- Branche envoyée : intégrer, ne pas reposer ---
+
+
+def test_a_pushed_branch_below_the_top_is_merged_not_rebased(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Une branche déjà sur GitHub ne se réécrit plus : la commande proposée
+    est une fusion, que l'envoi normal accepte."""
+    fake_gh.open_pulls(stack_pulls(repo))
+    repo.branch("envoyee", "a")
+    repo.push("envoyee")
+
+    code, output = run(capsys, "--branch", "envoyee")
+
+    assert code == ss.EXIT_RESTACK
+    assert "posée sur la PR #58 (a), pas sur le haut" in output
+    assert "git switch envoyee" in output
+    assert "git merge --no-edit origin/c" in output
+    assert "git rebase" not in output
+
+
+def test_a_branch_behind_its_github_copy_is_fast_forwarded(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Un autre poste a envoyé un commit sur la #60 (par exemple la fusion de
+    la PR du dessous) : la branche locale n'a rien de plus."""
+    git(repo.path, "switch", "--quiet", "c")
+    repo.commit()
+    repo.push("c")
+    git(repo.path, "reset", "--quiet", "--hard", "HEAD~1")
+    fake_gh.open_pulls(stack_pulls(repo))
+
+    code, output = run(capsys, "--branch", "c")
+
+    assert code == ss.EXIT_RESTACK
+    assert "en retard sur sa copie GitHub" in output
+    assert "git merge --ff-only origin/c" in output
+
+
+def test_a_branch_with_commits_on_both_sides_is_merged_with_its_copy(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Scénario constaté dans le projet d'origine, rendu sûr : un membre intègre la PR du dessous
+    dans la #60 pendant que l'autre a un commit non envoyé sur la #60."""
+    git(repo.path, "switch", "--quiet", "c")
+    shared = repo.head("c")
+    repo.commit()
+    repo.push("c")  # envoi de l'autre poste
+    git(repo.path, "reset", "--quiet", "--hard", shared)
+    repo.commit()  # travail local pas encore envoyé
+    fake_gh.open_pulls(stack_pulls(repo))
+
+    code, output = run(capsys, "--branch", "c")
+
+    assert code == ss.EXIT_RESTACK
+    assert "pas encore envoyés" in output
+    assert "git merge --no-edit origin/c" in output
+    assert "git rebase" not in output
+
+
+def test_a_rewritten_copy_replays_only_the_local_unpushed_commits(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exception à la règle : la #60 a été reposée et renvoyée en force par un
+    autre poste. `git pull` créerait des doublons ; la commande ne rejoue que
+    le commit local, depuis l'ancienne position notée par `git fetch`."""
+    git(repo.path, "switch", "--quiet", "c")
+    old_copy = repo.head("c")
+    repo.commit()  # travail local pas encore envoyé
+    git(repo.path, "switch", "--quiet", "-c", "reecrite", "b")
+    rewritten = repo.commit()
+    git(
+        repo.path, "update-ref", "-m", "envoi forcé", "refs/remotes/origin/c", rewritten
+    )
+    fake_gh.open_pulls(stack_pulls(repo))
+
+    code, output = run(capsys, "--branch", "c")
+
+    assert code == ss.EXIT_RESTACK
+    assert "a été réécrite" in output
+    assert "Jamais `git pull`" in output
+    assert f"git rebase --onto origin/c {old_copy} c" in output
+
+
+def test_a_rewritten_copy_without_its_old_position_asks_for_a_manual_check(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Sans trace de l'ancienne position (reflog vidé), aucune commande n'est
+    devinée."""
+    git(repo.path, "switch", "--quiet", "c")
+    repo.commit()
+    git(repo.path, "switch", "--quiet", "-c", "reecrite", "b")
+    rewritten = repo.commit()
+    git(repo.path, "update-ref", "refs/remotes/origin/c", rewritten)
+    git(repo.path, "reflog", "expire", "--expire=all", "refs/remotes/origin/c")
+    fake_gh.open_pulls(stack_pulls(repo))
+
+    code, output = run(capsys, "--branch", "c")
+
+    assert code == ss.EXIT_RESTACK
+    assert "Ancienne position introuvable" in output
+    assert "git rebase" not in output
+
+
+def squash_into_main(repo: Repo, branch: str, extra: bool = False) -> None:
+    """Simule un « Squash and merge » de `branch` dans `main` sur GitHub ;
+    `extra` ajoute ensuite à `main` un contenu venu d'ailleurs."""
+    git(repo.path, "switch", "--quiet", "main")
+    git(repo.path, "merge", "--quiet", "--squash", branch)
+    git(repo.path, "commit", "--quiet", "-m", f"{branch} (squash)")
+    if extra:
+        repo.commit()
+    repo.push("main")
+
+
+def test_after_a_squash_the_next_pull_request_merges_main_keeping_its_content(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """La #58 (a) est fusionnée : `main` a exactement son contenu, que la #59
+    contient déjà. La fusion `-s ours` est exacte et évite le conflit."""
+    squash_into_main(repo, "a")
+    fake_gh.open_pulls(
+        [
+            pull(59, "b", repo.head("b"), base="main"),
+            pull(60, "c", repo.head("c"), base="b"),
+        ]
+    )
+
+    code, output = run(capsys, "--branch", "b")
+
+    assert code == ss.EXIT_RESTACK
+    assert f"commit {repo.head('a')[:7]}" in output
+    assert "git merge -s ours --no-edit origin/main" in output
+
+
+def test_after_a_squash_with_other_content_in_main_the_merge_is_a_normal_one(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`main` a reçu autre chose que la #58 : `-s ours` perdrait ce contenu."""
+    squash_into_main(repo, "a", extra=True)
+    fake_gh.open_pulls(
+        [
+            pull(59, "b", repo.head("b"), base="main"),
+            pull(60, "c", repo.head("c"), base="b"),
+        ]
+    )
+
+    code, output = run(capsys, "--branch", "b")
+
+    assert code == ss.EXIT_RESTACK
+    assert "git merge --no-edit origin/main" in output
+    assert "-s ours" not in output
 
 
 # --- Refus ---

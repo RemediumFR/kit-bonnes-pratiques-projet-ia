@@ -93,6 +93,73 @@ def test_archives_already_in_this_branch_do_not_block(
     sc.check_archive_target(stack.repo / ARCHIVES)
 
 
+def reposed_copy(stack: Stack, files: dict[Path, str]) -> str:
+    """Une PR reposée sur une copie de l'historique (fusion « Squash and
+    merge » dans `main`, puis reposition) : des commits nouveaux, absents de
+    `base`, qui écrivent `files` ; puis un commit de code, celui de la PR.
+    Rend son dernier commit ; la branche ouverte reste `base`."""
+    git(stack.repo, "switch", "--quiet", "--orphan", "copie-ecrasee")
+    git(stack.repo, "rm", "-r", "--quiet", "--cached", "--ignore-unmatch", ".")
+    for relative, content in files.items():
+        commit_file(stack.repo, relative, content)
+    head = commit_file(stack.repo, Path("backend") / "reposee.py", "reposée\n")
+    git(stack.repo, "switch", "--quiet", "--force", "base")
+    return head
+
+
+def test_archives_copied_by_a_reposition_do_not_block(
+    stack: Stack, fake_gh: FakeGitHub
+) -> None:
+    """Diagnostic du projet d'origine : après la fusion écrasée des PR du bas dans
+    `main` et la reposition d'une PR sur `main`, ses commits d'archives sont
+    nouveaux mais leur contenu est déjà ici, parfois dans une version plus
+    ancienne que celle de la branche ouverte."""
+    commit_file(stack.repo, ARCHIVES / "ancienne.md", "Version suivante.\n")
+    head = reposed_copy(stack, {ARCHIVES / "ancienne.md": "Ancienne conversation.\n"})
+    fake_gh.open_pulls([pull(37, "reposee", head)])
+
+    sc.check_archive_target(stack.repo / ARCHIVES)
+
+
+def test_a_reposed_pull_request_with_a_new_archive_still_blocks(
+    stack: Stack, fake_gh: FakeGitHub
+) -> None:
+    head = reposed_copy(
+        stack,
+        {
+            ARCHIVES / "ancienne.md": "Ancienne conversation.\n",
+            TOKENS / "camille.csv": "jetons comptés ailleurs\n",
+        },
+    )
+    fake_gh.open_pulls([pull(37, "reposee", head)])
+
+    with pytest.raises(sc.StackCheckError, match="#37"):
+        sc.check_archive_target(stack.repo / ARCHIVES)
+
+
+def test_a_known_archive_under_a_new_name_blocks(
+    stack: Stack, fake_gh: FakeGitHub
+) -> None:
+    """Même contenu, autre nom (conversation renommée ailleurs) : la branche
+    ouverte ne connaît pas ce nom, écrire ici le perdrait."""
+    head = reposed_copy(stack, {ARCHIVES / "renommee.md": "Ancienne conversation.\n"})
+    fake_gh.open_pulls([pull(37, "reposee", head)])
+
+    with pytest.raises(sc.StackCheckError, match="#37"):
+        sc.check_archive_target(stack.repo / ARCHIVES)
+
+
+def test_an_unreadable_git_line_refuses(
+    stack: Stack, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une sortie de Git mal comprise ne doit jamais tout laisser passer."""
+    repo = sc.Repository(stack.repo)
+    monkeypatch.setattr(repo, "output", lambda *args: "100644 blob\tchemin.md")
+
+    with pytest.raises(sc.StackCheckError, match="illisible"):
+        sc._archive_files(repo, "ls-tree", "-r", "HEAD")
+
+
 def test_a_commit_missing_from_this_computer_asks_for_git_fetch(
     stack: Stack, fake_gh: FakeGitHub
 ) -> None:
@@ -133,6 +200,14 @@ def test_missing_gh_refuses_and_says_what_to_do(
         json.dumps([{"number": 36}]),
         # Un « commit » qui serait pris pour une option ou une plage par Git.
         json.dumps([pull(36, "x", "--output=/tmp/fichier")]),
+        # Brouillon et étiquettes : absents, ou d'un autre type que prévu.
+        json.dumps([{**pull(36, "x", "a" * 40), "isDraft": "false"}]),
+        json.dumps([{**pull(36, "x", "a" * 40), "isDraft": 0}]),
+        json.dumps(
+            [{k: v for k, v in pull(36, "x", "a" * 40).items() if k != "labels"}]
+        ),
+        json.dumps([{**pull(36, "x", "a" * 40), "labels": ["pile-parallele"]}]),
+        json.dumps([{**pull(36, "x", "a" * 40), "labels": [{"name": ""}]}]),
     ],
 )
 def test_unreadable_github_reply_refuses(
@@ -143,6 +218,28 @@ def test_unreadable_github_reply_refuses(
 
     with pytest.raises(sc.StackCheckError, match="illisible"):
         sc.check_archive_target(stack.repo / ARCHIVES)
+
+
+def test_reservation_and_parallel_label_are_read(
+    stack: Stack, fake_gh: FakeGitHub
+) -> None:
+    fake_gh.open_pulls(
+        [
+            pull(35, "rien", "c" * 40, labels=("autre",)),
+            pull(36, "brouillon", "a" * 40, draft=True),
+            pull(37, "reservee", "d" * 40, labels=(sc.RESERVED_LABEL,)),
+            pull(38, "parallele", "b" * 40, labels=("autre", sc.PARALLEL_LABEL)),
+        ]
+    )
+
+    pulls = sc.open_pull_requests(stack.repo)
+
+    assert [(p.number, p.reserved, p.parallel) for p in pulls] == [
+        (35, False, False),
+        (36, True, False),
+        (37, True, False),
+        (38, False, True),
+    ]
 
 
 def test_open_pull_requests_outside_git_refuse(
