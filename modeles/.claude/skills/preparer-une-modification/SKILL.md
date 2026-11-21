@@ -1,6 +1,6 @@
 ---
 name: preparer-une-modification
-description: À suivre avant toute modification de code dans le projet (fonctionnalité, correction, refonte). Comprendre la demande, lire la liste de contrôle de l'étape en cours, repérer tout ce qui sera touché, choisir le moins de code possible, puis présenter le plan et attendre sa validation.
+description: À suivre avant toute modification de code dans le projet (fonctionnalité, correction, refonte). Comprendre la demande, lire la liste de contrôle de l'étape en cours, repérer tout ce qui sera touché, choisir le moins de code possible, puis présenter le plan et attendre sa validation. Avec le module « PR empilées », une fois le plan validé, réserver sa place en haut de la pile par une PR « en préparation », avant d'écrire le code.
 ---
 
 # Préparer une modification
@@ -43,6 +43,19 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   données de test, la configuration (`.env.example`), les migrations, la
   documentation. C'est le périmètre réel de la tâche.
 - Identifier ce qui peut casser au-delà des fichiers modifiés.
+- **Changement de visibilité ou de droits** (qui voit quoi, qui peut faire quoi) :
+  chercher tous les appelants de la fonction modifiée (`git grep -n <fonction>`) et
+  noter dans le plan la réponse actuelle de chacun (200 avec une liste vide, 400,
+  404) avant d'écrire les scénarios. Dans le projet d'origine, un plan attendait un
+  404 là où la règle existante répondait une liste vide, et une PR a changé un 400
+  en 404 que le plan n'avait pas prévu, parce qu'une fonction voisine appelait celle
+  qu'elle modifiait.
+- **Choix sensibles en toutes lettres** : un choix en zone sensible (verrou, filtre,
+  droit, réponse d'erreur, calcul d'un montant) s'écrit dans le plan tel que le code
+  l'écrira, pas seulement son intention. Exemple : « verrou `FOR NO KEY UPDATE` sur
+  la ligne du parent, tenu pendant l'appel extérieur » plutôt que « verrou sur la
+  ligne du parent ». Un plan vague laisse le choix à celui qui écrit le code, sans
+  validation.
 
 Si la tâche reprend une fonctionnalité d'un logiciel existant (module « reprise
 d'un logiciel existant »), le vérifier de façon ciblée, jamais en entier :
@@ -105,7 +118,61 @@ Format :
 
 Attendre la validation explicite avant d'écrire.
 
-## 7. Après la modification
+Avec le module « PR empilées », le plan d'une nouvelle PR annonce aussi sa
+réservation (section 7) : branche, base, titre « [WIP] … ». Valider le plan, c'est
+l'autoriser.
+
+## 7. Réserver sa place dans la pile
+
+Module « PR empilées ». Deux membres qui préparent chacun une PR sur le même haut de
+pile, sans se voir, créent deux hauts. Le contrôle avant l'envoi arrive trop tard :
+le travail est déjà fait sur la même base. Chaque membre réserve donc sa place dès
+le début, et GitHub sert de mémoire commune de l'ordre des PR
+(`docs/guide-git.md`, « Réserver sa place dans la pile »).
+
+Juste après la validation du plan, avant d'écrire le moindre code :
+
+1. `git fetch`, créer la branche sur le haut de la pile, puis relancer
+   `stack_status.py` (section 2) : il doit répondre 0. Sinon, ne rien réserver
+   et le dire (un autre membre a réservé entre-temps, ou la pile a deux hauts).
+2. Un premier commit vide, que la fusion en « Squash and merge » fera
+   disparaître : `git commit --allow-empty -m "chore: réserve la place de <sujet> dans la pile"`.
+3. Envoyer la branche, seule sur sa ligne : `git push -u origin <branche>`.
+4. Ouvrir la PR, seule sur sa ligne :
+   `gh pr create --head <branche> --base <haut de la pile> --label en-preparation --title "[WIP] <titre>" --body-file <fichier>`.
+   Description courte, avec une case par étape qui suivra l'ouverture (sans le
+   module « conversations et jetons », retirer les deux premières) :
+
+   ```text
+   Place réservée, en préparation : <le sujet en une ligne>.
+
+   À faire après l'ouverture :
+   - [ ] Archive des conversations
+   - [ ] Comptage des jetons
+   - [ ] Ligne dans docs/bienvenue.md
+   ```
+5. Renommer la conversation « PR #N : sujet » (skill `preparer-la-pr`,
+   section 6), puis seulement commencer le travail. L'archive, les jetons et
+   `docs/bienvenue.md` se font au passage en « prête à relire ».
+
+La validation du plan vaut accord pour ces deux seuls envois (branche avec son
+commit vide, et PR étiquetée `en-preparation`), et pour rien d'autre : tout
+envoi suivant, et le passage en « prête à relire », demandent l'accord habituel
+(skill `preparer-la-pr`, section 6).
+
+Pas de réservation pour :
+
+- un commit ajouté à une PR existante (skill `completer-une-pr-empilee`) ;
+- avec le module « mode boosté », une branche `boost/…` : la chaîne suit son propre
+  skill (`travailler-en-mode-booste`) ;
+- une seconde pile voulue : la réserver de même, mais la décision d'y poser
+  l'étiquette `pile-parallele` revient à un humain, qui la note dans le plan.
+
+Les deux étiquettes (`en-preparation`, `pile-parallele`) se créent une fois sur
+GitHub, avec l'accord d'un membre. Les vraies PR brouillon ne sont pas utilisées :
+sur un dépôt privé, elles demandent une offre payante de GitHub.
+
+## 8. Après la modification
 
 - Lancer le lint et les tests ; corriger avant de rendre la main.
 - Prouver ce qui est affirmé : commande lancée et extrait du résultat ; distinguer

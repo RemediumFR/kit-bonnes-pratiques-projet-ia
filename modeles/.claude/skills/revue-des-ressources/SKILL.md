@@ -143,16 +143,19 @@ dans la règle.
    à sa place (section 5). Chercher aussi les documents que la revue ne touche pas et
    qui pourraient la contredire :
    `git grep -n -i "<mot clé>" -- ':!docs/archives'`.
-3. Appliquer sur une branche dédiée (`docs/...`, jamais `main`) ; si la revue
+3. Avec le module « PR empilées » : une fois le plan validé, réserver sa place en
+   haut de la pile par une PR « en préparation » (skill
+   `preparer-une-modification`, section 7), même pour une revue sans code.
+4. Appliquer sur une branche dédiée (`docs/...`, jamais `main`) ; si la revue
    modifie aussi du code, suivre d'abord le skill `preparer-une-modification`.
    Commits séparés, un sujet par commit ; un déplacement de texte pur toujours dans
    son propre commit, prouvé sans perte de ligne, pour que le relecteur voie qu'il
    ne change rien.
-4. Archiver le document de travail dans `docs/archives/revue-<sujet>.md`, avec en
+5. Archiver le document de travail dans `docs/archives/revue-<sujet>.md`, avec en
    tête un avertissement « Document historique, non normatif ». Une fois archivé,
    Claude ne peut plus le lire (règle `deny` des archives) : tout ce qui sert encore
    se vérifie avant (point 2).
-5. Suivre le skill `preparer-la-pr`. Rien n'est poussé ni ouvert sans accord.
+6. Suivre le skill `preparer-la-pr`. Rien n'est poussé ni ouvert sans accord.
 
 ## Pièges constatés
 

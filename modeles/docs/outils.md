@@ -120,8 +120,8 @@ l'origine d'une décision.
   font à l'ouverture de la PR, sous l'accord de publier (skill `preparer-la-pr`,
   section 6) : un seul export par PR, et pas de second échange. Avec le module
   « PR empilées », le même contrôle se fait aussi avant de demander l'accord
-  d'envoyer (`stack_status.py`, même dossier), pour reposer la branche avant
-  l'ouverture plutôt qu'après.
+  d'envoyer (`stack_status.py`, même dossier), pour mettre la branche à jour
+  avant l'ouverture plutôt qu'après.
 - **Pourquoi pas les fichiers bruts** : volumineux (plusieurs dizaines de Mo par
   mois et par personne dans le projet d'origine, des fichiers bien au-delà des
   500 Ko qu'acceptent les hooks), illisibles, et chargés d'instructions internes et
@@ -236,8 +236,8 @@ Module « garde-fous de Claude Code ».
   - quitter une branche `claude/…` (créée par l'application de bureau pour son
     worktree) pour la vraie branche du sujet n'avertit pas : c'est le premier pas
     attendu, `CLAUDE.md` imposant `feat/`, `fix/`, `chore/` ou `docs/` ;
-  - un rebase de PR empilées (skill `completer-une-pr-empilee`) change de branche
-    volontairement : l'avertissement est attendu, il suffit de l'ignorer ;
+  - la mise à jour en cascade de PR empilées (skill `completer-une-pr-empilee`)
+    change de branche volontairement : l'avertissement est attendu, il suffit de l'ignorer ;
   - seuil personnel : `"env": {"PROJET_CONTEXT_THRESHOLD": "300000"}` dans son
     `.claude/settings.local.json`, ignoré par Git ; `"0"` coupe l'avertissement de
     seuil. Le préfixe `PROJET_` se renomme avec le nom du projet (repère dans le
@@ -338,6 +338,59 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
   pour ce hook : il protège une copie de travail dès que le dossier principal est
   sur une branche qui le contient. Il vérifie bien la copie : il lit le dossier de
   la session (`cwd`), pas le sien.
+
+### Réservation de la pile
+
+Module « PR empilées ».
+
+- **Contexte** : dans le projet d'origine, deux membres ont préparé chacun une PR
+  en même temps sur la même PR : deux hauts de pile, sans que personne ne l'ait
+  voulu. Le contrôle de la pile (`stack_status.py`) ne lisait que les PR déjà
+  ouvertes, et ne tournait qu'avant l'envoi : le travail était déjà fait sur la
+  même base. Les tâches remises à après l'ouverture (archive, jetons) vivaient dans
+  la mémoire de Claude d'un seul poste.
+- **Décision** : GitHub sert de mémoire commune de l'ordre des PR
+  (`docs/guide-git.md`, « Réserver sa place dans la pile ») :
+  - une PR est ouverte dès la validation de son plan, avec un commit vide,
+    « [WIP] » dans le titre et l'étiquette `en-preparation` (skill
+    `preparer-une-modification`, section 7) ; la validation du plan vaut accord
+    pour cette seule réservation ;
+  - l'étiquette `pile-parallele`, posée par un humain sur la PR qui ouvre une
+    seconde pile voulue, vaut pour toutes les PR posées au-dessus ;
+  - `stack_status.py` lit aussi les brouillons et les étiquettes : plusieurs
+    hauts sans `pile-parallele` donnent le code 1, même pour une branche posée
+    sur l'un d'eux, et la mise à jour proposée vise toujours la pile principale
+    (fusion pour une branche déjà envoyée, repose sinon). Avec le module
+    « garde-fous de Claude Code », le hook de démarrage `stack_guard.py` relaie ce
+    résultat ;
+  - une étape remise à après l'ouverture est une case dans la description de la
+    PR, plus une mémoire de poste (skill `preparer-la-pr`, section 6).
+- **Écarté** :
+  - un fichier local par poste (dans `.git/`) : chaque membre ne voit que ses
+    branches, alors que le problème naît entre deux postes ;
+  - un fichier commun sur une branche dédiée du dépôt : un envoi à chaque
+    changement, et des conflits entre membres ;
+  - un ticket GitHub tenu à la main : vite périmé ;
+  - les PR brouillon : absentes d'un dépôt privé en offre gratuite de GitHub
+    (vérifier son offre : `gh api orgs/<organisation> --jq .plan.name`). Un vrai
+    brouillon compte quand même comme place réservée, pour un passage à une offre
+    payante.
+- **Évaluation** (grille ci-dessous) : notre code, sans dépendance ; lecture de
+  deux champs de plus dans `gh pr list` (`isDraft`, `labels`), vérifiés comme les
+  autres (réponse illisible si absents ou d'un autre type) ; les noms d'étiquettes
+  ne sont jamais affichés, seuls leurs effets (« [en préparation] », « [pile
+  parallèle] »).
+- **Conséquences** :
+  - une PR `en-preparation` ne se relit ni ne se fusionne ; GitHub ne sait pas
+    l'empêcher sur un dépôt privé en offre gratuite (pas de règle de protection) ;
+  - les deux étiquettes sont à créer une fois sur GitHub (écriture, avec
+    l'accord d'un membre) ;
+  - deux réservations à quelques secondes d'écart donnent encore deux hauts : le
+    contrôle le détecte ensuite, il ne l'empêche pas ;
+  - les PR du bas restent plus longtemps ouvertes pendant qu'on empile dessus :
+    une correction en bas de pile déclenche plus souvent des fusions en cascade
+    dans les PR du dessus (skill `completer-une-pr-empilee`), avec des conflits
+    dans les documents communs.
 
 ### Mode boosté
 

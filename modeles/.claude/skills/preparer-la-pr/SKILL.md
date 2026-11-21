@@ -114,7 +114,7 @@ dans les scénarios de vérification de la PR.
   « Depuis la dernière étape close ». Rien n'est écrit dans le fichier ici : le
   texte est présenté avec la description, puis committé à l'ouverture de la PR,
   avec son vrai numéro (section 6). Écrite plus tôt, l'entrée n'a pas de numéro, et
-  sur une branche à reposer elle fait un conflit. Ces changements n'arrivent dans
+  sur une branche à mettre à jour elle fait un conflit. Ces changements n'arrivent dans
   `main` qu'à la fusion, donc au bon moment.
 - Conversations et jetons Claude Code (module « conversations et jetons ») : rien à
   faire ici. Ils sont archivés et comptés à l'ouverture de la PR, sous le même
@@ -149,7 +149,7 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
 
 1. **Contrôle de la pile, juste avant de demander l'accord** (module « PR
    empilées »). Une branche préparée hors du haut de la pile ne se voit sinon
-   qu'après l'ouverture, au refus de l'archive, d'où une repose, un envoi forcé et
+   qu'après l'ouverture, au refus de l'archive, d'où une mise à jour de la PR et
    un conflit dans `docs/bienvenue.md`. Après un `git fetch` :
 
    ```bash
@@ -158,23 +158,35 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
 
    Il vérifie la branche ouverte (`--branch <branche>` pour une autre) et ne fait que
    lire. Il dit où est le haut de la pile sur GitHub (la PR qui ne sert de base à
-   aucune autre), si la branche est posée dessus, et quelles autres branches locales
-   non envoyées partent du même point. Sa sortie est recopiée dans la demande
-   d'accord.
+   aucune autre, place réservée comprise), si la branche est posée dessus, et quelles
+   autres branches locales non envoyées partent du même point. Sa sortie est
+   recopiée dans la demande d'accord.
    - **0** : la branche est posée sur le haut de la pile, demander l'accord (étape 2).
    - **1** : ne pas demander l'accord d'envoyer. Dire où est la branche et proposer
-     de la reposer avec la commande affichée, ou de suivre le skill
-     `completer-une-pr-empilee` s'il s'agit d'une PR du milieu de la pile. La repose
-     se fait après accord, puis les tests sont relancés (le code a changé de base)
-     et le contrôle aussi.
+     de la mettre à jour avec la commande affichée, ou de suivre le skill
+     `completer-une-pr-empilee` s'il s'agit d'une PR du milieu de la pile. La
+     commande est une repose pour une branche jamais envoyée, une fusion pour une
+     branche déjà sur GitHub, qui ne se réécrit plus (`docs/guide-git.md`, « PR
+     empilées », « Mettre à jour une PR empilée »). Elle se lance après accord,
+     puis les tests sont relancés (le code a changé de base) et le contrôle aussi.
    - **2** : GitHub ou Git n'a pas permis de vérifier. Faire ce que dit le message,
      puis relancer ; jamais de demande d'accord sans contrôle.
    - Une autre branche locale non envoyée part du même point : le signaler. La
      seconde PR ouverte sera à reposer sur la première ; convenir de l'ordre avec
      l'humain.
+   - Plusieurs hauts sans l'étiquette `pile-parallele` : code 1, même si la
+     branche est sur l'un d'eux. Ne pas demander l'accord ; dire quelles PR sont
+     en cause et proposer de remettre la pile en une seule ligne
+     (`docs/guide-git.md`, « PR empilées »). Poser l'étiquette sur une seconde
+     pile voulue est une décision humaine.
 2. **Demande d'accord** : présenter le titre, la description, la sortie du contrôle
-   s'il y en a un, et le texte prévu pour `docs/bienvenue.md` (section 4). Ne rien
-   pousser et n'ouvrir aucune PR sans accord explicite. Ne jamais fusionner, ni
+   s'il y en a un, et le texte prévu pour `docs/bienvenue.md` (section 4). Si la PR
+   a été réservée au début (module « PR empilées », étiquette `en-preparation`,
+   skill `preparer-une-modification`, section 7), l'accord porte sur son passage
+   en « prête à relire » : à l'étape 3, l'envoi est un envoi normal, et l'ouverture
+   devient `gh pr edit <n> --remove-label en-preparation --title "<titre sans
+   [WIP]>" --body-file <fichier>`. Ne rien pousser et n'ouvrir aucune PR sans
+   accord explicite. Ne jamais fusionner, ni
    activer la fusion automatique. Rappeler à l'humain de choisir « Squash and
    merge » au moment de fusionner (GitHub propose « Create a merge commit » par
    défaut).
@@ -204,6 +216,21 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    PR se lancent seuls, sur une ligne simple, la description passant par
    `--body-file <fichier>` : le hook `push_guard.py` refuse toute autre forme
    (`docs/outils.md`, « Mode boosté », « Forme simple »).
+
+   Une étape remise à plus tard (archive en attente d'une autre PR, jetons…) : une
+   case non cochée dans la description de la PR concernée, visible de toute
+   l'équipe, jamais seulement dans la mémoire de Claude d'un poste. La case commence
+   par un marqueur fixe, l'étape, puis la raison, pour qu'un humain comme un outil
+   la retrouvent :
+
+   ```text
+   - [ ] Reporté — archive : refusée par stack_check.py, faite sur la PR #N
+   - [ ] Sans objet — jetons
+   ```
+
+   La case « Reporté » est cochée quand l'étape est faite. Dans le projet
+   d'origine, l'archive, les jetons et le renommage ont été oubliés à l'ouverture
+   d'une PR : ces cases, puis un hook qui les lit, en sont nés.
 
    S'arrêter et demander seulement si la vérification des données personnelles de
    l'archive affiche une valeur inconnue, ou si le contrôle des autres PR refuse
