@@ -38,7 +38,10 @@ approuvée est fusionnée dans `main`.
   intègre sa base par une fusion (`git merge`), puis on l'envoie normalement ; seule
   une branche jamais envoyée se repose (`git rebase`). Ainsi, n'importe quel membre
   peut mettre à jour une PR à tout moment, même celle d'un autre, et `git pull`
-  reste sûr pour tous (« PR empilées », « Mettre à jour une PR empilée »).
+  reste sûr pour tous. Seule exception : retirer un secret de l'historique, décidé
+  avec chaque membre concerné (`docs/securite.md`, « En cas d'incident »). Avec le
+  module « PR empilées », la règle compte encore plus : une autre PR peut être
+  posée sur la branche (« PR empilées », « Mettre à jour une PR empilée »).
 - **Le `.env` ne part jamais sur GitHub.** S'il y part par erreur, le retirer ne suffit
   pas : il faut changer immédiatement tous les secrets qu'il contenait, car ils restent
   lisibles dans l'historique.
@@ -129,8 +132,8 @@ commit ». Ce n'est pas une étape du parcours normal.
 | Envois suivants | `git push` | **Sync** |
 
 Une branche envoyée ne se réécrit plus (« Règles d'or ») : pas d'envoi forcé, même
-sur sa propre branche, car une autre PR peut déjà être posée dessus. Un commit envoyé
-se corrige par un nouveau commit (« Corriger un commit »).
+sur sa propre branche, car un autre membre l'a peut-être récupérée, ou posé une PR
+dessus. Un commit envoyé se corrige par un nouveau commit (« Corriger un commit »).
 
 ## 6. Ouvrir la pull request
 
@@ -148,8 +151,9 @@ se corrige par un nouveau commit (« Corriger un commit »).
    place réservée dans la pile (« PR empilées », « Réserver sa place dans la pile ») ;
    **ne jamais fusionner une PR qui porte cette étiquette**. Les pull requests en
    brouillon (*Create draft pull request*) ne sont disponibles sur un dépôt privé
-   qu'avec une offre payante de GitHub (Team) : vérifier l'offre de son organisation
-   avant d'en dépendre (`gh api orgs/<organisation> --jq .plan.name`).
+   qu'avec une offre payante de GitHub (Team) : vérifier l'offre avant d'en dépendre
+   (`gh api orgs/<organisation> --jq .plan.name` pour une organisation,
+   `gh api user --jq .plan.name` pour un compte personnel).
 6. Si des vérifications automatiques tournent sur GitHub (CI), attendre qu'elles soient
    vertes avant de demander une relecture.
 
@@ -195,7 +199,8 @@ problème :
 ## 8. Fusionner
 
 **Qui fusionne** : <à adapter : par exemple le relecteur, juste après avoir
-approuvé>. Dans tous les cas, la CI doit être verte.
+approuvé>. Dans tous les cas, la CI doit être verte, sauf si elle est
+indisponible (ci-dessous).
 
 **Si la CI est indisponible** (panne de GitHub, quota ou facturation épuisés : les
 jobs sont refusés avant de tourner), une PR ne se fusionne que si l'une de ces deux
@@ -218,14 +223,14 @@ La cause de l'indisponibilité et sa date de fin vont dans `docs/outils.md`
 redirige la PR suivante que vers la base de la PR fusionnée : si celle-ci ne visait
 pas `main`, corriger la base d'abord (*Edit*, ou `gh pr edit <n> --base main`). Sans
 cette vérification, des PR empilées partent chacune dans la branche du dessous au
-lieu de `main` : c'est arrivé au projet d'origine, et au kit qui en est tiré.
+lieu de `main` (constaté dans le projet d'origine).
 
 1. **Si `main` a avancé** depuis la création de la branche (un collègue a fusionné
    entre-temps), mettre la branche à jour : bouton **Update branch** sur la pull
    request, ou en local `git pull origin main` puis `git push`. Relancer ensuite les
-   tests. Pour une PR qui était empilée sur celle qu'on vient de fusionner, le
-   bouton échoue presque toujours sur `docs/bienvenue.md` : suivre plutôt « PR
-   empilées », « Après chaque fusion ».
+   tests. Avec le module « PR empilées », pour une PR qui était empilée sur celle
+   qu'on vient de fusionner, le bouton échoue presque toujours sur
+   `docs/bienvenue.md` : suivre plutôt « PR empilées », « Après chaque fusion ».
 2. **En cas de conflit** (deux personnes ont modifié les mêmes lignes) : le résoudre en
    local dans VS Code, avec l'aide de Claude Code si besoin, tester, committer, puis
    `git push`.
@@ -321,8 +326,7 @@ compléter, 2 GitHub ou Git n'a pas permis de vérifier.
     de l'historique (`docs/securite.md`, « En cas d'incident »). Elle se décide avec
     chaque membre concerné, qui récupère ensuite avec la commande que le contrôle
     affiche pour une copie réécrite (elle ne rejoue que les commits non envoyés) ;
-    jamais `git pull` dans ce cas. Avec le module « garde-fous de Claude Code »,
-    `push_guard.py` refuse à Claude tout envoi forcé en mode boosté.
+    jamais `git pull` dans ce cas.
 - **Réserver sa place dans la pile.** Deux membres qui préparent chacun une PR sur
   le même haut, sans se voir, créent deux hauts de pile, à remettre en une ligne
   (cas constaté dans le projet d'origine). Le contrôle avant l'envoi arrive trop
@@ -486,18 +490,16 @@ compléter, 2 GitHub ou Git n'a pas permis de vérifier.
 ## Corriger un commit
 
 Règle générale : une fois un commit envoyé sur GitHub, on corrige par un **nouveau
-commit**, sans exception (« Règles d'or » : une branche envoyée ne se réécrit plus ;
-une autre PR peut déjà être posée dessus).
+commit**, sans exception (« Règles d'or » : une branche envoyée ne se réécrit plus).
 
 | Situation | Commandes |
 | --- | --- |
 | Changer le message du dernier commit, pas encore envoyé | `git commit --amend -m "nouveau message"` |
-| Changer le message d'un commit déjà envoyé | Le réécrire au moment du **Squash and merge** |
 | Ajouter des fichiers oubliés au dernier commit, pas encore envoyé | `git add <fichiers>` puis `git commit --amend -m "..."` |
 | Ajouter des fichiers oubliés à un commit déjà envoyé | Un nouveau commit, puis `git push` |
 | Plusieurs corrections avant l'envoi | Tout regrouper : `git add <fichiers>`, `git commit --amend -m "..."`, puis un seul `git push` |
 | Annuler le dernier commit en gardant les fichiers, pas encore envoyé | `git reset --soft HEAD~1` |
-| Corriger le message sans réécrire l'historique | Le réécrire au moment du **Squash and merge** |
+| Changer le message d'un commit déjà envoyé, sans réécrire l'historique | Le réécrire au moment du **Squash and merge** |
 
 Avant un `--amend`, vérifier avec `git status` qu'aucun fichier non voulu n'est
 sélectionné : il serait intégré au commit.
@@ -512,9 +514,9 @@ sélectionné : il serait intégré au commit.
 | Git refuse de changer de branche (« local changes would be overwritten ») | Committer le travail en cours, ou le mettre de côté : `git stash`, changer de branche, puis `git stash pop --index` (`--index` conserve les fichiers sélectionnés). |
 | `git push` refusé (« rejected », « fetch first ») **sans avoir fait de `--amend`** | Quelqu'un a poussé sur la même branche : `git pull`, puis `git push`. |
 | `git push` refusé (« non-fast-forward ») **après un `--amend` d'un commit déjà envoyé** | L'historique a été réécrit, ce que la règle exclut. Ne pas forcer, et pas de `git pull` ni de **Sync** (doublon du commit) : `git reset --soft origin/<branche>` garde les fichiers corrigés et revient sur la version envoyée ; committer alors la correction comme un nouveau commit, puis `git push`. |
-| Le contrôle de la pile dit que la copie GitHub de la branche a été réécrite | Quelqu'un a forcé un envoi (exception : retrait d'un secret). Jamais `git pull` : lancer la commande qu'il affiche, qui ne rejoue que les commits non envoyés. |
+| Le contrôle de la pile (module « PR empilées ») dit que la copie GitHub de la branche a été réécrite | Quelqu'un a forcé un envoi (exception : retrait d'un secret). Jamais `git pull` : lancer la commande qu'il affiche, qui ne rejoue que les commits non envoyés. |
 | Conflit après un `git pull` | VS Code surligne les zones en conflit : choisir *Accept Current*, *Accept Incoming* ou *Accept Both*, tester, puis `git add` et `git commit`. |
-| La CI est rouge sur ma PR | Onglet *Checks* de la PR, cliquer sur le job en échec et lire le message. Un hook a corrigé un fichier : `pre-commit run --all-files` sur son poste, committer, pousser. Alerte sans rapport apparent avec la modification : voir « Limites connues de la CI » dans `docs/outils.md`. Ne pas fusionner tant que la CI est rouge. |
+| La CI est rouge sur ma PR | Onglet *Checks* de la PR, cliquer sur le job en échec et lire le message. Un hook a corrigé un fichier : `pre-commit run --all-files` sur son poste, committer, pousser. Alerte sans rapport apparent avec la modification : voir « Limites connues de la CI » dans `docs/outils.md`. Ne pas fusionner tant que la CI est rouge, sauf CI indisponible (jobs refusés avant de tourner : « 8. Fusionner »). |
 | Un hook a modifié des fichiers de `legacy/` | Ne pas committer ces modifications : `git restore chemin/du/fichier`, puis vérifier que `legacy/` est bien exclu des hooks dans `.pre-commit-config.yaml`. |
 | Une archive ou un fichier personnel est sélectionné | `git restore --staged chemin/du/fichier`, puis le supprimer ou le déplacer hors du dépôt. |
 | Un `.env` a été committé mais pas poussé | `git rm --cached .env`, vérifier que `.env` figure dans `.gitignore`, puis `git commit --amend`. |

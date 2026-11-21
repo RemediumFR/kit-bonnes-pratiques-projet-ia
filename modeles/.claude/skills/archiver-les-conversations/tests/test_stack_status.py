@@ -491,8 +491,9 @@ def test_a_branch_behind_its_github_copy_is_fast_forwarded(
 def test_a_branch_with_commits_on_both_sides_is_merged_with_its_copy(
     repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Scénario constaté dans le projet d'origine, rendu sûr : un membre intègre la PR du dessous
-    dans la #60 pendant que l'autre a un commit non envoyé sur la #60."""
+    """Scénario constaté dans le projet d'origine, rendu sûr : un membre
+    intègre la PR du dessous dans la #60 pendant que l'autre a un commit non
+    envoyé sur la #60."""
     git(repo.path, "switch", "--quiet", "c")
     shared = repo.head("c")
     repo.commit()

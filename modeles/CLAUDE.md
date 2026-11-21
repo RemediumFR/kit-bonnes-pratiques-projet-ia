@@ -256,10 +256,10 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   haut de la pile est signalée et mise à jour avant l'accord, pas après
   l'ouverture. Seule exception : les envois du skill `completer-une-pr-empilee`, qui
   met lui-même la pile à jour.
-- Avec le module « PR empilées » : une branche envoyée sur GitHub ne se réécrit
-  plus. Elle se met à jour en y intégrant sa base par une fusion, envoyée
-  normalement ; jamais d'envoi forcé, sauf pour retirer un secret de l'historique,
-  décidé avec chaque membre concerné (`docs/guide-git.md`, « PR empilées »).
+- Une branche envoyée sur GitHub ne se réécrit plus. Elle se met à jour en y
+  intégrant sa base par une fusion, envoyée normalement ; jamais d'envoi forcé,
+  sauf pour retirer un secret de l'historique, décidé avec chaque membre concerné
+  (`docs/guide-git.md`, « Règles d'or »).
 - Avec le module « PR empilées » : une seule pile, sauf seconde pile voulue
   (étiquette `pile-parallele`, décision humaine). Dès la validation de son plan,
   une PR réserve sa place en haut de la pile, ouverte avec l'étiquette

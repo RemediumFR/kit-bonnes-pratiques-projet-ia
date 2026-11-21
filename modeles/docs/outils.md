@@ -372,7 +372,8 @@ Module « PR empilées ».
     changement, et des conflits entre membres ;
   - un ticket GitHub tenu à la main : vite périmé ;
   - les PR brouillon : absentes d'un dépôt privé en offre gratuite de GitHub
-    (vérifier son offre : `gh api orgs/<organisation> --jq .plan.name`). Un vrai
+    (vérifier son offre : `gh api orgs/<organisation> --jq .plan.name`, ou
+    `gh api user --jq .plan.name` pour un compte personnel). Un vrai
     brouillon compte quand même comme place réservée, pour un passage à une offre
     payante.
 - **Évaluation** (grille ci-dessous) : notre code, sans dépendance ; lecture de
@@ -390,7 +391,9 @@ Module « PR empilées ».
   - les PR du bas restent plus longtemps ouvertes pendant qu'on empile dessus :
     une correction en bas de pile déclenche plus souvent des fusions en cascade
     dans les PR du dessus (skill `completer-une-pr-empilee`), avec des conflits
-    dans les documents communs.
+    dans les documents communs ;
+  - avec le module « mode boosté » : une chaîne boostée ne réserve pas encore ses
+    PR par cette marche (son skill la décrit à part).
 
 ### Mode boosté
 

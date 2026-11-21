@@ -87,7 +87,8 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    empilées » : retirer le skill `completer-une-pr-empilee`, `stack_status.py` et
    `tests/test_stack_status.py`, la rubrique « PR empilées » de
    `docs/guide-git.md`, la section « Réservation de la pile » de `docs/outils.md`
-   et les étapes marquées « PR empilées » des skills et de `CLAUDE.md`. Le module « PR empilées » ne se garde pas sans ce dossier ; garder
+   et les étapes marquées « PR empilées » des skills et de `CLAUDE.md`. Le module
+   « PR empilées » ne se garde pas sans ce dossier ; garder
    alors tout le dossier, `ci-skills.yml` compris, même si l'équipe n'archive pas
    ses conversations.
 

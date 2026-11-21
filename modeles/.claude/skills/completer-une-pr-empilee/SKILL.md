@@ -60,7 +60,7 @@ hauts ».
   jour (et leur auteur), les envois (tous normaux), les descriptions de PR à mettre
   à jour. Attendre son accord.
 - Si la PR du bas a un autre auteur que l'humain, il fera `git pull` avant d'y
-  retravailler (étape 5).
+  retravailler (section 5).
 
 ## 3. Ajouter le commit à la PR du bas
 

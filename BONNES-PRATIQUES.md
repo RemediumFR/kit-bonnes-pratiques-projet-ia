@@ -139,8 +139,7 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   à copier, une ligne vide entre les questions. Les étiquettes repartent de Q1 à
   chaque réponse. Le membre copie le bloc du bas, le corrige et l'envoie : les
   propositions y sont donc écrites au tutoiement (« corrige… », « lance… »),
-  jamais à la première personne. Avec le module « garde-fous de Claude Code », un
-  hook contrôle le modèle à chaque fin de tour.
+  jamais à la première personne.
 - **La prochaine étape est toujours proposée**, comme une question du modèle, même
   quand la tâche est finie. Dans l'application de bureau, un bouton « Go, tout le
   bloc » valide toutes les propositions d'un clic.
@@ -343,7 +342,7 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   une preuve écrite dans la PR, soit un arbre identique à celui d'une version qui
   avait la CI verte, soit les vérifications du poste avec la commande et un
   extrait ; ce qu'un poste ne refait pas (gitleaks sur tout l'historique,
-  Semgrep) est déclaré non vérifié. (`docs/guide-git.md`, « Fusionner »)
+  Semgrep) est déclaré non vérifié. (`docs/guide-git.md`, « 8. Fusionner »)
 - **Vérifier « … into main » avant de fusionner**, et corriger la base sinon :
   supprimer la branche fusionnée ne redirige la PR suivante que vers la base de
   celle-ci. Sans cette vérification, des PR empilées partent chacune dans la

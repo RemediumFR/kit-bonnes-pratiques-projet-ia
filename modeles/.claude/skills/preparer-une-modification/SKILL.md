@@ -52,7 +52,7 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   qu'elle modifiait.
 - **Choix sensibles en toutes lettres** : un choix en zone sensible (verrou, filtre,
   droit, réponse d'erreur, calcul d'un montant) s'écrit dans le plan tel que le code
-  l'écrira, pas seulement son intention. Exemple : « verrou `FOR NO KEY UPDATE` sur
+  l'écrira, pas seulement son intention. Exemple (PostgreSQL) : « verrou `FOR NO KEY UPDATE` sur
   la ligne du parent, tenu pendant l'appel extérieur » plutôt que « verrou sur la
   ligne du parent ». Un plan vague laisse le choix à celui qui écrit le code, sans
   validation.
@@ -169,8 +169,10 @@ Pas de réservation pour :
   l'étiquette `pile-parallele` revient à un humain, qui la note dans le plan.
 
 Les deux étiquettes (`en-preparation`, `pile-parallele`) se créent une fois sur
-GitHub, avec l'accord d'un membre. Les vraies PR brouillon ne sont pas utilisées :
-sur un dépôt privé, elles demandent une offre payante de GitHub.
+GitHub, avec l'accord d'un membre. La réservation passe par l'étiquette, pas par
+une vraie PR brouillon : sur un dépôt privé, les brouillons demandent une offre
+payante de GitHub. Le contrôle de la pile compte quand même un brouillon comme une
+place réservée.
 
 ## 8. Après la modification
 

@@ -23,7 +23,7 @@ Ce script ne fait que lire. Il dit :
 - pour une PR qui vise `main` sans le contenir (la PR du dessous vient d'être
   fusionnée), la commande pour intégrer `main`, sans conflit quand c'est sûr ;
 - quelles autres branches locales non envoyées partent du même point (la
-  seconde ouverte serait à reposer).
+  seconde se posera sur la première).
 
 Codes de sortie : 0 rien à faire, 1 branche à mettre à jour ou à compléter, 2
 GitHub ou Git n'a pas permis de vérifier. Rangé ici, et non dans le skill

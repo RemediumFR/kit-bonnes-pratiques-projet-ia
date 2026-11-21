@@ -32,9 +32,9 @@ from typing import Literal
 # Dossiers partagés par toutes les PR, relatifs à la racine du dépôt.
 ARCHIVE_PATHS: tuple[str, ...] = ("docs/archives/conversations", "docs/consommation-ia")
 
-# PR lues au plus : bien au-delà de la pile de l'équipe (une trentaine
-# de PR ouvertes et près de 80 de tous états dans le projet d'origine). `gh pr list` n'en rend que 30
-# par défaut.
+# PR lues au plus : bien au-delà de la pile de l'équipe (une trentaine de PR
+# ouvertes et près de 80 de tous états dans le projet d'origine). `gh pr list`
+# n'en rend que 30 par défaut.
 MAX_PULL_REQUESTS = 1000
 
 # Identifiant complet d'un commit : il est passé à Git, on le vérifie avant.

@@ -657,7 +657,8 @@ corrigé : il ne citait que les lots 1, 2 et 3B.
 
 **Reste ouvert**, repris par la mise à jour suivante : le point « À vérifier à la
 repose sur le lot 3C » du lot 3D ci-dessus (règle du haut de la pile dans
-`CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie).
+`CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie). Clos au
+lot 4A (ci-dessous).
 
 ### Lot 4A : tronc commun et PR empilées (21/11/2026)
 
@@ -716,6 +717,37 @@ ou rendus en « projet d'origine ». Aucun nouveau repère : 111 lignes dans
 - Section 11, « À recomparer » : sa PR #122 (CI) relue, ci-dessus ; ses #125, #128
   et #131 ne touchent pas ce lot (mode boosté, interface, hook) : à recomparer aux
   lots 4B et 4C.
+
+#### Relecture indépendante
+
+Un sous-agent a relu tout le diff. Corrigés :
+
+- une phrase fausse : le guide Git disait que `push_guard.py` refuse à Claude tout
+  envoi forcé en mode boosté ; le hook du kit accepte encore un envoi forcé
+  sécurisé (`--force-with-lease=<branche>:<commit>`) sur une branche `boost/`.
+  Phrase retirée ; le refus de tout envoi forcé arrive au lot 4B ;
+- « une branche envoyée ne se réécrit plus » : règle du tronc commun (comme au
+  tri), et non plus marquée « PR empilées » dans `CLAUDE.md` ; le renvoi de la
+  règle d'or vers « PR empilées » devient conditionnel ;
+- CI indisponible : « la CI doit être verte » et « ne pas fusionner tant que la CI
+  est rouge » renvoient à l'exception ;
+- passage d'une PR réservée en « prête à relire » : la description complète
+  reprend les cases de la réservation, puisque `gh pr edit --body-file` les
+  remplace ;
+- reste de la règle de repose pour une seconde branche partie du même point
+  (`preparer-la-pr` et en-tête de `stack_status.py`) : repose tant qu'elle n'est
+  pas envoyée, fusion ensuite ;
+- catalogue : la phrase sur le hook de fin de tour est retirée jusqu'au lot 4B
+  (elle présentait le hook comme livré) ;
+- points clos ici marqués comme tels plus haut (rattrapage de `main`, section 11) ;
+- suggestions reprises : mention du kit retirée de `modeles/`, marqueurs de
+  module, lignes en double de « Corriger un commit », `gh api user` pour un compte
+  personnel, exemple PostgreSQL signalé, brouillons, ligne provisoire du mode
+  boosté dans « Réservation de la pile », lignes trop longues.
+
+**Pour le lot 4B** : la grille de `avancer-en-express` (ligne 19) cite encore
+`completer-une-pr-empilee` « (envoi forcé) » ; la phrase du catalogue sur le
+contrôle du modèle de réponse par un hook est à remettre avec `turn_guard.py`.
 
 #### Vérifications
 
@@ -936,10 +968,11 @@ lot 3D.
 ### À recomparer en écrivant chaque lot
 
 - PR encore en brouillon dans le projet d'origine : sa #122 (CI bloquée, règle
-  provisoire de fusion), sa #128 (interface), sa #131 (hook qui signale les branches
-  de la pile à récupérer).
+  provisoire de fusion ; relue au lot 4A), sa #128 (interface), sa #131 (hook qui
+  signale les branches de la pile à récupérer).
 - Sa PR #125 (autonomie du mode boosté, pause fixée par le plan) : ouverte, pas
   encore relue.
 - Contrôles demandés mais pas encore faits dans le projet d'origine : schéma de l'API
   changé sans types régénérés, version de Node du poste.
-- Le point « À vérifier à la repose sur le lot 3C » du lot 3D (section 10).
+- Le point « À vérifier à la repose sur le lot 3C » du lot 3D (section 10) : clos
+  au lot 4A.
