@@ -675,7 +675,7 @@ ou rendus en « projet d'origine ». Aucun nouveau repère : 111 lignes dans
 |---|---|
 | Propositions au tutoiement | `docs/guide-prompting.md`, règle 2 et exemple de modèle rempli ; catalogue, section 1 |
 | Modèle contrôlé par un hook | `docs/guide-prompting.md` : paragraphe marqué « avec le module garde-fous », à retirer sans lui ; **renvoi en attente** vers `docs/outils.md`, « Contrôles de fin de tour », qui arrive avec le hook `turn_guard.py` au lot 4B |
-| Agent `lecteur-web` | `.claude/agents/lecteur-web.md` (« nom de cabinet » devenu « nom de client ») ; `docs/guide-prompting.md`, « Sous-agents » ; structure du dépôt de `CLAUDE.md` ; catalogue, section 1 ; tronc commun du mode d'emploi. Son emploi par le skill `revue-des-ressources` est au lot 4C (veille) |
+| Agent `lecteur-web` | `.claude/agents/lecteur-web.md` (le mot du métier d'origine, dans la liste des noms interdits en recherche, remplacé par « client ») ; `docs/guide-prompting.md`, « Sous-agents » ; structure du dépôt de `CLAUDE.md` ; catalogue, section 1 ; tronc commun du mode d'emploi. Son emploi par le skill `revue-des-ressources` est au lot 4C (veille) |
 | Vérifier « … into main » | `docs/guide-git.md`, « 8. Fusionner », et « PR empilées », « Relire et fusionner dans l'ordre » ; catalogue, section 3 |
 | Branche envoyée jamais réécrite | `docs/guide-git.md` : règle d'or, « 5. Publier », « Lire `git status` », « Corriger un commit », « En cas de problème », aide-mémoire ; catalogue, section 3 |
 | CI indisponible | `docs/guide-git.md`, « 8. Fusionner » : règle générale (panne, quota, facturation), et non plus provisoire ; la cause va dans « Limites connues de la CI ». Dans la source, sa PR #122 est encore « en préparation » : règle relue au commit lu, inchangée depuis |
