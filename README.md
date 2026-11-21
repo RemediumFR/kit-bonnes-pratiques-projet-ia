@@ -18,8 +18,11 @@ Dernière mise à jour : 21/11/2026.
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
 d'origine au 17/11/2026 : tronc commun et catalogue (lot 1), backend et interface
 (lot 2), modules à la carte et garde-fous de Claude Code (lot 3). Les trois sont
-faits (tableau ci-dessous). Ce que le projet d'origine a appris depuis le
-17/11/2026 n'y est pas encore (`INVENTAIRE.md`, section 10). La plupart de ces pratiques
+faits (tableau ci-dessous). Une mise à jour 4 reprend ce que le projet d'origine
+a appris jusqu'au 21/11/2026, en trois lots (`INVENTAIRE.md`, section 11) : le
+lot 4A (tronc commun et PR empilées) est fait ; les lots 4B (garde-fous, mode
+boosté, conversations et jetons) et 4C (backend, pont, interface, sécurité,
+données personnelles, veille) restent à écrire. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée.
 
@@ -32,7 +35,7 @@ une feuille de route par étapes.
 
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
-| **Tronc commun** | `CLAUDE.md`, `README.md`, `.claude/agents/lecteur.md` (lectures simples sur Haiku) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` | à jour (lot 1) |
+| **Tronc commun** | `CLAUDE.md`, `README.md`, `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` | à jour (lot 4A) |
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, jeu de données fictif en squelette) | à jour (lot 2) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API, captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` | à jour (lot 2) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` | à jour (lot 2) ; seulement si les deux modules sont présents |
@@ -41,7 +44,7 @@ une feuille de route par étapes.
 | Conversations et jetons | skill `archiver-les-conversations` (export, nettoyage, recherche de données personnelles, comptage des jetons par branche, contrôle des autres PR, tests), `.claude/settings.json` (permissions), `.rgignore`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` et `modele-audit.md`, `.github/workflows/ci-skills.yml` | à jour (lot 3) ; exige GitHub et `gh` |
 | Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
 | Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
-| PR empilées | skill `completer-une-pr-empilee` ; contrôle de la pile `stack_status.py`, rangé dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` | à jour (lot 3) ; exige le dossier du skill `archiver-les-conversations` |
+| PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py`, rangé dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) | à jour (lot 4A) ; exige le dossier du skill `archiver-les-conversations` |
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet »), `stack_guard.py` (vérification de la version au démarrage), `push_guard*.py` (refus à Claude des envois vers `main` et des fusions), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | nouveau (lot 3D) ; `stack_guard.py` exige le module « PR empilées » |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` | nouveau (lot 3D), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 
@@ -83,8 +86,8 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    (`stack_status.py`) réutilise, et leurs tests sont communs. Sans le module « PR
    empilées » : retirer le skill `completer-une-pr-empilee`, `stack_status.py` et
    `tests/test_stack_status.py`, la rubrique « PR empilées » de
-   `docs/guide-git.md` et les étapes marquées « PR empilées » des skills et de
-   `CLAUDE.md`. Le module « PR empilées » ne se garde pas sans ce dossier ; garder
+   `docs/guide-git.md`, la section « Réservation de la pile » de `docs/outils.md`
+   et les étapes marquées « PR empilées » des skills et de `CLAUDE.md`. Le module « PR empilées » ne se garde pas sans ce dossier ; garder
    alors tout le dossier, `ci-skills.yml` compris, même si l'équipe n'archive pas
    ses conversations.
 

@@ -82,7 +82,10 @@ Dernière mise à jour : 21/11/2026.
 - **Lire avant de proposer** : le code concerné et le code voisin (pour en suivre les
   conventions), puis lister tout ce qui sera touché : appelants, tests, données de
   test, configuration, migrations, documentation. C'est le vrai périmètre de la
-  tâche. (skill `preparer-une-modification`)
+  tâche. Avant de changer une visibilité ou des droits, noter la réponse actuelle
+  de chaque appelant (liste vide, 400, 404) ; un choix sensible (verrou, filtre,
+  droit, réponse d'erreur) s'écrit dans le plan tel que le code l'écrira.
+  (skill `preparer-une-modification`)
 - **Prouver ce qu'on affirme** : la commande réellement lancée et un extrait du
   résultat ; distinguer ce qui est vérifié, déduit ou supposé ; lancer soi-même les
   vérifications possibles au lieu de les demander. (`CLAUDE.md`)
@@ -134,7 +137,10 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Un modèle de réponse Q1, Q2…** dès que la réponse attend une réponse : vide tout
   en haut, rempli avec les propositions de Claude tout en bas, chacun dans un bloc
   à copier, une ligne vide entre les questions. Les étiquettes repartent de Q1 à
-  chaque réponse. Le membre copie le bloc du bas, le corrige et l'envoie.
+  chaque réponse. Le membre copie le bloc du bas, le corrige et l'envoie : les
+  propositions y sont donc écrites au tutoiement (« corrige… », « lance… »),
+  jamais à la première personne. Avec le module « garde-fous de Claude Code », un
+  hook contrôle le modèle à chaque fin de tour.
 - **La prochaine étape est toujours proposée**, comme une question du modèle, même
   quand la tâche est finie. Dans l'application de bureau, un bouton « Go, tout le
   bloc » valide toutes les propositions d'un clic.
@@ -159,7 +165,9 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   écrire le code d'une fonctionnalité ni pour ce qui demande tout le contexte ; une
   lecture simple (chercher, inventorier, compter, citer) part sur Haiku avec un
   agent du projet qui fixe le modèle (`lecteur`), jamais une relecture ni une
-  décision ; une relecture indépendante part à effort élevé ; jamais deux
+  décision ; une lecture en ligne part à un agent à part (`lecteur-web`), qui n'a
+  que la lecture du web et aucun accès au poste : une page piégée ne peut rien lui
+  faire faire ; une relecture indépendante part à effort élevé ; jamais deux
   sous-agents sur les mêmes fichiers.
 - **Résumer ou repartir** : à un moment clé (sujet terminé, PR ouverte, longue
   pause, gros contexte), une grille choisit entre continuer, résumer le contexte
@@ -245,7 +253,7 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   chiffrée. Son mode d'emploi est en commentaire, en tête du fichier.
 - **La ligne de la page d'accueil s'écrit à l'ouverture de la PR**, avec son vrai
   numéro : écrite plus tôt, elle n'a pas de numéro, et fait un conflit dès qu'une
-  branche est reposée.
+  branche est mise à jour.
 - **Un seul accord couvre toute la publication** : l'envoi, l'ouverture de la PR, le
   renommage de la conversation, l'archive, les jetons, la ligne de la page d'accueil
   et le second envoi. (skill `preparer-la-pr`, « Publication »)
@@ -331,26 +339,48 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   sujet) ; une fois le code dans `main`, une nouvelle PR `fix/`.
 - **Une PR pas prête porte « [WIP] »** ; la CI est verte avant de demander la
   relecture.
+- **CI indisponible** (panne, quota, facturation) : une PR ne se fusionne qu'avec
+  une preuve écrite dans la PR, soit un arbre identique à celui d'une version qui
+  avait la CI verte, soit les vérifications du poste avec la commande et un
+  extrait ; ce qu'un poste ne refait pas (gitleaks sur tout l'historique,
+  Semgrep) est déclaré non vérifié. (`docs/guide-git.md`, « Fusionner »)
+- **Vérifier « … into main » avant de fusionner**, et corriger la base sinon :
+  supprimer la branche fusionnée ne redirige la PR suivante que vers la base de
+  celle-ci. Sans cette vérification, des PR empilées partent chacune dans la
+  branche du dessous (arrivé au projet d'origine, et au kit).
 - **Fusionner en « Squash and merge »** (GitHub propose autre chose par défaut),
   supprimer la branche, et prévenir l'équipe si une action est nécessaire (nouvelle
   variable d'environnement, dépendance, migration).
-- **Corriger un commit déjà publié par un nouveau commit** ; `--force-with-lease`
-  seulement sur sa propre branche, jamais sur `main`.
+- **Une branche envoyée ne se réécrit plus** : aucun envoi forcé, même sur sa
+  propre branche ; un commit envoyé se corrige par un nouveau commit, et une
+  branche se met à jour en y intégrant sa base par une fusion. Seule exception, le
+  retrait d'un secret de l'historique, décidé avec chaque membre concerné.
+  N'importe quel membre peut alors mettre à jour la PR d'un autre, et `git pull`
+  reste sûr pour tous.
 - **PR empilées** (une branche qui part d'une autre pas encore fusionnée) : utiles
-  pour avancer sans attendre une relecture, mais à fusionner dans l'ordre, chacune
-  reposée sur `main` après la fusion de la précédente
-  (`git rebase --onto origin/main <précédente> <suivante>`). Une correction va dans
-  sa PR, puis la pile au-dessus est reposée : plus la pile est haute, plus elle
-  coûte (skill `completer-une-pr-empilee`). Module « PR empilées » :
+  pour avancer sans attendre une relecture, mais à fusionner dans l'ordre. Après
+  la fusion de la précédente, la PR suivante intègre `main` par une fusion (`-s
+  ours` quand `main` a exactement le contenu d'un de ses commits, vérifiée par un
+  `git diff` vide). Une correction va dans sa PR, puis les PR du dessus
+  l'intègrent par des fusions en cascade, arrêtées au premier conflit dans le code
+  d'un autre membre (skill `completer-une-pr-empilee`). Module « PR empilées » :
+  - **réserver sa place dès le plan validé** : une PR « [WIP] » avec un commit vide
+    et l'étiquette `en-preparation`, ouverte sur le haut de la pile, que les autres
+    voient ; la validation du plan vaut accord pour ces deux envois. Une seconde
+    pile voulue porte l'étiquette `pile-parallele`, posée par un humain ; plusieurs
+    hauts sans elle bloquent tout envoi. Les vraies PR brouillon sont écartées,
+    payantes sur un dépôt privé ;
   - **partir du haut de la pile** (la PR qui ne sert de base à aucune autre) ; un
     contrôle automatique le vérifie dès le plan, au début de chaque conversation et
     avant de demander l'accord d'envoyer, jamais après l'ouverture ;
   - **une pile à deux hauts** (deux PR ouvertes depuis la même) se remet en une
-    seule ligne avant d'y poser une nouvelle branche ;
-  - **reposer avec `git rebase --onto`**, pour ne rejouer que les commits propres à
-    la PR, et envoyer avec `--force-with-lease=<branche>:<ancienne pointe>` ;
-  - **récupérer une PR reposée** par `git fetch` puis `git reset --hard
-    origin/<branche>`, jamais `git pull`, qui mélangerait les deux historiques.
+    seule ligne, par une fusion, avant d'y poser une nouvelle branche ;
+  - **lire les skills et les documents au haut de la pile**
+    (`git show origin/<haut>:<fichier>`), même en travaillant sur une branche plus
+    basse ;
+  - **une étape remise à après l'ouverture** est une case de la description de la
+    PR, au marqueur fixe (« Reporté — <étape> : <raison> », « Sans objet —
+    <étape> »), jamais une mémoire de poste.
   (`docs/guide-git.md`, « PR empilées »)
 - **`git bisect`** pour retrouver le commit fautif, automatisé avec un test
   (`git bisect run pytest …`).
