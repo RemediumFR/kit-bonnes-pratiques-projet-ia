@@ -62,7 +62,13 @@ qui suit depuis son téléphone ne la voit pas et ne peut pas répondre à ses
 demandes d'autorisation. Juste après le lancement, la conversation lit son propre
 état (`get_session` avec « self », champ `remoteControlState`) ; s'il vaut « on »,
 elle active le Remote Control de la session lancée (`set_remote_control`, avec
-l'identifiant rendu au lancement). L'application demande au membre d'approuver
+l'identifiant rendu au lancement). Le lien n'est actif qu'à la fin du premier
+tour de la session lancée, même si `set_remote_control` répond « on » pendant ce
+tour : à la première note de la session, la conversation l'active de nouveau et
+relit son état (`get_session`, champ `remoteControlActive`). Constaté dans le
+projet d'origine, sur une chaîne du mode boosté ; une session qui s'active
+elle-même pendant son premier tour l'est aussitôt. L'application demande au
+membre d'approuver
 chaque activation ; en mode auto, elle peut la refuser. Une règle d'autorisation
 de l'outil dans les réglages personnels du membre (`~/.claude/settings.json`,
 `permissions.allow` : `mcp__ccd_session_mgmt__set_remote_control`) évite ce
@@ -130,8 +136,8 @@ point se perde ou soit mal compris.
    ou contient une décision, la réponse commence par une ligne en italique : comment
    Claude l'a lu (ce qui est tranché, ce qui est une question ou une instruction,
    s'il y a un accord pour commencer). Un malentendu se voit ainsi tout de suite.
-2. **Le modèle de réponse, en haut et en bas.** Dès que la réponse attend au moins
-   une réponse du membre :
+2. **Le modèle de réponse, en haut et en bas.** Dans chaque réponse, puisqu'il y
+   a toujours au moins la question de la suite (point 5) :
    - tout en haut, le modèle vide : une ligne par question, avec son étiquette
      (Q1, Q2…) et son objet en quelques mots ;
    - tout en bas, le même modèle rempli avec les propositions de Claude.
@@ -184,8 +190,11 @@ Q3 (Go pour le plan) : oui
 ```
 Effort conseillé pour la session : Moyen
 
-Seule une réponse sans aucune question, pas même la suite (rien ne reste à faire
-sur le sujet), n'a ni modèle ni bouton.
+Pas d'exception : même quand rien ne reste à faire sur le sujet, la question de
+la suite propose de clore (archiver, passer à la tâche suivante de l'étape). Dans
+le projet d'origine, une dispense pour une réponse « sans aucune question » a été
+retirée : le hook de fin de tour ne savait pas la reconnaître, et un bilan qui
+laissait des suites s'en réclamait à tort.
 
 Avec le module « garde-fous de Claude Code » : un hook vérifie le modèle à chaque
 fin de tour (`docs/outils.md`, « Contrôles de fin de tour ») : modèle vide en haut,
@@ -193,7 +202,9 @@ modèle rempli en bas avec les mêmes questions et des propositions à la deuxi�
 personne, effort conseillé sous chacun des deux blocs (un niveau de la grille,
 jamais dans le bloc), ligne vide entre les questions. S'il manque quelque chose,
 Claude écrit un message de plus qui corrige, une seule fois par tour. Un message
-d'attente, écrit pendant qu'un travail tourne en arrière-plan, n'est pas contrôlé.
+d'attente, écrit pendant qu'un travail lancé en arrière-plan pendant ce tour
+n'est pas revenu, n'est pas contrôlé. Un message qui attend la réponse du membre
+n'est pas un message d'attente : il porte le modèle.
 Sans ce module, retirer ce paragraphe : le format n'est alors tenu que par cette
 règle. Dans le projet d'origine, deux oublis du modèle, dont un après une revue
 qui imposait son format, ont décidé de ce contrôle.
@@ -355,13 +366,14 @@ puis le code, reste indispensable (voir `docs/guide-git.md`, étape 3).
 Une ligne par erreur de méthode, pour repérer une répétition : à la deuxième,
 proposer un contrôle automatique plutôt qu'une phrase de plus (`CLAUDE.md`,
 « Façon de travailler »). Chaque ligne dit qui a relevé l'erreur et si c'est une
-première occurrence. Les deux lignes ci-dessous sont des exemples tirés du projet
+première occurrence. Les lignes ci-dessous sont des exemples tirés du projet
 d'origine, à remplacer par les siennes.
 
 | Date | Erreur | Ce qu'il fallait faire |
 |---|---|---|
 | JJ/MM/AAAA | Affirmation chiffrée sans vérifier sa source : une conclusion sur le coût tirée d'une comparaison de jetons, alors que le coût figurait dans une autre colonne du même fichier. Relevé par un membre. Première occurrence. | Avant d'affirmer un chiffre, lire la colonne qui répond à la question posée, citer le fichier et la colonne, et dire si c'est vérifié ou déduit. |
 | JJ/MM/AAAA | Répartition chiffrée sans contrôle de complétude : un élément oublié dans un classement, d'où des parts fausses. Repéré avant le commit. Deuxième erreur de la famille « chiffre affirmé sans vérification ». | Vérifier qu'une répartition couvre tout : chaque élément classé une fois, et la somme des parts égale au total, avant d'affirmer une part. |
+| JJ/MM/AAAA | Session lancée en mode boosté qui rend la main juste après le rapport d'une revue (`/security-review`), sans envoyer son rapport à la conversation qui l'a lancée : trois sessions sur trois, dont une malgré une consigne qui l'interdisait. Même famille qu'un oubli du modèle de réponse après une revue qui imposait son format (consigne de format suivie comme une fin). | Envoyer le rapport par message avant de rendre la main, comme l'exige chaque consigne (skill `travailler-en-mode-booste`, section 8, « Rapport par message »). |
 
 ## Sources d'inspiration
 

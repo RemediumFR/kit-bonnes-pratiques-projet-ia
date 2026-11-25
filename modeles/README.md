@@ -9,8 +9,10 @@ Les règles du projet (architecture, sécurité, conventions) sont décrites dan
 
 - [docs/bienvenue.md](docs/bienvenue.md) : à lire en premier, en arrivant sur le projet
   (cinq minutes).
-- [docs/plan-et-decisions.md](docs/plan-et-decisions.md) : point d'entrée. Le projet,
-  la feuille de route et l'index de tous les documents, avec le moment où lire chacun.
+- [docs/plan-et-decisions.md](docs/plan-et-decisions.md) : le projet et la feuille de
+  route.
+- [docs/index-des-documents.md](docs/index-des-documents.md) : point d'entrée. L'index
+  de tous les documents, avec le moment où lire chacun.
 - [docs/guide-git.md](docs/guide-git.md) : procédure Git de l'équipe, pas à pas.
 - [docs/listes-de-controle.md](docs/listes-de-controle.md) : ce qui doit être vrai à
   chaque étape du projet.

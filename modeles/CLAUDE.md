@@ -9,8 +9,9 @@ Lis-le entièrement avant toute modification. En cas de doute, demande avant d'a
 Équipe de <à adapter : nombre> personnes, code majoritairement généré par IA : les
 règles ci-dessous compensent ce mode de travail et ne sont pas négociables.
 
-Le projet, ses grandes décisions, la feuille de route et l'index de tous les
-documents, avec le moment où lire chacun : @docs/plan-et-decisions.md
+Le projet, ses grandes décisions et la feuille de route (étape en cours) :
+`docs/plan-et-decisions.md`, à lire pour situer une tâche.
+L'index de tous les documents, avec le moment où lire chacun : @docs/index-des-documents.md
 Lis le document concerné avant de travailler sur son sujet.
 `docs/archives/` : documents historiques, à ne jamais utiliser comme référence.
 `docs/archives/conversations/` (conversations archivées) : lue seulement à la demande
@@ -18,15 +19,16 @@ d'un membre, pour vérifier l'origine d'une décision.
 
 ## Documentation du projet
 
-`docs/plan-et-decisions.md` est le point d'entrée : son index dit, pour chaque
+`docs/index-des-documents.md` est le point d'entrée : il dit, pour chaque
 document, quand le lire et quand le mettre à jour. Pour trouver une information,
 partir de cet index.
 
 - Une décision va dans le document thématique que désigne l'index (architecture,
   produit, outils, conformité, sécurité…), avec contexte, décision, conséquences et
   date.
-  `plan-et-decisions.md` n'est modifié que si le projet, le positionnement, les
-  modules ou l'index changent, et pour tenir à jour le statut des étapes.
+  `plan-et-decisions.md` n'est modifié que si le projet, le positionnement ou les
+  modules changent, et pour tenir à jour le statut des étapes ; l'index, quand un
+  document est créé, renommé, supprimé ou change de rôle.
 - Une question pas encore tranchée va dans `docs/questions-ouvertes.md`, et en sort
   une fois tranchée. Une question métier ou réglementaire que seul le responsable
   métier peut trancher va dans `docs/points-a-valider.md`, avec le numéro suivant ;
@@ -35,12 +37,12 @@ partir de cet index.
   règle dans le mode d'emploi du document).
 - Ce qui est remis à plus tard va dans la liste de contrôle de l'étape concernée,
   jamais seulement dans une description de PR ou une conversation.
-- `docs/bienvenue.md` décrit l'état du projet une fois la PR fusionnée, en cinq
-  minutes de lecture : chaque PR importante, ou qui change ce qu'un arrivant doit
-  savoir, y ajoute une ligne avec le lien vers la PR, à son ouverture (skill
-  `preparer-la-pr`, section 6) ; la clôture d'une étape résume ses PR en une ligne
-  et vide la liste « Depuis la dernière étape close » (mode d'emploi en tête du
-  document).
+- `docs/bienvenue.md` décrit l'état du projet une fois la PR fusionnée, en
+  1 000 mots au plus : chaque PR, quel que soit son auteur, y ajoute une ligne
+  avec le lien vers la PR, à son ouverture, et retire les lignes déjà lues par son
+  auteur (skill `preparer-la-pr`, section 6) ; la clôture d'une étape résume ses
+  PR en une ligne et vide la liste « Depuis la dernière étape close » (mode
+  d'emploi en tête du document).
 - Un problème dont la cause a demandé un diagnostic poussé (plusieurs pistes
   essayées, une première explication fausse, ou cause toujours inconnue) est
   consigné dans `docs/journal-des-problemes.md`, résolu ou non : à la fin du

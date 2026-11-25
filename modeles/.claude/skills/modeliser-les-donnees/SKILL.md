@@ -1,6 +1,6 @@
 ---
 name: modeliser-les-donnees
-description: À suivre pour créer ou modifier une table (modèle Django, migration) dans le projet. Liste de contrôle multi-locataire, montants, dates, index, requêtes, migrations réversibles et droits limités.
+description: "À suivre quand on crée ou modifie une table, un modèle Django ou une migration. Multi-locataire, montants, dates, index, requêtes, migrations réversibles et droits limités."
 ---
 
 # Modéliser les données

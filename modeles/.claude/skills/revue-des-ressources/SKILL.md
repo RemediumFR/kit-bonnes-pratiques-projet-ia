@@ -1,6 +1,6 @@
 ---
 name: revue-des-ressources
-description: À suivre pour revoir avec un membre une ou plusieurs ressources repérées en veille (captures de réseaux sociaux, vidéos, articles, outils et dépôts GitHub, skills, plugins, MCP, bibliothèques, sources légales), ou dès qu'un membre dit « j'ai vu cet outil », « regarde cette vidéo », « fais la revue de ces ressources ». Recueil, classement, revue d'un point à la fois, outils évalués sans rien installer, chaque décision rangée à une seule place, crédits, puis application dans une PR. Rien n'est installé ni poussé sans accord.
+description: "À suivre quand un membre partage des ressources de veille (captures de réseaux sociaux, vidéos, articles, outils, skills, plugins, MCP, bibliothèques) ou dit « j'ai vu cet outil », « regarde cette vidéo ». Une ressource à la fois, rien installé sans accord."
 ---
 
 # Revue des ressources
@@ -41,7 +41,7 @@ court.
 
 ## 2. Classer
 
-Avant de classer, vérifier dans l'index de `docs/plan-et-decisions.md` ce qui est
+Avant de classer, vérifier dans l'index (`docs/index-des-documents.md`) ce qui est
 déjà décidé : ne pas reproposer ce qui existe.
 
 Chaque ressource, ou chaque idée quand une ressource en contient plusieurs, reçoit
@@ -101,7 +101,7 @@ point, la décision du membre, la place prévue (section 5), la date.
 
 ## 5. Ranger chaque décision à une seule place
 
-D'après l'index de `docs/plan-et-decisions.md` (« Documents du projet ») :
+D'après l'index des documents (`docs/index-des-documents.md`) :
 
 | Nature | Place |
 |---|---|

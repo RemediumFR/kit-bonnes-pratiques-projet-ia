@@ -1,6 +1,6 @@
 ---
 name: ecrire-des-tests
-description: À suivre pour écrire ou modifier des tests dans le projet (pytest). Tester le comportement, parcourir les cas limites, prouver l'isolation des données, ne jamais affaiblir un test.
+description: "À suivre quand on écrit ou modifie un test pytest (backend, scripts des skills, hooks). Tester le comportement, parcourir les cas limites, prouver l'isolation des données, ne jamais affaiblir un test."
 ---
 
 # Écrire des tests

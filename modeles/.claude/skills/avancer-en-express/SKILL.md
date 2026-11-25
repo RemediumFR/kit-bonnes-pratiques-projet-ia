@@ -1,6 +1,6 @@
 ---
 name: avancer-en-express
-description: "À suivre quand un membre valide un plan en avancée express, et d'office en mode boosté. Claude avance seul sur ce que sa grille lui laisse (recueil, analyse, règle existante appliquée, choix réversibles), consigne chaque décision prise seul dans un journal, met de côté ce qui revient à un humain (métier, sécurité, données personnelles, montants, isolation, outils, CLAUDE.md et hooks, envois) et présente tout dans un seul message de fin. En mode boosté, tranche seul tout cas hors de la liste des arrêts, avec une ligne « à valider ». Aucun envoi n'est relâché hors mode boosté."
+description: "À suivre quand un membre valide un plan par « Go en avancée express : oui », et d'office en mode boosté. Claude décide seul ce que la grille lui laisse, note chaque décision au journal et laisse à l'humain le métier, la sécurité, les outils et les envois."
 ---
 
 # Avancer en express

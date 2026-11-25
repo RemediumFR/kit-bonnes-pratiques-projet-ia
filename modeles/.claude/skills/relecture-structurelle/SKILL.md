@@ -1,6 +1,6 @@
 ---
 name: relecture-structurelle
-description: Relecture exigeante de la structure du code d'une PR importante du projet (maintenabilité, couches, simplicité). PR importante = crée un module, refond une partie existante, ou modifie plus d'environ 300 lignes hors tests et migrations. Se lance uniquement après accord de l'humain, sur proposition (skills preparer-la-pr et relire-une-pr) ou à sa demande. Produit un avis pour le relecteur humain, sans modifier le code.
+description: "À suivre quand un humain accepte ou demande la relecture structurelle d'une PR importante (nouveau module, refonte, plus d'environ 300 lignes hors tests et migrations). Avis sur la maintenabilité, les couches et la simplicité, sans modifier le code."
 ---
 
 # Relecture structurelle

@@ -1,6 +1,6 @@
 ---
 name: preparer-la-pr
-description: À suivre pour préparer une pull request du projet, dès que le code et ses tests sont au vert. Simplification proposée avec un avis, revues, vérifications finales, raccourcis, cohérence des règles, description remplie à partir du modèle du dépôt, puis publication (envoi, ouverture, page d'accueil). Rien n'est poussé ni ouvert sans accord.
+description: "À suivre quand le code et ses tests sont au vert et qu'une PR se prépare, ou avant d'envoyer une branche ou de passer une PR en « prête à relire ». Revues dans l'ordre, description, contrôle de la pile, puis envoi, ouverture, archive, jetons et bienvenue.md, jamais sans accord."
 ---
 
 # Préparer la PR
@@ -101,19 +101,23 @@ dans les scénarios de vérification de la PR.
 - Liste de contrôle de l'étape en cours : les cases concernées sont satisfaites.
 - Une PR = un sujet : si la branche mélange plusieurs sujets, proposer de la découper.
 - Documentation (`CLAUDE.md`, « Documentation du projet ») : chaque décision prise
-  dans la PR est consignée dans le document que désigne l'index de
-  `docs/plan-et-decisions.md`, chaque tâche remise à plus tard dans la liste de
+  dans la PR est consignée dans le document que désigne l'index
+  (`docs/index-des-documents.md`), chaque tâche remise à plus tard dans la liste de
   contrôle de l'étape concernée, le statut de l'étape à jour dans la feuille de
   route. Rien ne vit seulement dans la description de la PR.
-- `docs/bienvenue.md` : décider si la PR demande une entrée (PR importante, même
-  critère que la relecture structurelle, ou qui change ce qu'un nouvel arrivant doit
-  savoir) et en préparer le texte selon le mode d'emploi en tête du document : le
-  lien vers la PR sur la ligne de son étape dans « Où en est le projet », une seule
-  ligne dans « Depuis la dernière étape close », jamais de récit, et « Ce qui
-  t'attend » ajusté ; une PR de clôture d'étape résume l'étape en une ligne et vide
-  « Depuis la dernière étape close ». Rien n'est écrit dans le fichier ici : le
-  texte est présenté avec la description, puis committé à l'ouverture de la PR,
-  avec son vrai numéro (section 6). Écrite plus tôt, l'entrée n'a pas de numéro, et
+- `docs/bienvenue.md` : chaque PR a son entrée, quel que soit son auteur (chaque
+  membre doit savoir ce qu'ont fait les autres). En préparer le texte selon le mode
+  d'emploi en tête du document : le lien vers la PR sur la ligne de son étape dans
+  « Où en est le projet », une seule ligne d'environ 40 mots dans « Depuis la
+  dernière étape close », jamais de récit, et « Ce qui t'attend » ajusté. Préparer
+  aussi, dans le même commit : le retrait des lignes déjà lues par l'auteur de la
+  PR (celles dont toutes les PR sont d'autres membres, et qu'il a lues), puis, si le
+  fichier dépasse 1 000 mots affichés (hors le mode d'emploi et les adresses des
+  liens), le regroupement des plus anciennes lignes par sujet et par auteur, les
+  5 plus récentes restant entières. Une PR de clôture d'étape résume l'étape en une
+  ligne et vide « Depuis la dernière étape close ». Rien n'est écrit dans le
+  fichier ici : le texte est présenté avec la description, puis committé à
+  l'ouverture de la PR, avec son vrai numéro (section 6). Écrite plus tôt, l'entrée n'a pas de numéro, et
   sur une branche à mettre à jour elle fait un conflit. Ces changements n'arrivent dans
   `main` qu'à la fusion, donc au bon moment.
 - Conversations et jetons Claude Code (module « conversations et jetons ») : rien à
@@ -208,8 +212,9 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
       (skill `archiver-les-conversations`), dans un commit à part ;
    5. comptage des jetons pour tous les membres (même skill), dans un commit à
       part ;
-   6. `docs/bienvenue.md` : la ligne préparée en section 4, avec le vrai numéro,
-      dans un commit à part (`docs: ajoute la PR #N à bienvenue.md`) ;
+   6. `docs/bienvenue.md` : la ligne préparée en section 4, avec le vrai numéro, et
+      le retrait des lignes lues et le regroupement présentés avec elle, dans un
+      commit à part (`docs: ajoute la PR #N à bienvenue.md`) ;
    7. second envoi (`git push origin <branche>`, normal).
 
    Chaque envoi et l'ouverture de la PR se lancent seuls, sur une ligne simple,

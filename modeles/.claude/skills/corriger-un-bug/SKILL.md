@@ -1,6 +1,6 @@
 ---
 name: corriger-un-bug
-description: À suivre pour corriger un bug dans le projet. Reproduire d'abord avec des données fictives, écrire le test qui échoue avant la correction, corriger la cause et toutes ses occurrences, montrer l'avant et l'après.
+description: "À suivre quand on corrige un bug, ou qu'un problème résiste au diagnostic (outil, poste, CI). Reproduire avec des données fictives, écrire le test qui échoue, corriger la cause et toutes ses occurrences, montrer l'avant et l'après."
 ---
 
 # Corriger un bug

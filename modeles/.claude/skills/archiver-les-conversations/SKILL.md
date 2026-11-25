@@ -1,6 +1,6 @@
 ---
 name: archiver-les-conversations
-description: À suivre pour archiver dans le dépôt les conversations d'un membre avec Claude Code (version lisible), à l'ouverture de chaque PR pour les membres qui l'ont choisi, ou à leur demande. Aussi pour lire une conversation archivée quand un membre veut vérifier l'origine d'une décision, et pour compter, à l'ouverture de chaque PR, au moins une fois par semaine et pour tous les membres, les jetons Claude Code utilisés pour le dépôt.
+description: "À suivre quand une PR s'ouvre (archive des conversations, comptage des jetons), quand un rappel demande de compter les jetons, ou quand un membre veut archiver ou relire une conversation (origine d'une décision)."
 ---
 
 # Archiver les conversations avec Claude Code

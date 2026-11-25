@@ -1,6 +1,6 @@
 ---
 name: ecrire-du-typescript
-description: "À suivre pour écrire ou modifier du code TypeScript ou React dans frontend/. Ce qu'eslint et TypeScript ne vérifient pas : vérifications avant commit, données de l'API vérifiées, montants et dates en texte, aucune donnée personnelle dans l'adresse ni dans le navigateur, états d'écran exhaustifs, rangement par sujet métier."
+description: "À suivre quand on écrit ou modifie du code TypeScript ou React dans frontend/. Ce qu'eslint et TypeScript ne vérifient pas, données de l'API vérifiées, montants et dates en texte, aucune donnée personnelle dans l'adresse ni le navigateur, états d'écran exhaustifs."
 ---
 
 # Écrire du TypeScript
