@@ -19,7 +19,9 @@ Dernière mise à jour : JJ/MM/AAAA.
 - **RGPD** : rôle exact selon l'architecture (responsable de traitement ou
   sous-traitant), registre des traitements, liste des sous-traitants, procédure de
   violation de données (mise en œuvre technique : `docs/securite.md`), durées de
-  conservation, droits des personnes.
+  conservation (souvent fixées par la réglementation du secteur), droits des
+  personnes ; aide à l'analyse d'impact (AIPD) à fournir aux clients qui doivent
+  la mener sur leur usage du logiciel.
 - **Réglementations du secteur** : <à adapter : obligations propres au métier des
   clients (par exemple lutte contre le blanchiment, santé, finance).>
 - **Réglementations à surveiller** : DORA (clauses exigées par certains clients du

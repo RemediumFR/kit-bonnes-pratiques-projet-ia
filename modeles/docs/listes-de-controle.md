@@ -62,9 +62,10 @@ Dernière mise à jour : JJ/MM/AAAA.
 - [ ] npm audit dans la CI.
 - [ ] Règles eslint : pas de `any`, pas de conversion forcée non vérifiée, cas
       exhaustifs, pas de `console.log` dans le code livré.
-- [ ] Schéma OpenAPI de l'API activé en développement seulement.
-- [ ] Types de l'interface générés depuis le schéma de l'API, ou autre vérification
-      des données reçues.
+- [ ] Schéma OpenAPI de l'API écrit dans un fichier committé, jamais servi par
+      l'application (`export_openapi`).
+- [ ] Types de l'interface générés depuis ce schéma, et vérifiés « à jour » des deux
+      côtés par la CI.
 - [ ] Accessibilité : contraste, usage complet au clavier, libellés clairs, texte de
       remplacement, respect du réglage « réduire les animations ».
 - [ ] Pages « introuvable » et « erreur du serveur ».
@@ -72,16 +73,18 @@ Dernière mise à jour : JJ/MM/AAAA.
 - [ ] Avertissement « votre session expire dans 5 minutes » avant la coupure.
 - [ ] Les requêtes automatiques (rafraîchissement périodique) ne prolongent pas la
       session.
-- [ ] Jeton anti-falsification (CSRF) relu après chaque connexion et renvoyé dans
-      l'en-tête prévu.
+- [ ] Jeton anti-falsification (CSRF) lu dans son cookie à chaque requête, donc à
+      jour après une connexion, et renvoyé dans l'en-tête prévu.
 - [ ] Polices hébergées avec l'application, jamais chargées chez un tiers.
 - [ ] Jamais de lorem, de « TODO », de lien vide ni de donnée inventée à l'écran (les
       données de démonstration viennent de Faker).
 - [ ] Boutons « verbe + objet », un seul bouton principal par vue ; erreurs de
       formulaire sous le champ, au plus tard à l'envoi, jamais pendant la frappe.
-- [ ] Skills d'interface créés (concevoir un écran, vérifier dans l'application avec
-      des captures, écrire du TypeScript) et ajoutés à la table « Procédures » de
-      `CLAUDE.md`.
+- [ ] Skills d'interface adaptés au projet (concevoir un écran, vérifier dans
+      l'application avec des captures, écrire du TypeScript) et présents dans la
+      table « Procédures » de `CLAUDE.md`.
+- [ ] Vérifications Playwright des écrans aux trois tailles, avec axe et captures,
+      dans la CI.
 
 ## IA dans le produit (si le produit utilise un modèle d'IA)
 
@@ -115,6 +118,9 @@ On y entre quand le parcours complet du prototype fonctionne.
 
 - [ ] Audit complet du dépôt, sur une branche dédiée, avant le test d'intrusion.
 - [ ] Test d'intrusion externe.
+- [ ] Compte de démonstration pour les testeurs extérieurs (recette, test
+      d'intrusion) : données fictives uniquement, rôle limité, remise à zéro
+      possible, mot de passe transmis à part, jamais dans le dépôt.
 - [ ] Analyse des images Docker.
 - [ ] Images Docker et hooks pre-commit figés par empreinte (digest, commit), plus
       seulement par étiquette.
@@ -132,6 +138,17 @@ On y entre quand le parcours complet du prototype fonctionne.
 - [ ] Suivi des erreurs sans aucune donnée personnelle (filtrage vérifié par un test,
       ou outil hébergé par nous), avec assez d'informations pour reproduire un bug
       avec des données fictives.
+- [ ] Journal de PostgreSQL sans le texte des requêtes refusées
+      (`log_min_error_statement = panic`, `log_error_verbosity = terse`) sur
+      chaque serveur qui recevra des données réelles : déjà en place sur les bases
+      Docker des postes et en CI (module backend).
+- [ ] Réponses de l'API marquées `Cache-Control: no-store` par le backend : ni le
+      navigateur ni un proxy ne gardent une fiche après la déconnexion. L'interface
+      le demande déjà (`cache: "no-store"`, skill `ecrire-du-typescript`) ; le
+      backend le garantit pour tout appelant.
+- [ ] Journaux d'accès du serveur web et du proxy sans les paramètres d'adresse
+      (une recherche y placerait un nom ou un email), ou recherche envoyée dans le
+      corps de la requête.
 - [ ] HTTPS partout. Derrière un proxy : en-têtes de proxy réglés (HTTPS, adresse IP
       du poste pour la limitation des essais), avec un proxy qui écrase ceux venant
       du client.
@@ -141,9 +158,17 @@ On y entre quand le parcours complet du prototype fonctionne.
 - [ ] Alerte à l'administrateur en cas de rafale d'échecs de connexion.
 - [ ] Journal d'audit consultable ; durée de conservation décidée ; purge à
       l'échéance par le compte propriétaire.
-- [ ] Test de sécurité automatique de l'application en fonctionnement.
+- [ ] Test de sécurité automatique de l'application en fonctionnement (outil
+      choisi avec la grille de `docs/outils.md`).
+- [ ] Usage sur mobile (si l'application y sert) : testée sur un vrai téléphone ;
+      chaque autorisation demandée (caméra, notifications…) a sa phrase
+      d'explication ; suppression du compte possible depuis l'application ; aucun
+      texte provisoire à l'écran.
 - [ ] Pages légales, cookies (seul le cookie de session, sans bandeau, à confirmer),
-      droits des personnes.
+      droits des personnes : archivage puis suppression à l'échéance, lignes du
+      journal d'audit comprises (protégées, et que le compte de l'application ne
+      peut pas effacer).
+- [ ] Guide RGPD de la CNIL pour les développeurs relu, liste de contrôle tirée.
 - [ ] Migrations lancées par une tâche à part, seule à recevoir le mot de passe du
       compte propriétaire ; propriétaire non super-administrateur.
 - [ ] Raccourcis « avant pilote » traités ou repoussés.

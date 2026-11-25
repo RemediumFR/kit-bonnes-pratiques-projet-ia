@@ -1,0 +1,15 @@
+# Fichiers jamais copiés dans l'image Docker.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# Secrets : ils arrivent par variables d'environnement, jamais dans l'image.
+.env
+.env.*
+# Scripts d'initialisation de la base, montés dans le conteneur PostgreSQL :
+# inutiles à l'application.
+database/

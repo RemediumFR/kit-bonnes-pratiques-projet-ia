@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 17/11/2026.
+Dernière mise à jour : 21/11/2026.
 
 ## À savoir avant de lire
 
@@ -16,12 +16,15 @@ Dernière mise à jour : 17/11/2026.
   l'équipe**. À considérer comme une base solide, mais pas encore éprouvée par une
   relecture humaine.
 - **Mise à jour en trois lots.** Ce catalogue est à jour pour le tronc commun
-  (lot 1). Les pratiques du backend et de l'interface (lot 2), puis des modules à la
-  carte et des garde-fous (lot 3), sont marquées « à venir » là où elles manquent.
+  (lot 1), le backend et l'interface (lot 2), et les modules « plusieurs entreprises
+  clientes », « données personnelles », « reprise d'un logiciel existant »,
+  « veille » (lot 3B), « conversations et jetons » et « PR empilées » (lot 3C). Les
+  pratiques des autres modules et des garde-fous (lot 3) sont marquées « à venir »
+  là où elles manquent.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
-  existant, garde-fous de Claude Code, mode boosté, veille (`LISEZMOI.md`).
+  existant, garde-fous de Claude Code, mode boosté, veille (`README.md`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -154,8 +157,15 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   dans son propre dossier de travail.
 - **Sous-agents** : le critère est le volume de lecture, pas l'effort. Jamais pour
   écrire le code d'une fonctionnalité ni pour ce qui demande tout le contexte ; une
-  recherche pure part sur un modèle moins cher ; une relecture indépendante part à
-  effort élevé ; jamais deux sous-agents sur les mêmes fichiers.
+  lecture simple (chercher, inventorier, compter, citer) part sur Haiku avec un
+  agent du projet qui fixe le modèle (`lecteur`), jamais une relecture ni une
+  décision ; une relecture indépendante part à effort élevé ; jamais deux
+  sous-agents sur les mêmes fichiers.
+- **Résumer ou repartir** : à un moment clé (sujet terminé, PR ouverte, longue
+  pause, gros contexte), une grille choisit entre continuer, résumer le contexte
+  (`/compact`) ou repartir dans une nouvelle conversation. `/compact` est un
+  dépannage au milieu d'une étape, suivi de la relecture du skill en cours.
+  (`docs/guide-prompting.md`, « Résumer ou repartir »)
 - **Le rapport d'un sous-agent est vérifié avant usage** et se termine par ses
   preuves (commandes, fichiers lus, extraits). Les sous-agents lancés sont listés en
   fin de réponse. Leur consigne est archivée : ni donnée réelle ni secret dedans.
@@ -169,6 +179,39 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   ni les hooks ne sont chargés.
 - **Aucune PR depuis une branche au nom automatique** : la renommer dès le début, au
   nom de la future PR.
+
+### Garde-fous de Claude Code et mode boosté (modules)
+
+Modules « garde-fous de Claude Code » et « mode boosté et avancée express », ce
+dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont dans
+`docs/outils.md`.
+
+- **Un contrôle automatique plutôt qu'une phrase de plus** : des hooks de Claude
+  Code (`.claude/hooks/`, réglage commun dans `.claude/settings.json`) avertissent
+  quand la conversation change de branche ou franchit un palier de contexte,
+  vérifient au démarrage que le dossier est sur le haut de la pile, et refusent à
+  Claude les envois vers `main` et les fusions.
+- **Un hook de message avertit sans jamais bloquer ; un hook de garde bloque, y
+  compris quand il est en panne** : le premier ne doit jamais empêcher de
+  travailler, le second ne doit jamais laisser passer ce qu'il ne sait pas lire.
+- **Un hook discret** : son état hors du dépôt, un petit fichier par conversation ;
+  aucun réseau (sauf le `git fetch` du démarrage) ; son coût mesuré ; un
+  déclenchement filtré aux seules commandes qui le concernent.
+- **La forme simple** : exiger une seule forme de commande pour un envoi ou une
+  ouverture de PR, et refuser tout le reste, plutôt que chasser les contournements
+  un par un. Chaque revue de sécurité en trouvait de nouveaux.
+- **Dire ce qu'un garde-fou ne couvre pas** : il protège des erreurs de Claude, pas
+  d'une fraude ni des commandes lancées par un humain. Les trous connus sont
+  écrits, avec leurs exemples.
+- **Le mode boosté, à l'essai** : un plan écrit dans `docs/plans-boost/`, validé par
+  une phrase envoyée seule dans son message ; des branches réservées (`boost/`) ;
+  des causes d'arrêt écrites ; une pause toutes les 5 PR ; un plan figé par son
+  empreinte ; une session par PR, qui prépare sans envoyer. Le hook de garde en est
+  la condition : sans lui, pas de mode boosté. (skill `travailler-en-mode-booste`)
+- **L'avancée express, à l'essai** : sur un plan validé, Claude décide seul ce
+  qu'une grille lui laisse, consigne chaque décision dans un journal, réversible,
+  et présente tout le reste dans un seul message de fin. Aucun envoi n'est relâché.
+  (skill `avancer-en-express`)
 
 ## 2. Documentation et décisions
 
@@ -225,7 +268,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Des archives non normatives** (`docs/archives/`) : jamais utilisées comme
   référence. `.claude/settings.json` interdit à Claude de les lire (`deny`), ou lui
   fait demander l'autorisation (`ask`) ; un fichier `.rgignore` les écarte aussi des
-  recherches, qui y descendaient malgré les permissions (lot 3).
+  recherches, qui y descendaient malgré les permissions (module « conversations et
+  jetons »).
 - **Archiver les conversations avec Claude Code** dans le dépôt, en version lisible,
   à l'ouverture de chaque PR, pour les membres qui le choisissent : ce sont la source des décisions
   (skill `archiver-les-conversations`) :
@@ -235,16 +279,23 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
     les mots d'une liste personnelle gardée hors du dépôt
     (`~/.claude/<projet>-mots-a-masquer.txt`) ;
   - jamais de correction à la main dans un export : le suivant l'écraserait ;
-  - avant le commit : recherche de secrets (gitleaks), de données personnelles (noms
-    propres montrés au membre), taille de moins de 500 Ko ;
+  - avant d'écrire, il demande à GitHub les PR ouvertes et refuse si l'une d'elles
+    porte des archives absentes de la branche : il archive sur le haut de la pile,
+    jamais sur une branche à qui il manque des archives d'une autre PR ;
+  - avant le commit : recherche de secrets (gitleaks), de données personnelles (par
+    script : e-mails, téléphones, IBAN, civilités ; chaque valeur inconnue montrée
+    au membre, une valeur fictive notée avec sa source), taille de moins de 500 Ko ;
   - commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
 - **Compter les jetons Claude Code** de chaque membre à l'ouverture de chaque PR
-  (même skill, section 5 ; répartition par branche à venir au lot 3) : un fichier
-  CSV par membre, avec le prix de chaque jour relevé sur la
+  (même skill, section 5) : un fichier CSV par membre, une ligne par conversation,
+  branche, jour et modèle, donc un coût par PR, avec le prix de chaque jour relevé sur la
   page officielle des tarifs et daté (un changement de prix s'ajoute en nouvelle
   ligne). Réglage personnel conseillé : `"cleanupPeriodDays": 3650` dans
-  `~/.claude/settings.json`, pour garder l'historique sur le poste.
-  (`docs/outils.md`, « Comptage des jetons »)
+  `~/.claude/settings.json`, pour garder l'historique sur le poste. Une branche
+  de copie de travail au nom automatique se renomme dès le début, pour que son
+  coût soit compté sur sa PR. Un audit ponctuel suit une méthode écrite, sans
+  publier les chiffres d'un autre projet.
+  (`docs/outils.md`, « Comptage des jetons » ; `docs/consommation-ia/modele-audit.md`)
 - **Le tableau « Équipe » du dépôt** ne contient que les rôles, les apports et à qui
   s'adresser. Le niveau et les préférences de chacun restent dans la mémoire locale
   de Claude.
@@ -256,8 +307,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Jamais de commit sur `main`.** Hook `no-commit-to-branch` en attendant une
   protection côté GitHub (payante sur un dépôt privé). Ce hook n'empêche pas un
   envoi direct vers `main` : un hook Git `pre-push` le refuse aux humains, et un
-  hook de Claude Code le refuse à Claude, avec les fusions (lot 3).
-  (`docs/guide-git.md`, `docs/securite.md`)
+  hook de Claude Code le refuse à Claude, avec les fusions (module « garde-fous de
+  Claude Code »). (`docs/guide-git.md`, `docs/securite.md`, `docs/outils.md`)
 - **Une branche par tâche**, préfixée `feat/`, `fix/`, `docs/`, `chore/`, `test/`,
   `refactor/`. Messages de commit au format `type(portée): ajoute …`.
   Noms de branches et de fichiers : minuscules, tirets, sans accents ni espaces,
@@ -290,8 +341,17 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   reposée sur `main` après la fusion de la précédente
   (`git rebase --onto origin/main <précédente> <suivante>`). Une correction va dans
   sa PR, puis la pile au-dessus est reposée : plus la pile est haute, plus elle
-  coûte. Le détail (partir du haut de la pile, contrôle automatique) arrive avec le
-  module « PR empilées », au lot 3. (`docs/guide-git.md`, « PR empilées »)
+  coûte (skill `completer-une-pr-empilee`). Module « PR empilées » :
+  - **partir du haut de la pile** (la PR qui ne sert de base à aucune autre) ; un
+    contrôle automatique le vérifie dès le plan, au début de chaque conversation et
+    avant de demander l'accord d'envoyer, jamais après l'ouverture ;
+  - **une pile à deux hauts** (deux PR ouvertes depuis la même) se remet en une
+    seule ligne avant d'y poser une nouvelle branche ;
+  - **reposer avec `git rebase --onto`**, pour ne rejouer que les commits propres à
+    la PR, et envoyer avec `--force-with-lease=<branche>:<ancienne pointe>` ;
+  - **récupérer une PR reposée** par `git fetch` puis `git reset --hard
+    origin/<branche>`, jamais `git pull`, qui mélangerait les deux historiques.
+  (`docs/guide-git.md`, « PR empilées »)
 - **`git bisect`** pour retrouver le commit fautif, automatisé avec un test
   (`git bisect run pytest …`).
 - **Un tableau « En cas de problème »** dans le guide Git : commit sur `main`,
@@ -345,7 +405,8 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   l'étape, une PR = un sujet, décisions consignées, texte de la page d'accueil
   préparé.
 - **Rien n'est poussé ni ouvert sans accord explicite** (seule exception : le mode
-  boosté, sur un plan écrit et validé, au lot 3). **À l'ouverture de la PR**, après
+  boosté, à l'essai, sur un plan écrit et validé ; section 1, « Garde-fous de
+  Claude Code et mode boosté »). **À l'ouverture de la PR**, après
   l'envoi et sous le même accord : archive des conversations, jetons et ligne de la
   page d'accueil, chacun dans son commit, avec le vrai numéro de la PR.
 - **Relire une PR** (skill `relire-une-pr`) :
@@ -419,12 +480,16 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   logique est réécrite et validée par des tests de caractérisation (un même dossier
   fictif produit le même résultat) ; les valeurs propres à un client (fournisseurs,
   seuils, modèles) deviennent des réglages, jamais des valeurs en dur.
-  (`CLAUDE.md`, « Reprise »)
+  Un inventaire du logiciel repris dit où se trouve chaque chose, ce qui est repris
+  ou non, et ses défauts, qui deviennent des écarts voulus des tests. Chaque reprise
+  se vérifie de façon ciblée, jamais en entier : pour chaque champ, où l'original le
+  recueille et où il l'utilise ; un champ utilisé mais jamais recueilli est un
+  défaut. (`CLAUDE.md`, « Reprise » ; skill `preparer-une-modification`)
 
 ## 6. Tests
 
-Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
-(Vitest pour les fonctions, Playwright pour les écrans) arrivent au lot 2.
+Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les écrans
+(fin de section).
 
 - **Tester ce que fait le code, pas comment il le fait.** Deux questions : si le
   résultat devenait faux, le test échouerait-il ? Si l'on réorganisait l'intérieur
@@ -433,6 +498,9 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
 - **Sur la vraie base** (PostgreSQL), jamais sur une base simplifiée.
 - **Avec les droits de l'application**, pas ceux de l'administrateur de la base :
   sinon un droit manquant ou une règle de sécurité de la base passerait inaperçu.
+  Chaque connexion des tests prend le rôle du compte de l'application ; un regard
+  du propriétaire, le temps d'une lecture, sert seulement aux vérifications de
+  toute la base (`tests/database_roles.py`).
 - **Simuler seulement l'extérieur** (signature électronique, messagerie, IA, autre
   service). Le reste tourne pour de vrai. Mieux vaut aucun test qu'un test qui imite
   tout.
@@ -479,6 +547,25 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
   4. corriger une seule fois, au bon endroit, et chercher la même erreur ailleurs ;
   5. montrer dans la PR l'avant, l'après, la cause, les autres occurrences.
 
+**Interface.** (skills `ecrire-du-typescript` et `verifier-dans-l-application`)
+
+- **Les fonctions avec Vitest** (`npm test`), dans Node, sans navigateur simulé ; un
+  appel à l'API se teste en remplaçant `fetch` par un faux.
+- **Les écrans dans un vrai navigateur** (Playwright), à trois tailles (grand écran,
+  tablette, portable), avec un contrôle d'accessibilité (axe, WCAG niveaux A et AA)
+  et une capture par état utile, jointe à chaque passage de la CI. axe ne voit pas
+  tout : l'ordre de lecture et la justesse d'un libellé se regardent sur les
+  captures.
+- **Une fausse API réaliste pour les écrans** : elle se comporte comme le vrai
+  backend sur ce qui compte (jeton anti-falsification, 401 sans session, 404), et
+  ses réponses sont typées par les types générés de l'API. Puis des vérifications
+  de bout en bout contre le vrai backend.
+- **Un contrat entre deux parties se surveille par des exemples partagés comme
+  données** (fichiers lus par les tests des deux côtés), ou par un schéma committé
+  et vérifié à jour des deux côtés (schéma OpenAPI et types générés).
+- **Des tests lents** : mesurer avant de chercher une cause ; au quotidien, les
+  tests concernés sans couverture (section 9).
+
 ## 7. Sécurité et données personnelles
 
 ### Règles générales
@@ -494,7 +581,8 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
 - **Verrouillage optimiste** sur une fiche modifiable par plusieurs personnes : un
   champ `version`, une modification faite sur une version dépassée est refusée (409)
   au lieu d'écraser celle d'un collègue ; la ligne est verrouillée pendant
-  l'écriture (`select_for_update`).
+  l'écriture (`select_for_update`). Toute écriture sur la fiche (modification,
+  archivage, changement de responsable) passe par la version et l'augmente.
 - **Saisie limitée à une liste blanche de champs** : un champ protégé (locataire,
   propriétaire, type, version, identifiant) envoyé dans la saisie est refusé.
 - **Règles essentielles vérifiées aussi par la base** (contraintes) : elles tiennent
@@ -515,6 +603,18 @@ Les pratiques ci-dessous sont celles du backend (pytest). Celles de l'interface
 - **Un document « conformité »** séparé (`docs/conformite.md`) pour les obligations
   légales ; quand la loi impose une mesure, l'obligation est décrite là, sa mise en
   œuvre technique dans le document sécurité, chacun renvoyant à l'autre.
+- **La base n'écrit pas le texte des requêtes refusées** dans son journal
+  (`log_min_error_statement=panic`, `log_error_verbosity=terse`) : une saisie
+  refusée par une contrainte y laisserait ses valeurs. Réglage du serveur, posé
+  dans `docker-compose.yml` et en CI, vérifié par un test.
+- **Un message de refus ne reprend jamais la valeur saisie**, et une saisie ne
+  provoque jamais d'erreur 500 : elle est refusée (400) avec un message par champ.
+- **Textes libres échappés selon le format de sortie** (HTML, CSV, PDF…) ;
+  **fichiers déposés** : taille bornée, vrai type vérifié sur le contenu, nom
+  réécrit par le serveur.
+- **Lien entre deux services** : une clé par installation, dont seule l'empreinte
+  est gardée, comparée en temps constant ; HTTPS exigé hors développement ; délai et
+  taille des réponses bornés.
 - **Risque connu des postes** : Claude Code garde ses conversations en clair sur le
   poste, avec tout ce qu'il a lu (y compris un `.env`). Protection : les droits du
   compte ; pistes : interdire à Claude de lire les `.env`, chiffrer les disques.
@@ -540,11 +640,37 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
 - **Mots de passe** : 12 caractères minimum ; mot de passe provisoire à changer avant
   toute autre action ; Argon2 avant la pré-commercialisation.
 
+### Interface
+
+(skills `ecrire-du-typescript` et `concevoir-un-ecran`)
+
+- **Aucune donnée personnelle dans l'adresse de la page** (le texte d'une recherche
+  compris) ni dans le stockage du navigateur : les serveurs écrivent les adresses
+  dans leurs journaux, le navigateur garde son historique et son stockage.
+- **Aucune réponse de l'API gardée en cache** : l'interface la demande sans cache
+  (`cache: "no-store"`) et le backend la marque `Cache-Control: no-store` pour tout
+  appelant ; sinon une fiche resterait lisible sur un poste partagé après la
+  déconnexion.
+- **Une seule personne connectée pour tous les onglets** : un onglet qui découvre
+  qu'elle a changé se met d'accord avec les autres ; une session expirée masque la
+  page sous la fenêtre de reconnexion, sans rien montrer de ce qu'elle contenait.
+- **L'application refuse d'être affichée dans une autre page**
+  (`Content-Security-Policy: frame-ancestors 'none'` sur le serveur de
+  l'interface ; Django ne protège que ses propres réponses) : une page piège ne peut
+  pas faire cliquer à l'aveugle.
+- **Le travail de l'utilisateur n'est jamais perdu** sur une erreur (400, 409, 500)
+  ou une session expirée : la saisie reste à l'écran, à reporter ou à renvoyer
+  après reconnexion.
+- **Le jeton anti-falsification est lu dans le cookie à chaque requête**, jamais
+  gardé en mémoire : il reste juste après une connexion faite dans un autre onglet.
+
 ### Journal d'audit
 
 - **Toute consultation ou modification d'un dossier client y est inscrite**, dans la
   même transaction que l'action : une action qui ne peut pas laisser de trace n'a
-  pas lieu (prouvé par une panne provoquée).
+  pas lieu (prouvé par une panne provoquée). Une action refusée (400, 404) n'y
+  laisse aucune ligne ; une connexion refusée y est inscrite dans le locataire du
+  compte visé, sans auteur, et un email inconnu n'est inscrit nulle part.
 - **Seulement un code d'action et des identifiants**, aucune donnée personnelle ;
   liste fermée d'actions, vérifiée aussi par la base.
 - **On ne fait qu'y ajouter des lignes** : la migration retire au compte de
@@ -574,7 +700,19 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
 - **Dans un locataire, un seul service décide qui voit quoi** (par exemple :
   administrateur, tout ; utilisateur, ce qui lui est confié ; assistant, ce qui
   est confié aux personnes qu'il assiste). Écrans, recherche, exports, notifications et documents l'appellent
-  tous, et chaque endpoint a ses tests par rôle.
+  tous, et chaque endpoint a ses tests par rôle. Fermé par défaut : un rôle inconnu
+  ou un compte désactivé ne voit rien.
+- **La connexion demande le locataire à la base** : avant de le connaître, elle ne
+  voit aucun utilisateur ; une fonction de la base renvoie le locataire d'un email,
+  et rien d'autre. Aucun accès du code ne lit tous les locataires : la maintenance
+  passe par le compte propriétaire.
+- **Un seul point de création d'un locataire**, qui l'ouvre avant de l'écrire.
+- **Modèles fournis** (module « plusieurs entreprises clientes ») :
+  `backend/tenants/` (modèle de base et manager filtrés, locataire courant et
+  middleware, Row-Level Security, création d'un locataire, service de visibilité à
+  adapter) et leurs tests dans `backend/tests/tenants/`. Décisions et limites :
+  `docs/architecture.md`, « Isolation entre locataires » ; risques :
+  `docs/securite.md`.
 
 ## 8. Données et migrations
 
@@ -606,14 +744,22 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   YAML valide, fichiers de plus de 500 Ko bloqués. Le code repris en lecture seule
   est exclu des hooks qui corrigent. (`.pre-commit-config.yaml`)
 - **CI à chaque PR, un fichier par bloc** : `ci-socle.yml` (hooks, secrets, Semgrep),
-  puis un fichier par module (backend, interface, scripts des skills ; lots 2
-  et 3). Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
+  puis un fichier par module : `ci-backend.yml`, `ci-frontend.yml`, `ci-skills.yml`.
+  Seul le socle passe dans un dépôt encore vide. Ce qu'elle vérifie :
   - tous les hooks sur tout le dépôt, et gitleaks sur **tout l'historique** de toutes
     les branches (le hook du poste ne regarde que le commit en cours) ;
   - règles de sécurité de ruff (famille S), Semgrep (envoi de statistiques coupé) ;
   - mypy strict, tests avec couverture, migrations oubliées, réglages de production
     (`check --deploy`), failles connues des dépendances (pip-audit, npm audit) ;
+  - journal de la base réglé pour n'écrire aucune valeur des requêtes refusées ;
+  - interface : signatures des paquets, types, eslint, Prettier, Vitest,
+    construction, écrans dans le navigateur avec axe, captures jointes ;
+  - schéma de l'API et types générés à jour, des deux côtés (si backend et
+    interface) ;
   - image Docker construite et l'application vérifiée dedans ;
+  - scripts des skills : types stricts (mypy) et tests, sans environnement de
+    projet, avec des outils en version figée (les hooks de Claude Code : à venir,
+    module « garde-fous ») ;
   - script de création du compte limité de la base lancé deux fois, pour prouver
     qu'il se relance ;
   - actions GitHub officielles seulement, figées par empreinte de commit ;
@@ -641,6 +787,13 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 - **Dépendances** : versions figées (fichier de verrouillage `uv.lock`), seulement des
   versions publiées depuis au moins deux semaines (`exclude-newer` dans
   `pyproject.toml`), mises à jour à la main dans une PR `chore`.
+- **npm** (`frontend/.npmrc`) : fichier de verrouillage, installation exacte
+  (`npm ci`), versions exactes, seulement des paquets publiés depuis au moins
+  14 jours, aucun script d'installation de paquet, signatures vérifiées en CI,
+  versions de Node et de npm imposées. Une exception (correctif de sécurité urgent,
+  version forcée) est datée, avec sa raison et sa condition de retrait.
+- **Le navigateur intégré de Claude sert à explorer** un écran ; la preuve reste
+  l'outil rejoué par la CI (Playwright).
 - **Évaluer un outil avant de l'adopter** (plugin, MCP, skill, bibliothèque), avec
   une grille (`docs/outils.md`) :
   1. Qui le publie ?
@@ -654,6 +807,14 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   7. Coût.
   8. Phases concernées.
   9. Décision, inscrite dans un tableau « outils retenus et écartés » avec sa raison.
+- **Revue de veille** (module « veille », skill `revue-des-ressources`) : une
+  ressource vue en ligne (vidéo, capture, article, outil) se recueille avec sa
+  source, se classe (à intégrer, à prévoir, à écarter, outil à vérifier), se revoit
+  un point à la fois avec le membre, qui décide ; les outils sont évalués avec la
+  grille sans rien installer, par des sous-agents qui étiquettent chaque fait
+  (vérifié, déduit, non trouvé) ; chaque décision va à une seule place, avec son
+  crédit. Le nom d'un outil cité dans une vidéo est souvent approximatif : vérifier
+  son identité exacte avant de l'évaluer.
 - **Règles d'installation** : jamais un ensemble d'outils en bloc ; version figée ;
   accord explicite. Un skill extérieur est lu puis recopié à la main seulement si sa
   licence le permet (avec licence, auteur, source, version) ; sinon on écrit le
@@ -737,11 +898,15 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 | Une contre-preuve a écarté à tort la bonne explication | Une contre-preuve peut être fausse : vérifier que l'essai a bien atteint le contrôle visé. L'explication contredite reste dans le journal, avec sa contre-preuve. |
 | La page d'accueil « en cinq minutes » était devenue un long récit | Une règle sans chiffre ne tient pas : une ligne par PR, environ 1 000 mots au plus, liste vidée à chaque clôture d'étape. |
 | Une conclusion sur le coût tirée d'un nombre de jetons | Lire la colonne qui répond à la question, citer le fichier et la colonne. |
+| Des archives réécrites en arrière, avec des conflits à la fusion | Le script d'archivage ne connaissait que la branche ouverte. Un script qui réécrit des fichiers partagés par toutes les PR doit savoir ce que portent les autres branches, et refuser sinon. |
+| Des branches préparées hors du haut de la pile, vues seulement après l'ouverture | Contrôle automatique de la pile avant de demander l'accord d'envoyer, et dès le plan. |
+| Un garde-fou en panne bloquait des commandes sans rapport | Session ouverte hors du dépôt : le script du hook était introuvable, et le hook qui bloque en cas de panne refusait aussi d'autres commandes. Ouvrir chaque session dans le dépôt. |
+| Chaque revue de sécurité du garde-fou trouvait de nouveaux contournements | Chercher les envois dangereux un par un ne finit jamais : exiger une seule forme simple et refuser le reste. |
 
 ### Leçons de l'audit des jetons
 
-Tirées de la mesure faite sur le projet d'origine (méthode : module « conversations
-et jetons », au lot 3). Les chiffres sont propres à ce projet ; l'ordre de grandeur
+Tirées de la mesure faite sur le projet d'origine (méthode :
+`docs/consommation-ia/modele-audit.md`, module « conversations et jetons »). Les chiffres sont propres à ce projet ; l'ordre de grandeur
 se retrouve ailleurs.
 
 - **Le coût vient d'abord du contexte relu, puis de son écriture dans le cache**,
@@ -769,7 +934,7 @@ se retrouve ailleurs.
   déjà dans les documents ci-dessus.
 - **Le code lui-même** (réglages, outils de test, modèle multi-locataire) : les
   modèles prêts à copier sont dans `modeles/`, leur mode d'emploi dans
-  `LISEZMOI.md`, qui liste aussi les fichiers de code à créer.
+  `README.md`, qui liste aussi les fichiers de code à créer.
 
 ## Sources d'inspiration
 

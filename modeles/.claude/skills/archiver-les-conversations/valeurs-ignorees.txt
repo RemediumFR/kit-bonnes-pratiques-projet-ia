@@ -1,0 +1,13 @@
+# Valeurs ignorées : la recherche de données personnelles des archives
+# (check_personal_data.py) ne les signale plus. Skill archiver-les-conversations,
+# section 3.
+#
+# Une valeur par ligne, suivie de sa source après « # » : un fichier de données
+# de test du dépôt, ou « validé par <prénom> le <date> » quand un membre a
+# confirmé qu'une valeur trouvée dans une archive est fictive, ou que c'est le
+# pseudonyme public d'un auteur de ressource. Jamais une donnée personnelle
+# réelle : en cas de doute, la masquer (liste personnelle de mots à masquer).
+# Majuscules et séparateurs (espaces, points, tirets) ne comptent pas.
+#
+# Les adresses en example.com, example.org, example.net, .test, .example et
+# .invalid sont ignorées d'office : réservées aux exemples.

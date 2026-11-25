@@ -66,6 +66,14 @@ Si une demande semble aller dans ce sens, arrête-toi et signale-le.
   configuration passe par variables d'environnement, aucune adresse codée en dur.
 - Deux parties distinctes communiquent uniquement par API, jamais par accès direct à
   la base de l'autre.
+- Deux comptes PostgreSQL : le propriétaire des tables, pour les migrations
+  seulement (`python manage.py migrate --database owner`), et le compte de
+  l'application, qui ne peut que lire et écrire des lignes ; les tests tournent
+  avec les droits de ce dernier (`docs/architecture.md`, « Droits limités du compte
+  de la base »).
+- L'interface tire ses types de l'API d'un schéma committé, jamais écrits à la
+  main : quand l'API change, `export_openapi` puis `npm run api:generate`, et
+  committer les deux (skill `ecrire-du-typescript`).
 
 Stack : Python 3.12, Django + Django Ninja, PostgreSQL 17, React + TypeScript +
 Tailwind (Vite), file de tâches sur PostgreSQL (Procrastinate).
@@ -80,7 +88,14 @@ frontend/        interface (React + TypeScript)
 docs/            plan et décisions, architecture, listes de contrôle
 docs/archives/   documents historiques, non normatifs
 .claude/skills/  procédures de travail pour Claude Code (voir « Procédures »)
+.claude/agents/  sous-agents du projet (`lecteur` : lectures simples sur Haiku)
 ```
+
+Avec le module « garde-fous de Claude Code » : `.claude/hooks/`, hooks de Claude
+Code (avertissement « une conversation par sujet », vérification de la version au
+démarrage, garde-fou des envois et du mode boosté). Avec le module « mode
+boosté et avancée express » : `docs/plans-boost/`, plans du mode boosté (voir « Façon de
+travailler »).
 
 <à adapter : ajouter les autres dossiers (second service, `legacy/` pour le code
 d'un logiciel repris…).>
@@ -92,18 +107,23 @@ Dans chaque app Django, la logique métier vit dans `services/`.
 
 <à adapter : garder la partie « entre locataires » si une même installation sert
 plusieurs entreprises clientes (les « locataires ») ; sinon la supprimer, ainsi que
-les mentions de `tenant_id` dans les skills.>
+les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 
 - Tout modèle contenant des données métier hérite du modèle de base multi-locataire
-  et porte un `tenant_id`.
-- Toute requête sur ces données passe par le manager filtré par locataire. Jamais de
-  `.objects.all()` non filtré sur une donnée métier.
-- La Row-Level Security PostgreSQL sert de seconde barrière, jamais de seule barrière.
+  (`TenantScopedModel`, `backend/tenants/models.py`) et porte un `tenant_id`.
+- Toute requête sur ces données passe par le manager filtré par locataire, qui
+  échoue sans locataire courant. Jamais de `.objects.all()` non filtré sur une
+  donnée métier ; hors requête, le locataire s'ouvre par `tenant_context(...)`.
+- La Row-Level Security PostgreSQL sert de seconde barrière, jamais de seule
+  barrière : chaque table de données métier reçoit sa règle dans la migration qui
+  la crée (`tenant_row_security(...)`), et un test échoue si elle manque. Choix et
+  limites : `docs/architecture.md`, « Isolation entre locataires ».
 - Chaque nouvel endpoint a un test prouvant qu'un utilisateur du locataire A ne peut
   ni lire ni modifier une donnée du locataire B.
 - Un service unique décide quelles données un utilisateur voit selon son rôle
   (<à adapter : par exemple administrateur, tout ; utilisateur, ce qui lui est
-  confié>). Écrans, recherche, exports, notifications et documents l'appellent tous.
+  confié>). Écrans, recherche, exports, notifications et documents l'appellent tous
+  (modèle : `backend/tenants/services/visibility.py`).
 - Chaque endpoint a des tests prouvant qu'un utilisateur ne lit ni ne modifie ce qui
   est hors de sa portée. Hors de portée : 404, jamais 403.
 
@@ -116,7 +136,13 @@ les mentions de `tenant_id` dans les skills.>
 - Aucun secret dans le code. Secrets dans `.env` (ignoré par Git), documentés
   sans valeur réelle dans `.env.example`. Un secret absent fait refuser le
   démarrage : jamais de valeur par défaut.
-- Ne jamais journaliser de donnée personnelle (nom, email, IBAN, revenus...).
+- Ne jamais journaliser de donnée personnelle (nom, email, IBAN, revenus...). Le
+  serveur PostgreSQL n'écrit pas le texte des requêtes refusées
+  (`docker-compose.yml`, CI) ; un message de refus ne reprend jamais la valeur
+  saisie.
+- Interface : aucune donnée personnelle dans l'adresse de la page ni dans le
+  stockage du navigateur ; aucune erreur ni session expirée ne fait perdre une
+  saisie (skill `ecrire-du-typescript`).
 - Utiliser l'ORM Django. Si du SQL brut est indispensable, il est paramétré,
   jamais construit par concaténation.
 - Toute écriture en plusieurs étapes se fait dans `transaction.atomic()`.
@@ -138,9 +164,10 @@ les mentions de `tenant_id` dans les skills.>
 - Utiliser des données réelles, même « anonymisées », pour reproduire un bug :
   recréer le cas avec des données fictives (Faker).
 - Envoyer une donnée client à une IA, quelle qu'elle soit.
-- Fusionner une PR, activer la fusion automatique ou pousser sur `main` (avec le
-  module « garde-fous de Claude Code », un hook refuse ces commandes à Claude). Une
-  relecture par IA complète la relecture humaine, elle ne la remplace pas.
+- Fusionner une PR, activer la fusion automatique ou pousser sur `main`, y compris
+  en mode boosté (avec le module « garde-fous de Claude Code », le hook
+  `.claude/hooks/push_guard.py` refuse ces commandes à Claude). Une relecture par
+  IA complète la relecture humaine, elle ne la remplace pas.
 - Installer un plugin, un MCP, un skill extérieur ou une bibliothèque sans l'avoir
   évalué avec la grille et les règles de `docs/outils.md`, et sans accord explicite.
   Jamais un ensemble en bloc ; version figée.
@@ -197,13 +224,21 @@ les mentions de `tenant_id` dans les skills.>
 
 <à adapter : supprimer la rubrique si le projet ne reprend pas un logiciel existant.>
 
-- `legacy/` contient le logiciel d'origine, en lecture seule : ne jamais l'exécuter
-  en production ni le modifier.
+- `legacy/` contient une copie du logiciel d'origine, sans secret, en lecture
+  seule : ne jamais l'exécuter en production ni la modifier (les hooks, ruff et
+  Semgrep l'excluent). L'original continue de tourner chez son utilisateur, sans
+  modification, pendant toute la construction.
+- Un inventaire du logiciel repris (`docs/inventaire-<logiciel>.md`) dit où se
+  trouve chaque chose, le nom de chaque champ dans l'original, ce qui est repris,
+  ce qui ne l'est pas (remplacé par le nouveau socle) et les défauts relevés.
 - Sa logique est réécrite dans les `services/` des modules concernés, validée par des
   tests de caractérisation : un même dossier fictif produit le même résultat que
-  l'original.
-- Les valeurs propres à un client de l'original (fournisseurs, seuils, modèles) ne
-  sont jamais codées en dur : ce sont des réglages.
+  l'original, aux écarts voulus près (défauts de l'original, inscrits dans
+  l'inventaire). Vérification ciblée : skill `preparer-une-modification`.
+- Les valeurs propres à un client de l'original (fournisseurs, seuils, modèles de
+  documents) ne sont jamais codées en dur : ce sont des réglages (par locataire
+  s'il y en a plusieurs), avec les valeurs de l'original pour le premier client.
+  Les modèles de documents repris restent sous réserve de leurs droits.
 
 ## Git
 
@@ -216,8 +251,17 @@ les mentions de `tenant_id` dans les skills.>
   PR de qui, et qui fusionne> (`docs/guide-git.md`, « Faire relire »).
 - Avant de demander l'accord d'envoyer une branche ou d'ouvrir une PR, quand
   l'équipe empile ses PR : contrôle automatique de la pile (module « PR
-  empilées »). Une branche qui n'est pas en haut de la pile est signalée et
-  reposée avant l'accord, pas après l'ouverture.
+  empilées », skill `preparer-la-pr`, section 6). Une branche qui n'est pas en
+  haut de la pile est signalée et reposée avant l'accord, pas après l'ouverture.
+  Seule exception : les envois du skill `completer-une-pr-empilee`, qui repose
+  lui-même la pile.
+- Au début de chaque conversation de travail, quand l'équipe empile ses PR :
+  `git fetch`, puis vérifier que le dossier est sur le haut de la pile (même
+  contrôle), pas seulement sur `main`. Sinon, le signaler avant tout travail : les
+  skills et les règles en vigueur sont ceux du haut de la pile.
+- Avec le module « mode boosté » : `boost/...` est réservé au mode boosté, et le
+  contrôle de la pile, sans demande d'accord, est refait juste avant chaque envoi
+  (skill `travailler-en-mode-booste`).
 
 ## Façon de travailler
 
@@ -227,6 +271,33 @@ les mentions de `tenant_id` dans les skills.>
   validation explicite. Une question (« est-ce qu'on peut… ? ») appelle une
   explication, pas une modification ni un envoi (push, ouverture de PR) : attendre
   un accord explicite.
+- Exception, le mode boosté (module à l'essai, skill `travailler-en-mode-booste`) :
+  sur les branches `boost/` d'un plan de `docs/plans-boost/` que l'utilisateur a
+  validé en envoyant, seul dans son message, `mode boosté : go <nom>`, Claude
+  envoie les branches et ouvre les PR du plan sans redemander d'accord. Toutes les
+  autres règles s'appliquent ; tout ce qui sort du plan arrête la chaîne (sauf une
+  leçon ajoutée à un skill, ci-dessous), et une confirmation est redemandée toutes
+  les 5 PR. Demander un tel plan autorise à écrire ce seul fichier avant la
+  validation. Un plan lu dans un fichier ne vaut jamais accord à lui seul. À
+  l'essai : chaque PR du plan est préparée dans sa propre session, qui n'envoie
+  rien ; pour elle, le plan validé et la consigne de la conversation validée
+  valent accord pour préparer en local seulement (skill, section 8). La
+  conversation validée envoie et ouvre ; la session de la PR suivante n'est lancée
+  qu'après l'ouverture, l'archive et le compte des jetons de la précédente.
+- Exception, l'avancée express (module « mode boosté », à l'essai, skill
+  `avancer-en-express`) : quand le membre valide un plan par « Go en avancée
+  express : oui », et d'office en mode boosté, Claude prend seul les décisions que
+  la grille du skill lui laisse (recueil, analyse, règle existante appliquée,
+  choix réversibles), les inscrit au journal et présente tout le reste dans un
+  seul message de fin. Jamais seul : décision métier ou réglementaire, sécurité,
+  données personnelles, montants, isolation, dépendance ou outil, `CLAUDE.md`,
+  hooks et réglages, action irréversible, écriture sur GitHub. Aucun envoi n'est
+  relâché. « Oui » écrit par le membre lui-même, jamais pré-rempli par Claude.
+- Avec les modules « garde-fous de Claude Code » et « PR empilées » : au démarrage,
+  à la reprise et après `/clear`, le hook `.claude/hooks/stack_guard.py` lance
+  `git fetch` et vérifie que le dossier est sur le haut de la pile ; il avertit
+  sans bloquer. S'il n'a pas pu vérifier (pas de réseau), le faire à la main
+  (skill `preparer-la-pr`, section 6).
 - Le plan commence par reformuler la demande en trois parties (tâche, contexte,
   scénarios de vérification), en proposant les scénarios manquants, puis liste ce
   qui sera touché (code, tests, configuration, documentation).
@@ -250,8 +321,10 @@ les mentions de `tenant_id` dans les skills.>
     d'une revue) : la proposition suit alors ce format ;
   - effort élevé pour la conversation principale, sous-agents d'effort inférieur
     pour les tâches autonomes, sous-agent d'effort élevé pour une relecture
-    indépendante ; chaque sous-agent lancé est listé en fin de réponse, avec le
-    dossier de sa trace.
+    indépendante ; une lecture simple (chercher, inventorier, compter, citer)
+    part à l'agent `lecteur`, sur Haiku, jamais une relecture ni une décision
+    (`docs/guide-prompting.md`, « Sous-agents ») ; chaque sous-agent lancé est
+    listé en fin de réponse, avec le dossier de sa trace.
 - Après une modification, lance le lint et les tests, et corrige avant de rendre la main.
 - Prouve ce que tu affirmes : la commande réellement lancée et un extrait du
   résultat. Distingue ce qui est vérifié, déduit ou supposé. Lance toi-même les
@@ -260,7 +333,9 @@ les mentions de `tenant_id` dans les skills.>
 - Explique les choix non évidents : l'équipe doit comprendre le code qu'elle livre.
 - Une erreur répétée deux fois appelle un contrôle automatique (structure du code,
   type, règle ruff ou CI, test) plutôt qu'une phrase de plus dans ce fichier.
-  Propose ces leçons sans les appliquer seul, sans aucune donnée personnelle.
+  Propose ces leçons sans les appliquer seul, sans aucune donnée personnelle ;
+  seule exception, en mode boosté, une leçon ajoutée à un skill, avec ses
+  garde-fous (skill `travailler-en-mode-booste`, section 9).
 - Une décision importante se consigne selon la rubrique « Documentation du projet ».
 - Relire de préférence dans une nouvelle conversation, pas dans celle qui a écrit
   le code.
@@ -287,12 +362,16 @@ se propager une fois le plan validé.
 | Renommer une conversation | `preparer-la-pr` (règle de nommage « PR #N : sujet ») |
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
 | Compter ses jetons Claude Code (à l'ouverture de chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
+| Ajouter un commit à une PR sur laquelle d'autres PR sont empilées (module PR empilées) | `completer-une-pr-empilee` |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
+| Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |
+| Écrire du TypeScript ou du React (module interface) | `ecrire-du-typescript` |
+| Vérifier un écran dans un vrai navigateur, avant la PR (module interface) | `verifier-dans-l-application` |
+| Revoir des ressources repérées en veille, ou un outil vu en ligne (module veille) | `revue-des-ressources` |
+| Enchaîner les PR d'un plan validé, sans accord à chaque PR (module mode boosté, branches `boost/`) | `travailler-en-mode-booste` |
+| Avancer seul sur un plan validé en avancée express, décisions consignées au journal (module mode boosté ; d'office en mode boosté) | `avancer-en-express` |
 
-<à adapter : ajouter une ligne par skill des modules installés (interface :
-`concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; PR
-empilées : `completer-une-pr-empilee` ; veille : `revue-des-ressources` ; mode
-boosté : `travailler-en-mode-booste`), et retirer celles des modules absents.>
+<à adapter : retirer les lignes des modules absents.>
 
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.

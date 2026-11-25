@@ -1,0 +1,106 @@
+# Environnement de développement local uniquement (module backend).
+#
+# Une base PostgreSQL et le backend Django. Trois règles, à garder pour chaque
+# service ajouté :
+#   - ports publiés sur la machine locale seulement (127.0.0.1), jamais sur le
+#     réseau (CLAUDE.md : aucun serveur local accessible de l'extérieur) ;
+#   - toute variable lue depuis .env (voir .env.example) ; une variable absente
+#     fait échouer le démarrage (« :? ») plutôt que d'utiliser une valeur par
+#     défaut ;
+#   - code monté en lecture seule dans le conteneur.
+#
+# Plusieurs parties qui ne doivent pas se joindre (par exemple deux services
+# avec chacun sa base) : une base, un volume et un réseau par partie, et chaque
+# conteneur ne reçoit que les variables de sa partie (préfixe propre).
+#
+# <à adapter : préfixe APP_ des variables, le même que dans .env.example.>
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    # Ni texte des requêtes refusées (panic), ni lignes DETAIL, HINT et CONTEXT
+    # (terse) dans le journal du serveur : une saisie refusée par la base y
+    # laisserait ses valeurs, données personnelles comprises (docs/securite.md).
+    # Vérifié par backend/tests/test_database.py.
+    command:
+      - postgres
+      - -c
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
+    environment:
+      POSTGRES_DB: ${APP_DB_NAME:?APP_DB_NAME manquant dans .env}
+      POSTGRES_USER: ${APP_DB_USER:?APP_DB_USER manquant dans .env}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD manquant dans .env}
+      # Compte de l'application, aux droits limités : créé par le script monté
+      # ci-dessous (backend/database/create-app-role.sh).
+      APP_DB_APP_USER: ${APP_DB_APP_USER:?APP_DB_APP_USER manquant dans .env}
+      APP_DB_APP_PASSWORD: ${APP_DB_APP_PASSWORD:?APP_DB_APP_PASSWORD manquant dans .env}
+    ports:
+      # Exposé uniquement sur la machine locale, jamais sur le réseau.
+      - "127.0.0.1:${APP_DB_PORT:?APP_DB_PORT manquant dans .env}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Scripts que PostgreSQL lance au premier démarrage seulement, quand la
+      # base est vide : création du compte de l'application. Pour une base
+      # déjà créée, le lancer à la main (en tête du script).
+      - ./backend/database:/docker-entrypoint-initdb.d:ro
+    networks:
+      - app
+    healthcheck:
+      # $$ échappe le $ pour que la variable soit lue dans le conteneur.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    # Backend Django, image décrite dans backend/Dockerfile.
+    build: ./backend
+    restart: unless-stopped
+    # Seules les variables utiles au backend lui sont transmises.
+    # <à adapter : exactement les variables que lit backend/config/settings.py.>
+    environment:
+      APP_SECRET_KEY: ${APP_SECRET_KEY:?APP_SECRET_KEY manquant dans .env}
+      APP_DEBUG: ${APP_DEBUG:?APP_DEBUG manquant dans .env}
+      APP_ALLOWED_HOSTS: ${APP_ALLOWED_HOSTS:?APP_ALLOWED_HOSTS manquant dans .env}
+      # Connexion et sessions : exemple, comme dans .env.example.
+      APP_SESSION_IDLE_MINUTES: ${APP_SESSION_IDLE_MINUTES:?APP_SESSION_IDLE_MINUTES manquant dans .env}
+      APP_SESSION_MAX_MINUTES: ${APP_SESSION_MAX_MINUTES:?APP_SESSION_MAX_MINUTES manquant dans .env}
+      APP_LOGIN_ATTEMPTS_PER_EMAIL: ${APP_LOGIN_ATTEMPTS_PER_EMAIL:?APP_LOGIN_ATTEMPTS_PER_EMAIL manquant dans .env}
+      APP_LOGIN_ATTEMPTS_PER_IP: ${APP_LOGIN_ATTEMPTS_PER_IP:?APP_LOGIN_ATTEMPTS_PER_IP manquant dans .env}
+      APP_DB_NAME: ${APP_DB_NAME:?APP_DB_NAME manquant dans .env}
+      # Compte de l'application, aux droits limités : celui de toutes ses
+      # requêtes.
+      APP_DB_APP_USER: ${APP_DB_APP_USER:?APP_DB_APP_USER manquant dans .env}
+      APP_DB_APP_PASSWORD: ${APP_DB_APP_PASSWORD:?APP_DB_APP_PASSWORD manquant dans .env}
+      # Compte propriétaire des tables, pour les migrations seulement
+      # (`migrate --database owner`). RACCOURCI (avant pilote) : le conteneur
+      # de l'application reçoit ce mot de passe pour pouvoir lancer les
+      # migrations ; au déploiement, seule une tâche de migration à part le
+      # recevra.
+      APP_DB_USER: ${APP_DB_USER:?APP_DB_USER manquant dans .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD manquant dans .env}
+      # Dans le réseau Docker, la base s'appelle db et écoute sur le port 5432 ;
+      # les valeurs de .env (127.0.0.1, port local) servent hors Docker.
+      APP_DB_HOST: db
+      APP_DB_PORT: "5432"
+    ports:
+      # Exposé uniquement sur la machine locale, jamais sur le réseau.
+      - "127.0.0.1:${APP_PORT:?APP_PORT manquant dans .env}:8000"
+    volumes:
+      # Code monté en lecture seule : une modification sur le poste est prise
+      # en compte sans reconstruire l'image (rechargement automatique).
+      - ./backend:/app:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app
+
+volumes:
+  db-data:
+
+networks:
+  app:

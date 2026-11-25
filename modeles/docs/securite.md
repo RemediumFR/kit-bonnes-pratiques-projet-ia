@@ -41,6 +41,9 @@ Choix et raisons : `docs/architecture.md` ; décisions produit :
 | Domaine | Mesure | Vérifiée par |
 |---|---|---|
 | <à adapter : par exemple isolation des données, compte de la base, accès à l'API, connexion, sessions, mots de passe, journal d'audit> | | |
+| Compte de la base (module backend) | L'application se connecte avec un compte qui ne peut que lire et écrire des lignes ; le propriétaire des tables ne sert qu'aux migrations | `backend/tests/test_database.py` |
+| Isolation entre locataires (module « plusieurs entreprises clientes ») | Données lues et écrites seulement dans le locataire courant, par le code (manager filtré, écritures vérifiées) puis par la base (Row-Level Security sur chaque table de données métier) | `backend/tests/tenants/` |
+| Journal du serveur de base (module backend) | Ni texte ni détail des requêtes refusées (`log_min_error_statement=panic`, `log_error_verbosity=terse`) : une saisie refusée n'y laisse pas ses valeurs | `backend/tests/test_database.py` |
 
 Limites connues : <à adapter : raccourcis en place (marqueurs `RACCOURCI`), ce que
 le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
@@ -50,6 +53,9 @@ le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
 | Risque | Ce qui pourrait arriver | Conduite à tenir |
 |---|---|---|
 | <à adapter : risques relevés par les revues de sécurité, sous le seuil d'une correction> | | |
+| Row-Level Security (module « plusieurs entreprises clientes ») : elle arrête un oubli de filtre, pas une injection SQL | Le compte de l'application peut réécrire lui-même le réglage du locataire courant : une injection SQL pourrait choisir un autre locataire. | Jamais de SQL construit par concaténation (`CLAUDE.md`) ; l'ORM et les requêtes paramétrées restent la protection contre l'injection. |
+| Row-Level Security : point de sauvegarde manuel annulé après la sortie d'un locataire | `transaction.savepoint()` ouvert dans un locataire, puis `savepoint_rollback()` après en être sorti : l'annulation ramène ce locataire sur la connexion. Le filtre du code refuse toujours, mais du SQL brut verrait ce locataire. | Ne pas gérer de point de sauvegarde à la main : `transaction.atomic()` s'emboîte correctement avec `tenant_context` (rappel dans `backend/tenants/context.py`). |
+| Row-Level Security : fonction de connexion exécutée avec les droits du propriétaire | Une modification maladroite de la fonction qui donne le locataire d'un email tournerait avec tous les droits, et le propriétaire est super-administrateur sur les postes et en CI. | Relire toute modification de cette fonction avec ce risque en tête ; au déploiement, propriétaire non super-administrateur. |
 
 Un risque accepté s'écrit avec sa date, son décideur, la raison, et la condition qui
 le ferait revoir (« à revoir si un poste devient partagé »). Une mesure ou un
@@ -75,11 +81,26 @@ mieux qu'une protection crue complète.
   sur `main`, pas d'y envoyer une autre branche (`git push origin feat/x:main`), et
   le plan gratuit de GitHub ne protège pas `main` sur un dépôt privé. Protections :
   un hook Git `pre-push` sur chaque poste pour les envois des humains ; pour
-  Claude, le module « garde-fous de Claude Code », qui ne voit que les commandes de
-  Claude ; la règle GitHub dès que le plan le permet. Ces hooks protègent des
+  Claude, le module « garde-fous de Claude Code » (hook `push_guard.py`,
+  `docs/outils.md`, « Mode boosté »), qui ne voit que les commandes de Claude et,
+  en mode boosté, refuse aussi tout envoi hors des branches du plan validé ; la
+  règle GitHub dès que le plan le permet. Ces hooks protègent des
   erreurs, pas d'une fraude. <à adapter : ce qui est en place, et depuis quand.>
 - **Données client** : la règle « aucune donnée client dans une conversation avec une
   IA » (`CLAUDE.md`) protège aussi les archives de conversations.
+- **Hooks de Claude Code et environnement Python d'un dossier parent** (module
+  « garde-fous de Claude Code », risque accepté dans le projet d'origine). Les
+  hooks `conversation_guard.py`, `push_guard.py` et `stack_guard.py`
+  (`docs/outils.md`) sont lancés par `uv run --no-project`, avant chaque message,
+  avant les commandes d'envoi ou au démarrage de chaque session. Cette commande prend un environnement Python (`.venv`) trouvé dans le
+  dossier courant ou dans un dossier parent, et l'option `-I` de Python n'empêche
+  pas ses fichiers `.pth` de s'exécuter. Sous Windows, tout compte du poste peut
+  créer `C:\.venv` : sur un poste partagé, un autre compte pourrait ainsi faire
+  exécuter son code sous l'identité du membre, à chaque message. L'option
+  `--isolated` d'uv supprime ce risque, mais ajoute environ 250 ms à chaque
+  message. Décision du projet d'origine : ne pas l'ajouter, ses postes étant
+  personnels. À revoir si un poste devient partagé ; vérification simple : aucun
+  dossier `.venv` dans les parents du dépôt (`C:\`, `C:\Users\<compte>\`…).
 
 ## Incidents clos
 

@@ -1,0 +1,17 @@
+# Fichiers ignorés propres à l'interface (module interface du kit) ; le reste
+# est dans le .gitignore de la racine.
+
+# Dépendances et caches de Node, Vite et des outils.
+node_modules/
+.vite/
+*.tsbuildinfo
+.eslintcache
+npm-debug.log*
+
+# Construction.
+dist/
+
+# Résultats des vérifications Playwright : captures et traces, produites à
+# chaque lancement, jointes au passage de la CI, jamais committées.
+test-results/
+playwright-report/
