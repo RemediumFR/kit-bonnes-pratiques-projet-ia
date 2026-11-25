@@ -2,7 +2,8 @@
 
 Ce document dit d'où vient chaque partie du kit, ce qui doit y entrer, ce qui n'y
 entre pas et pourquoi. Il sert de feuille de route à la mise à jour en trois lots,
-puis de preuve que rien ne s'est perdu en route.
+puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que le
+projet d'origine a appris après le 17/11/2026, a sa propre section (11).
 
 Dernière mise à jour : 21/11/2026.
 
@@ -292,6 +293,18 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
 | Ordre de publication écrit à deux endroits (préparation de la PR, mode boosté) | tranché dans le projet d'origine (sa PR #75, ouverte, pas encore fusionnée) : l'ordre n'est écrit que dans la préparation de la PR, le mode boosté ne garde que ses différences ; importé au lot 1 |
 | Description de deux skills mal lue par Claude Code (un « : » dans l'en-tête) | corrigée dans le projet d'origine (sa PR #75) ; les skills du kit dont la description contient « : » l'ont entre guillemets |
 
+Ajouts nés dans le kit, retirés le 25/11/2026 (le kit ne devance plus le projet
+d'origine, `CLAUDE.md` du kit) ; à essayer d'abord dans le projet d'origine :
+
+| Point | État au 25/11/2026 |
+|---|---|
+| Remote Control des sessions lancées : un hook `PostToolUse` sur le lancement d'une session rappelle à Claude de lire son état et d'activer celui de la session lancée (décision 2 de la section 11) | écrit et testé au lot 4B, puis retiré : dans la source, la règle s'applique encore à la main |
+| Suite de l'ouverture d'une PR : archive et jetons exigés seulement si le module « conversations et jetons » est installé, et rappel du comptage soumis à la même condition (décision 4 de la section 11) | écrit et testé au lot 4B, puis retiré. Défaut trouvé : le signal choisi (dossier du skill `archiver-les-conversations`) est aussi celui des scripts de la pile ; il faudra un fichier propre au module (`export_conversations.py`, par exemple) |
+| Leçons « appelants avant un changement de visibilité ou de droits » et « choix sensibles en toutes lettres » pour toute modification | dans la source, elles ne sont que dans le plan du mode boosté ; le lot 4A les avait mises dans `preparer-une-modification`, retirées le 25/11/2026 |
+| Seconde branche partie du même point : par une repose tant qu'elle n'est pas envoyée, par une fusion ensuite | la source dit encore « à reposer », alors que sa règle « une branche envoyée ne se réécrit plus » demande une fusion une fois envoyée : à corriger dans la source |
+| Passage d'une PR réservée en « prête à relire » : la description complète reprend les cases de la réservation | absent de la source (`gh pr edit --body-file` remplace pourtant ces cases) ; retiré du kit |
+| CI indisponible : règle de fusion avec preuve écrite | provisoire et à valider dans la source ; le kit la marque provisoire aussi |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -304,6 +317,11 @@ Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
    et aucun renvoi ne pointe vers un fichier absent.
 6. Un module retiré ne laisse pas de trace : une installation « site internet » ne
    parle ni de Django ni d'isolation entre entreprises.
+7. Aucune divergence de fond avec la source : le code des hooks et des scripts,
+   comparé sans commentaires ni textes d'explication, ne diffère que par les noms
+   généralisés ; les règles des skills et des documents décrivent le même
+   fonctionnement que la source (comparaison par une relecture indépendante). Un
+   écart voulu est dans la section 8.
 
 ## 10. Avancement
 
@@ -656,4 +674,402 @@ corrigé : il ne citait que les lots 1, 2 et 3B.
 
 **Reste ouvert**, repris par la mise à jour suivante : le point « À vérifier à la
 repose sur le lot 3C » du lot 3D ci-dessus (règle du haut de la pile dans
-`CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie).
+`CLAUDE.md`, description de `stack_status.py` et de ses codes de sortie). Clos au
+lot 4A (ci-dessous).
+
+### Lot 4A : tronc commun et PR empilées (21/11/2026)
+
+État lu : le commit `41e5cc5` du projet d'origine (section 11), par `git show`, sans
+changer de branche dans sa copie de travail. Le haut de sa pile avait avancé
+(`d300b8f`) : pour les fichiers de ce lot, une seule ligne diffère, sans rapport
+(tableau des outils de l'interface). Écrit sur `maj/rattrapage-main` (PR #8 encore
+ouverte). Noms propres, dates de décision, numéros de PR et mesures datées retirés
+ou rendus en « projet d'origine ». Aucun nouveau repère : 111 lignes dans
+49 fichiers, comme avant.
+
+#### Lot 4A : tronc commun
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Propositions au tutoiement | `docs/guide-prompting.md`, règle 2 et exemple de modèle rempli ; catalogue, section 1 |
+| Modèle contrôlé par un hook | `docs/guide-prompting.md` : paragraphe marqué « avec le module garde-fous », à retirer sans lui ; **renvoi en attente** vers `docs/outils.md`, « Contrôles de fin de tour », qui arrive avec le hook `turn_guard.py` au lot 4B |
+| Agent `lecteur-web` | `.claude/agents/lecteur-web.md` (le mot du métier d'origine, dans la liste des noms interdits en recherche, remplacé par « client ») ; `docs/guide-prompting.md`, « Sous-agents » ; structure du dépôt de `CLAUDE.md` ; catalogue, section 1 ; tronc commun du mode d'emploi. Son emploi par le skill `revue-des-ressources` est au lot 4C (veille) |
+| Vérifier « … into main » | `docs/guide-git.md`, « 8. Fusionner », et « PR empilées », « Relire et fusionner dans l'ordre » ; catalogue, section 3 |
+| Branche envoyée jamais réécrite | `docs/guide-git.md` : règle d'or, « 5. Publier », « Lire `git status` », « Corriger un commit », « En cas de problème », aide-mémoire ; catalogue, section 3 |
+| CI indisponible | `docs/guide-git.md`, « 8. Fusionner » : règle générale (panne, quota, facturation), et non plus provisoire ; la cause va dans « Limites connues de la CI ». Dans la source, sa PR #122 est encore « en préparation » : règle relue au commit lu, inchangée depuis ; *25/11/2026 : remise en règle provisoire, comme dans la source (section 8)* |
+| Case « Reporté — » / « Sans objet — » | `preparer-la-pr`, section 6 ; catalogue, section 3. La lecture de ces cases par un hook est au lot 4B |
+| Appelants et choix sensibles | `preparer-une-modification`, section 3 (dans la source, ces leçons sont dans le skill du mode boosté ; ici, pour toute modification, comme décidé au tri) ; catalogue, section 1 ; *25/11/2026 : retirées de `preparer-une-modification`, reprises dans le mode boosté comme dans la source (section 8)* |
+
+#### Lot 4A : PR empilées
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Mise à jour par fusion | `docs/guide-git.md`, « Mettre à jour une PR empilée », « Après chaque fusion » (`-s ours`, `git diff` vide) ; `completer-une-pr-empilee` réécrit (fusions en cascade, arrêt au premier conflit dans le code d'un autre membre) ; `CLAUDE.md`, « Git » ; seule exception, le retrait d'un secret |
+| Rattraper, deux hauts, « Update branch » | `docs/guide-git.md` : « Rattraper la PR du dessous », marche à suivre des deux hauts par fusion, remarque sur le bouton dans « 8. Fusionner » |
+| Réserver sa place | `preparer-une-modification`, section 7 (cases de la description selon les modules installés ; pas de branche `discussion/…`, qui vient au lot 4B) ; `preparer-la-pr`, section 6 ; `docs/guide-git.md` ; `docs/outils.md`, nouvelle section « Réservation de la pile » ; `CLAUDE.md`, « Git » ; étape 3 de `revue-des-ressources`, section 7 |
+| Skills au haut de la pile | `CLAUDE.md`, « Git » |
+| `preparer-la-pr`, code 1 | section 6 : repose ou fusion, plusieurs hauts, accord sur le passage en « prête à relire » d'une PR réservée |
+| Scripts et tests | `stack_status.py`, `stack_check.py`, `tests/conftest.py`, `tests/test_stack_status.py`, `tests/test_stack_check.py` repris de la source et généralisés comme au lot 3D (commentaires datés, prénoms, commande `uv run --no-project`). `conftest.py` sait aussi répondre à `gh pr list --state all`, que le comptage par branche utilisera au lot 4B |
+
+#### Laissé au lot 4B
+
+- Forme exacte des envois (`git -C`, jamais `cd … &&`) et refus d'un second envoi
+  tant qu'une étape manque (`pr_followup_guard.py`) : dans la source, décrits dans
+  `preparer-la-pr` et `preparer-une-modification` ; ici, ces skills n'en disent
+  rien avant que les hooks n'arrivent.
+- Mode boosté : intégration par fusion, réservation de toute la chaîne. Le skill
+  `travailler-en-mode-booste`, la section « Mode boosté » de `docs/outils.md` (arrêt
+  sur « conflit à la repose ») et le message de `stack_guard.py` (« ou repose avec la
+  commande ci-dessus ») parlent encore de repose : cohérents avec le contrôle (il
+  propose une repose pour une branche jamais envoyée), à mettre à jour au lot 4B.
+- Branches `discussion/…`, comptage hebdomadaire (`CLAUDE.md`, guide Git).
+
+#### Points restés ouverts, clos ici
+
+- Point « À vérifier à la repose sur le lot 3C » du lot 3D, repris par le
+  rattrapage de `main` : la règle du haut de la pile est bien dans `CLAUDE.md`
+  (« Git ») ; les codes de sortie de `stack_status.py` (0, 1, 2) cités par le skill
+  du mode boosté (sortie 2, sortie 1) sont ceux du script repris ici, décrits de
+  même dans `docs/guide-git.md` et `preparer-la-pr`.
+- Section 11, « À recomparer » : sa PR #122 (CI) relue, ci-dessus ; ses #125, #128
+  et #131 ne touchent pas ce lot (mode boosté, interface, hook) : à recomparer aux
+  lots 4B et 4C.
+
+#### Relecture indépendante
+
+Un sous-agent a relu tout le diff. Corrigés :
+
+- une phrase fausse : le guide Git disait que `push_guard.py` refuse à Claude tout
+  envoi forcé en mode boosté ; le hook du kit accepte encore un envoi forcé
+  sécurisé (`--force-with-lease=<branche>:<commit>`) sur une branche `boost/`.
+  Phrase retirée ; le refus de tout envoi forcé en mode boosté arrive au lot 4B ;
+- « une branche envoyée ne se réécrit plus » : règle du tronc commun (comme au
+  tri), et non plus marquée « PR empilées » dans `CLAUDE.md` ; le renvoi de la
+  règle d'or vers « PR empilées » devient conditionnel ;
+- CI indisponible : « la CI doit être verte » et « ne pas fusionner tant que la CI
+  est rouge » renvoient à l'exception ;
+- passage d'une PR réservée en « prête à relire » : la description complète
+  reprend les cases de la réservation, puisque `gh pr edit --body-file` les
+  remplace ;
+- reste de la règle de repose pour une seconde branche partie du même point
+  (`preparer-la-pr` et en-tête de `stack_status.py`) : repose tant qu'elle n'est
+  pas envoyée, fusion ensuite ;
+- catalogue : la phrase sur le hook de fin de tour est retirée jusqu'au lot 4B
+  (elle présentait le hook comme livré) ;
+- points clos ici marqués comme tels plus haut (rattrapage de `main`, section 11) ;
+- suggestions reprises : mention du kit retirée de `modeles/`, marqueurs de
+  module, lignes en double de « Corriger un commit », `gh api user` pour un compte
+  personnel, exemple PostgreSQL signalé, brouillons, ligne provisoire du mode
+  boosté dans « Réservation de la pile », lignes trop longues.
+
+**Pour le lot 4B** : la grille de `avancer-en-express` (ligne 19) cite encore
+`completer-une-pr-empilee` « (envoi forcé) » ; la phrase du catalogue sur le
+contrôle du modèle de réponse par un hook est à remettre avec `turn_guard.py`.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff, mypy strict, tests des scripts de la pile et du hook de démarrage
+(`test_stack_guard.py`, qui lance le nouveau `stack_status.py`), repères recomptés,
+relecture indépendante.
+
+### Lot 4B : garde-fous, mode boosté, conversations et jetons (21 au 25/11/2026)
+
+État lu : le commit `41e5cc5` du projet d'origine (section 11), par `git show` et
+`git diff 112d92c 41e5cc5`, sans changer de branche dans sa copie de travail. Écrit
+sur `maj/lot-4b-garde-fous-boost-jetons`, partie du lot 4A (PR #9 encore ouverte).
+Le code des hooks et des scripts est repris par report du diff de la source, puis
+généralisé (noms neutres avec repère, dates et prénoms retirés). Les skills et les
+documents, trop éloignés de la source pour un report direct, sont réécrits par
+trois sous-agents aux fichiers séparés, puis relus. Repères : recomptés à la fin
+(section « Vérifications »).
+
+Le 25/11/2026, une comparaison de fond avec la source (code sans commentaires,
+règles des skills et des documents) a montré que le kit la devançait par endroits.
+Décision : le kit ne devance plus le projet d'origine (`CLAUDE.md` du kit, section 9,
+scénario 7). Les ajouts nés ici (décisions 2 et 4, et ceux du lot 4A) sont retirés et
+inscrits en section 8 ; le lot 4A est aligné par un commit sur sa propre branche,
+fusionné ensuite ici ; les écarts de fidélité de ce lot sont corrigés. Le code des
+hooks et des scripts ne diffère plus de la source que par les noms généralisés.
+
+#### Lot 4B : garde-fous de Claude Code
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Contrôles de fin de tour | `turn_guard.py` et ses tests, bloc `Stop` de `settings.json`, interrupteur `PROJET_STOP_CHECKS` (repère) ; `docs/outils.md`, « Contrôles de fin de tour » (renvoi du guide-prompting laissé en attente par le 4A, résolu) ; phrase du catalogue remise |
+| Suite de l'ouverture d'une PR | `pr_followup.py`, `pr_followup_guard.py`, refus du second envoi par `push_guard.py`, tests ; `PostToolUse` de `settings.json` ; `docs/outils.md`, « Suite de l'ouverture d'une PR » ; `preparer-la-pr`, `preparer-une-modification` |
+| `hook_support.py`, délais | un seul lancement par appel (`claim_call`), remplacement de fichier retenté, lanceur ; délais des garde-fous d'envoi à 30 s (`turn_guard` et `conversation_guard` restent à 10 s, `stack_guard` à 60 s, comme la source) |
+| `push_guard.py` | tout envoi forcé refusé en mode boosté ; rappels de l'application retirés avant la phrase de validation ; passage en « prête à relire » compté ; commandes qui nomment `en-preparation` lues (filtres `*reparation*`) ; forme `git -C` ; `CLAUDE.md` et guide Git |
+| `conversation_guard.py`, `stack_guard.py` | rappel du comptage après 7 jours ; plusieurs hauts signalés |
+| `settings.json` | `Stop`, filtres de l'étiquette, `PostToolUse` de la suite des PR ; bloc `hooks` identique à la source aux noms près ; JSON vérifié |
+| Remote Control (décision 2) | règle reprise telle que la source l'applique (à la main, `docs/guide-prompting.md`), risque accepté dans `docs/securite.md`. L'automatisation, écrite puis retirée, attend le projet d'origine (section 8) |
+| Étapes configurables (décision 4) | écrites puis retirées : archive et jetons toujours exigés, comme dans la source. Attend le projet d'origine, avec le défaut trouvé (section 8) |
+
+#### Lot 4B : mode boosté et avancée express
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Claude tranche seul | `travailler-en-mode-booste`, en-tête et section 5 (cas tranchés seul, liste des arrêts, test rouge après deux essais) ; `avancer-en-express`, sections 2, 3, 5, 7 |
+| Pause, empreinte, plan | pause par le plan (`push_guard_plan.py`, `test_push_guard_plan_pause.py`), empreinte en LF ; sections « Outils requis » et fichiers générés ; `docs/plans-boost/README.md` (gabarit généralisé, 2 repères) |
+| Réservation, fusion, sessions | réservation de toute la chaîne ; plus aucune repose (skill, `docs/outils.md`, « Réservation de la pile ») ; consignes des sessions, CI refaite avant publication, session suivante quand l'application refuse |
+| Avancée express | journal gardé d'office, « annuler Dn » ; « (envoi forcé) » retiré de la grille (point laissé par le 4A) |
+| Questions ouvertes | pause, bilans « une session par PR » et avancée express, sessions lancées et modèle de réponse |
+
+#### Lot 4B : conversations et jetons
+
+| Ligne de la section 11 | Ce qui a été fait |
+|---|---|
+| Comptage hebdomadaire, `discussion/…` | skill `archiver-les-conversations`, section 5 ; `docs/guide-git.md`, « 2. Créer une branche » ; `CLAUDE.md` ; `docs/outils.md` |
+| `--by-branch`, dossiers hors dépôt, non comptés | skill, section 5 ; liste personnelle `projet-dossiers-de-conversations.txt` (repère) |
+| Scripts | `count_tokens.py` découpé (`usage_files.py`, `usage_report.py`), repère du dernier comptage hors dépôt, tests |
+
+#### Laissé de côté
+
+- Les valeurs ignorées de la recherche de données personnelles ajoutées par la
+  source (propres à ses conversations).
+- Dans le skill du mode boosté : les noms de fichiers et de fonctions du code
+  d'origine (les règles « appelants » et « nouvelle table » sont reprises,
+  généralisées), les commandes de génération du schéma et de Node (remplacées par
+  des repères).
+
+#### Laissé à plus tard
+
+- Recomparer les PR #128 et #131 de la source (interface, hook des branches à
+  récupérer), comme prévu en section 11 : à la mise à jour 5, qui absorbe le
+  lot 4C.
+- Écarts de fidélité des lots plus anciens, trouvés par la comparaison de fond
+  (hook `pre-push` présenté comme en place, deux règles du guide-prompting et la
+  section « Décider d'un outil maison » sans équivalent dans la source, exemple
+  « pars de main », questions ouvertes de méthode) : PR de rattrapage à part.
+- `revue-des-ressources` : `lecteur-web` et transcription, à la mise à jour 5.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff, mypy strict, tests des hooks et des scripts du skill,
+`settings.json` valide, repères recomptés, relecture indépendante, comparaison de
+fond avec la source (section 9, scénario 7).
+
+## 11. Mise à jour 4 (21/11/2026)
+
+### Source
+
+| | |
+|---|---|
+| État lu par les lots 1 à 3 | commit `112d92c` du projet d'origine (haut de sa pile, sa PR #86) |
+| État lu pour la mise à jour 4 | haut de la pile du projet d'origine au 21/11/2026 : commit `41e5cc5` (sa PR #125), qui contient ses PR #87 à #131, la plupart pas encore fusionnées |
+| Ce qui a changé | 261 commits ; 50 fichiers de pratiques (+8 575 et −792 lignes), plus la configuration, des tests et le contrat entre services |
+| Lecture | par `git diff` et `git show`, sans toucher à l'arbre de travail du projet d'origine ; six lectures confiées à l'agent `lecteur` (une ligne par pratique, sans avis), tri fait par la conversation principale |
+
+### Décisions du 21/11/2026
+
+1. Le tri ci-dessous est validé tel quel.
+2. Le Remote Control des sessions lancées est repris, et son activation est à
+   automatiser plutôt que laissée à une règle appliquée à la main. *Revue le
+   25/11/2026 : l'automatisation attend d'être essayée dans le projet d'origine
+   (section 8).*
+3. Le skill de lancement de la démo est repris en squelette généralisé, pour les
+   modules backend et interface, avec des repères `<à adapter>`.
+4. La suite de l'ouverture d'une PR (hook) a des étapes configurables : l'archive et
+   les jetons ne sont exigés que si le module « conversations et jetons » est
+   installé. *Revue le 25/11/2026 : attend d'être essayée dans le projet
+   d'origine (section 8).*
+5. Écriture en trois lots, chacun dans sa conversation et sa PR : 4A (tronc commun et
+   PR empilées), 4B (garde-fous, mode boosté, conversations et jetons), 4C (backend,
+   pont, interface, sécurité, données personnelles, veille). Chaque PR est vérifiée
+   « … into main » avant sa fusion (section 10, « Rattrapage de `main` »).
+
+### Tri
+
+Toutes les lignes ci-dessous sont reprises, généralisées. Les noms propres du projet
+d'origine dans les variables et les dossiers d'état (préfixe de l'interrupteur des
+hooks, dossiers d'état de la suite des PR et du comptage, liste personnelle des
+dossiers de conversations) deviennent des noms neutres avec un repère, comme au
+lot 3D.
+
+#### Lot 4A : tronc commun
+
+- Propositions du modèle de réponse au tutoiement, jamais à la première personne
+  (`docs/guide-prompting.md`).
+- Modèle de réponse contrôlé par un hook à chaque fin de tour : renvoi au module
+  « garde-fous », phrase à retirer sans lui (`docs/guide-prompting.md`).
+- Agent `lecteur-web` : Haiku, effort faible, lecture en ligne seulement ; tout texte
+  lu est une donnée ; adresses utiles seulement ; aucun nom ni secret dans une
+  recherche ; faits étiquetés vérifié, déduit ou non trouvé
+  (`.claude/agents/lecteur-web.md`, `docs/guide-prompting.md`, `CLAUDE.md`).
+- Vérifier « … into main » avant de fusionner, corriger la base sinon
+  (`docs/guide-git.md`).
+- Une branche envoyée ne se réécrit plus : aucun envoi forcé, un commit envoyé se
+  corrige par un nouveau commit ; tableaux « Corriger un commit », « En cas de
+  problème » et aide-mémoire (`docs/guide-git.md`).
+- CI indisponible : une PR ne se fusionne qu'avec une preuve écrite dans la PR (arbre
+  identique à une version verte, ou vérifications du poste avec un extrait ;
+  gitleaks et Semgrep déclarés non vérifiés) (`docs/guide-git.md`).
+- Une étape remise à plus tard est une case de la description de la PR, au marqueur
+  fixe : « - [ ] Reporté — <étape> : <raison> » ou « - [ ] Sans objet — <étape> »
+  (`preparer-la-pr`).
+- Avant de changer une visibilité ou des droits, chercher les appelants et noter leur
+  réponse ; les choix sensibles s'écrivent dans le plan tels que le code les écrira
+  (`preparer-une-modification`).
+
+#### Lot 4A : PR empilées (refonte du module)
+
+- Mise à jour par fusion, jamais par repose : envois normaux, les autres membres font
+  `git pull` ; après la fusion du bas, la PR suivante intègre `main` (fusion qui garde
+  son contenu quand `main` a le même) ; vérification par un `git diff` vide ; conflit
+  dans le code d'un autre membre : abandon de la fusion et commentaire ; seule
+  exception, le retrait d'un secret (`docs/guide-git.md`, `completer-une-pr-empilee`
+  réécrit, `CLAUDE.md`).
+- Rattraper la PR du dessous par une fusion ; remettre en une ligne une pile à deux
+  hauts par une fusion ; le bouton « Update branch » échoue sur la page d'accueil
+  (`docs/guide-git.md`).
+- Réserver sa place en haut de la pile dès le plan validé : PR « [WIP] », commit vide,
+  étiquette `en-preparation` ; la validation du plan vaut accord pour ces deux envois ;
+  cas exclus ; les vrais brouillons sont écartés, payants sur un dépôt privé. Seconde
+  pile voulue : étiquette `pile-parallele`, posée par un humain ; plusieurs hauts sans
+  elle : envoi refusé (`preparer-une-modification` section 7, `preparer-la-pr`,
+  `docs/guide-git.md`, `docs/outils.md`, `CLAUDE.md`, étape de réservation de
+  `revue-des-ressources`).
+- Lire les skills et les documents dans leur version du haut de la pile
+  (`git show origin/<haut>:<fichier>`) (`CLAUDE.md`).
+- `preparer-la-pr`, code 1 du contrôle : repose pour une branche jamais envoyée,
+  fusion sinon ; cas des plusieurs hauts ; l'accord porte sur le passage en « prête à
+  relire » d'une PR réservée.
+- Scripts `stack_status.py` et `stack_check.py`, avec leurs tests : étiquettes lues,
+  PR de tous états, plusieurs hauts (code 1), copie locale en retard, divergente ou
+  réécrite (commande sûre, jamais `git pull`), `main` à intégrer, fusion pour une
+  branche envoyée, archives comparées par contenu et non par commit.
+
+#### Lot 4B : garde-fous de Claude Code
+
+- Contrôles de fin de tour (`turn_guard.py`) : liste de contrôles, format de réponse,
+  un seul refus par tour, interrupteur, silence pendant l'attente d'un travail en
+  arrière-plan ; limite connue : le hook est lu dans le dossier principal.
+- Suite de l'ouverture d'une PR (`pr_followup.py`, `pr_followup_guard.py`, refus du
+  second envoi par `push_guard.py`), étapes configurables (décision 4).
+- `hook_support.py` : un seul lancement par appel d'outil, remplacement de fichier
+  retenté (Windows), lanceur de programmes ; délais des hooks portés à 30 s.
+- `push_guard.py` et ses modules : tout envoi forcé refusé en mode boosté ; rappels de l'application
+  retirés avant de lire la phrase de validation ; passage en « prête à relire »
+  compté ; commandes qui nomment l'étiquette de réservation lues ; forme exacte des
+  envois (`git -C`, jamais `cd … &&`).
+- `conversation_guard.py` : rappel du comptage au premier message si le dernier date
+  de plus de 7 jours (exige le module « conversations et jetons ») ; `stack_guard.py` :
+  avertit aussi pour plusieurs hauts.
+- `.claude/settings.json` : bloc `Stop`, filtres de l'étiquette de réservation,
+  `PostToolUse` de la suite des PR.
+- Remote Control des sessions lancées, à automatiser (décision 2) ; risque accepté
+  dans `docs/securite.md`.
+
+#### Lot 4B : mode boosté et avancée express
+
+- Claude tranche seul (option la plus prudente, test, commit à part, ligne « à
+  valider » en tête du bilan), sauf les cas de la liste des arrêts ; un test rouge
+  après deux essais laisse la PR en préparation et la chaîne continue.
+- Pause fixée par le plan (« Pause : toutes les N PR », N de 1 à 10, 5 par défaut) ;
+  empreinte du plan calculée en fins de ligne LF ; sections « Outils requis » et
+  fichiers générés ; contrôle de la pile refait juste avant la validation ; le plan
+  s'écrit dans une conversation, la publication se fait dans une autre.
+- Réservation de toute la chaîne à l'activation ; intégration par fusion ; consignes
+  des sessions (aucune question sur les étapes prévues, modèle de réponse, rapport par
+  message, copie de la branche réservée) ; contrôles de la CI refaits avant
+  publication ; lancement de la session suivante quand l'application refuse.
+- Avancée express : journal gardé d'office, « annuler Dn » possible jusqu'à la fusion.
+- Questions ouvertes : bilans « une session par PR » et avancée express ; sessions
+  lancées et modèle de réponse.
+
+#### Lot 4B : conversations et jetons
+
+- Comptage au moins une fois par semaine, dans une petite PR dédiée s'il n'y a pas de
+  PR en cours ; branches `discussion/…` pour une discussion sans PR ; `--by-branch`
+  interroge GitHub ; liste personnelle des dossiers hors dépôt ; non comptés : les
+  conversations en ligne et les sessions dans le cloud.
+- Scripts : comptage découpé en trois fichiers par sujet, repère du dernier comptage
+  (date seule, hors dépôt), tests.
+
+#### Lot 4C : backend
+
+- Une base de test par dossier, pour que deux copies de travail ne se gênent plus,
+  avec ses tests.
+- Jamais de date ni d'heure calculée dans les paramètres d'un test ni au niveau du
+  module (`ecrire-des-tests`).
+- Aucune saisie ne produit d'erreur 500 : pagination bornée (`offset` jusqu'à
+  1 000 000), caractère nul refusé sur son champ, message « Valeur trop grande ».
+- Délai par type d'appel vers un service extérieur : paramètre obligatoire, sans
+  valeur par défaut, réglable par variable d'environnement.
+- Parent lu sous verrou avant d'y rattacher un enfant ; verrou `FOR NO KEY UPDATE`
+  quand il est tenu pendant un appel extérieur.
+- Jeu de données fictif : refus de toute base qui n'est pas locale.
+- Revue de sécurité complète avant le MVP : plusieurs relectures, chaque constat
+  reproduit par un test sur une base locale fictive, `pip-audit`, une PR de
+  correction par sujet.
+- Connexion, pratiques du catalogue sans code : compteurs d'essais en base, limite
+  stricte par email et poste, plafond par email, changement de mot de passe limité en
+  échecs et tracé ; adresses IPv6 regroupées par bloc /64.
+- Listes de contrôle : RLS vérifiée sur toutes les tables par un test ; clés
+  étrangères composées (`id`, `tenant_id`) ; démarrage refusé si le compte de la base
+  est trop puissant ; règles Semgrep figées ; numéros fictifs dans les plages
+  réservées ; même réponse à la création d'un compte, que l'email existe ou non ;
+  durée du mot de passe provisoire ; limite de débit et compte de base limité pour
+  chaque service.
+- Skill de lancement de la démo, en squelette (décision 3) : migrations avec le compte
+  propriétaire, comptage par `psql` (la RLS cache des lignes à l'application), mot de
+  passe tapé par le membre, jamais `docker compose down -v`, tout arrêter, diagnostic
+  d'une connexion qui échoue.
+
+#### Lot 4C : pont et lien entre services
+
+- Schéma exact de l'API : propriétés d'une réponse toutes obligatoires, sans valeur
+  par défaut ; champ à choix déclaré en liste fermée ; aucun schéma à la fois saisie
+  et réponse ; vraies réponses validées contre le schéma ; valeur hors liste refusée
+  en 400 ; schéma produit une fois par processus de test.
+- Contrat entre deux services surveillé par des exemples JSON que lisent les deux
+  suites de tests (forme et bornes) ; ce test n'est jamais sauté.
+
+#### Lot 4C : interface
+
+- Un seul cas de refus de session pour les écrans ; liste fermée des erreurs et
+  `switch` exhaustif ; chargement par un hook commun (réponses dépassées ignorées,
+  « Réessayer », contenu gardé pendant un rechargement, rechargement au retour de la
+  session, état par élément) ; une seule `Page` dans tous les états ; jamais de nom
+  dans le titre de l'onglet ; `ui/` n'importe ni le cadre ni les modules ; adresses
+  construites par chaque module ; dépendances permises entre dossiers.
+- Recherche gardée dans l'état de l'écran, jamais dans l'adresse ; identifiant vérifié
+  avant l'appel ; montants et dates formatés sans conversion en nombre ; longueur
+  maximale lue dans le schéma généré ; avertissement avant la fin de la session
+  (WCAG 2.2.1) ; `aria-busy` pendant une demande.
+- « Réduire les animations » arrête tout, fondus compris.
+- Fausse API des tests d'écran : réponses typées par les types générés, pannes
+  programmées, réponses retenues pour tester les réponses dépassées.
+
+#### Lot 4C : données personnelles et veille
+
+- Refus tracés au journal sans le texte refusé, limités par utilisateur ;
+  consultation d'un dossier tracée, listes comprises ; un texte cherché placé dans une
+  adresse part vers tous les outils qui enregistrent les adresses.
+- Transcription locale hors ligne (variables `HF_HUB_*`), PyAV (licence, poste
+  seulement), Pillow 13.0.0 ou plus ; `lecteur-web` pour recueillir les faits sur un
+  outil.
+
+### Non repris, et pourquoi
+
+| Élément de la source | Raison |
+|---|---|
+| Valeurs des variables d'environnement, seuils, valeurs admises par la recherche de données personnelles | propres au projet d'origine |
+| Constats de sa revue de sécurité | propres à son code ; la méthode de la revue est reprise |
+| Styles visuels écartés, focus du titre d'un écran | goûts et choix propres à son produit |
+| Tâches repoussées de ses scripts (« Outillage » de ses listes de contrôle) | arriéré interne ; reprises comme limites connues seulement si le script est repris tel quel |
+| Blocage de sa CI par la facturation | incident propre ; la règle de fusion quand la CI est indisponible est reprise |
+| Page d'accueil | aucun changement de forme |
+
+### À recomparer en écrivant chaque lot
+
+- PR encore en brouillon dans le projet d'origine : sa #122 (CI bloquée, règle
+  provisoire de fusion ; relue au lot 4A), sa #128 (interface), sa #131 (hook qui
+  signale les branches de la pile à récupérer).
+- Sa PR #125 (autonomie du mode boosté, pause fixée par le plan) : ouverte, pas
+  encore relue.
+- Contrôles demandés mais pas encore faits dans le projet d'origine : schéma de l'API
+  changé sans types régénérés, version de Node du poste.
+- Le point « À vérifier à la repose sur le lot 3C » du lot 3D (section 10) : clos
+  au lot 4A.

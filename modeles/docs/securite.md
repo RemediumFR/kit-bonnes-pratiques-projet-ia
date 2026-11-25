@@ -82,17 +82,32 @@ mieux qu'une protection crue complète.
   le plan gratuit de GitHub ne protège pas `main` sur un dépôt privé. Protections :
   un hook Git `pre-push` sur chaque poste pour les envois des humains ; pour
   Claude, le module « garde-fous de Claude Code » (hook `push_guard.py`,
-  `docs/outils.md`, « Mode boosté »), qui ne voit que les commandes de Claude et,
-  en mode boosté, refuse aussi tout envoi hors des branches du plan validé ; la
-  règle GitHub dès que le plan le permet. Ces hooks protègent des
-  erreurs, pas d'une fraude. <à adapter : ce qui est en place, et depuis quand.>
+  `docs/outils.md`, « Mode boosté »), qui refuse tout envoi vers `main` et toute
+  fusion de PR, ne voit que les commandes de Claude et, en mode boosté, refuse
+  aussi tout envoi hors des branches du plan validé ; la règle GitHub dès que le
+  plan le permet. Le hook exige une forme simple de tout envoi ou ouverture de PR
+  (l'envoi seul, sur une ligne simple) et refuse le reste. Restent ouverts, faute
+  de pouvoir chercher un à un tous les envois dangereux (`docs/outils.md`,
+  « Mode boosté ») :
+  - un texte exécuté par un autre programme (`bash -c "…"`, `eval '…'`, script) ;
+  - `git` ou `push` écrit autrement (alias, variable) ;
+  - un réglage de Git posé hors de la commande (`git config`, `export`,
+    `.git/config`) ;
+  - `gh api` qui déplace `main` sans les mots `push`, `merge` ou ` pr ` ;
+  - en PowerShell 5.1, un envoi ou une fusion cachés par un `"` entre
+    apostrophes (`gh pr 'mer"ge' 12`).
+
+  Ces hooks protègent des erreurs, pas d'une fraude. <à adapter : ce qui est en
+  place, et depuis quand.>
 - **Données client** : la règle « aucune donnée client dans une conversation avec une
   IA » (`CLAUDE.md`) protège aussi les archives de conversations.
 - **Hooks de Claude Code et environnement Python d'un dossier parent** (module
   « garde-fous de Claude Code », risque accepté dans le projet d'origine). Les
-  hooks `conversation_guard.py`, `push_guard.py` et `stack_guard.py`
-  (`docs/outils.md`) sont lancés par `uv run --no-project`, avant chaque message,
-  avant les commandes d'envoi ou au démarrage de chaque session. Cette commande prend un environnement Python (`.venv`) trouvé dans le
+  hooks `conversation_guard.py`, `stack_guard.py`, `turn_guard.py`,
+  `push_guard.py` et `pr_followup_guard.py` (`docs/outils.md`) sont lancés par
+  `uv run --no-project`, avant chaque message, au démarrage de chaque session, à
+  chaque fin de tour ou avant les commandes d'envoi. Cette commande prend un
+  environnement Python (`.venv`) trouvé dans le
   dossier courant ou dans un dossier parent, et l'option `-I` de Python n'empêche
   pas ses fichiers `.pth` de s'exécuter. Sous Windows, tout compte du poste peut
   créer `C:\.venv` : sur un poste partagé, un autre compte pourrait ainsi faire
@@ -101,6 +116,14 @@ mieux qu'une protection crue complète.
   message. Décision du projet d'origine : ne pas l'ajouter, ses postes étant
   personnels. À revoir si un poste devient partagé ; vérification simple : aucun
   dossier `.venv` dans les parents du dépôt (`C:\`, `C:\Users\<compte>\`…).
+- **Remote Control des sessions lancées** (risque accepté dans le projet
+  d'origine). Une session lancée par une conversation qui a le Remote Control le
+  reçoit aussi (`docs/guide-prompting.md`, « Le Remote Control suit les sessions
+  lancées ») : elle est reliée au même compte claude.ai que la conversation de
+  départ, et rien d'autre n'est exposé. Chaque activation passe par l'approbation
+  du membre dans l'application, sauf si le membre a autorisé l'outil dans ses
+  réglages personnels : Claude peut alors allumer ou éteindre le Remote Control
+  de toute session du membre sans le lui demander.
 
 ## Incidents clos
 

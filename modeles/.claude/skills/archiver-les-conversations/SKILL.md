@@ -1,6 +1,6 @@
 ---
 name: archiver-les-conversations
-description: À suivre pour archiver dans le dépôt les conversations d'un membre avec Claude Code (version lisible), à l'ouverture de chaque PR pour les membres qui l'ont choisi, ou à leur demande. Aussi pour lire une conversation archivée quand un membre veut vérifier l'origine d'une décision, et pour compter, à l'ouverture de chaque PR et pour tous les membres, les jetons Claude Code utilisés pour le dépôt.
+description: À suivre pour archiver dans le dépôt les conversations d'un membre avec Claude Code (version lisible), à l'ouverture de chaque PR pour les membres qui l'ont choisi, ou à leur demande. Aussi pour lire une conversation archivée quand un membre veut vérifier l'origine d'une décision, et pour compter, à l'ouverture de chaque PR, au moins une fois par semaine et pour tous les membres, les jetons Claude Code utilisés pour le dépôt.
 ---
 
 # Archiver les conversations avec Claude Code
@@ -56,7 +56,10 @@ les réécrirait en arrière, avec des conflits à la fusion (par exemple une br
 partie de `main` tant que la pile n'y est pas fusionnée). Avant toute écriture, les
 deux scripts demandent donc à GitHub (`gh pr list`) les PR ouvertes, et
 **refusent** si l'une d'elles a des commits sur `docs/archives/conversations/` ou
-`docs/consommation-ia/` absents de la branche ouverte (`stack_check.py`). Le
+`docs/consommation-ia/` absents de la branche ouverte (`stack_check.py`), sauf si
+leur contenu y est déjà : même fichier, même contenu, dans la branche ou dans son
+historique. Une fusion « Squash and merge » puis la reposition des PR du dessus
+recopient en effet des archives déjà présentes dans des commits nouveaux. Le
 message nomme ces PR : archiver sur une branche qui les contient, en pratique celle
 du haut de la pile (la PR qui ne sert de base à aucune autre). Sans réponse de
 GitHub (`gh` absent ou non connecté), refus aussi, avec ce qu'il faut faire ; un
@@ -183,6 +186,14 @@ Code utilisés pour ce dépôt sur le poste sont comptés et enregistrés dans
 `docs/consommation-ia/<prénom>.csv`. Décision et raisons : `docs/outils.md`,
 « Comptage des jetons Claude Code ».
 
+**Au moins une fois par semaine**, même sans PR à ouvrir : dans la PR en cours, ou
+dans une petite PR dédiée `docs: compte les jetons de <Prénom>` en haut de la pile
+(mêmes contrôle de la pile et accord d'envoi que toute PR, skill `preparer-la-pr`).
+Au premier message d'une conversation, le hook `conversation_guard.py` rappelle le
+comptage quand le dernier comptage complet du poste a plus de 7 jours, ou quand
+rien n'a jamais été compté. Claude le propose alors au membre, sans rien lancer
+sans son accord.
+
 Depuis la racine du dépôt, ou d'une copie de travail :
 
 ```bash
@@ -212,19 +223,48 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
 - Vue d'ensemble de l'équipe (totaux par membre et par mois), sans rien écrire :
   `--summary` à la place de `--member`.
 - Coût par branche, donc par PR, tous membres, sans rien écrire : `--by-branch` à la
-  place de `--member`. Le numéro de la PR de chaque branche :
-  `gh pr list --state all --json number,headRefName`. Regroupés à l'affichage :
-  « hors PR » (`HEAD`, copies de travail `claude/...`) et « branche inconnue »
-  (lignes écrites par une version du script antérieure à la répartition par
+  place de `--member`. Le script demande à GitHub (`gh`) toutes les PR (ouvertes,
+  fusionnées, fermées) : une branche qui a une PR garde son nom, toute autre va
+  sous « hors PR », avec une ligne par branche en dessous. Sans réponse de GitHub,
+  la première ligne le dit, et seuls `HEAD`, les copies de travail `claude/...` et
+  les dossiers hors dépôt vont sous « hors PR » : relancer une fois GitHub joignable
+  avant de citer un chiffre. Le numéro de la PR de chaque branche :
+  `gh pr list --state all --json number,headRefName`. « Branche inconnue » : lignes
+  écrites par une version du script antérieure à la répartition par
   branche, réécrites au format actuel au comptage suivant ; celles d'une
   conversation absente du poste le restent).
 - Copie de travail de Claude Code : aucune PR ne part d'une branche `claude/...`.
   Dès le début de la tâche, renommer la branche au nom de la future PR
-  (`git branch -m feat/...`), pour que son coût soit compté sur cette PR.
+  (`git branch -m feat/...`), pour que son coût soit compté sur cette PR. Une
+  discussion qui ne donnera pas de PR : `git branch -m discussion/...`
+  (`docs/guide-git.md`, « Créer une branche »), pour que son coût apparaisse sous
+  son nom dans « hors PR ».
+- Dossiers hors dépôt : pour compter des conversations sur le projet tenues hors du
+  dossier du dépôt, le membre liste leurs dossiers dans
+  `~/.claude/projet-dossiers-de-conversations.txt` (nom fixé dans `count_tokens.py`),
+  sur son poste et hors du dépôt : un dossier par ligne, `#` pour un commentaire ;
+  un nom sans chemin désigne un dossier de `~/.claude/projects`. Le comptage la lit
+  d'office (pas avec `--source`, pas l'export) ; un dossier introuvable est signalé
+  et le comptage continue. Leurs requêtes sont écrites avec « (hors dépôt) » à la
+  place de la branche : ni branche d'un autre projet ni chemin n'entrent dans le
+  dépôt. Une conversation de ces dossiers sans identifiant reconnaissable fait
+  refuser le comptage. Dans la réponse au membre, ne pas recopier ces chemins :
+  dire « N dossier(s) hors dépôt » (les réponses entrent dans l'archive) ; à
+  défaut, ajouter leur nom à la liste des mots à masquer (section 3).
+- Non comptées, et sans estimation : les conversations en ligne (claude.ai) et les
+  sessions dans le cloud. Toute discussion sur le projet passe donc par Claude Code,
+  dans le dossier du dépôt.
+- Chaque comptage complet (sans `--source`) note sur le poste, hors du dépôt, sa
+  date et rien d'autre (`~/.cache/projet-comptage-jetons/dernier-comptage.json`,
+  nom fixé dans `count_tokens.py`) : le rappel hebdomadaire repart de là.
 - Branches empilées : après la mise à jour d'une branche, relancer le comptage
   plutôt que de résoudre à la main un conflit dans le fichier.
 - Prérequis : réglage `cleanupPeriodDays` dans `~/.claude/settings.json`, pour que
   les conversations restent sur le poste (`docs/outils.md`).
+- Trois fichiers, un par sujet : `count_tokens.py` compte et écrit,
+  `usage_report.py` affiche `--summary` et `--by-branch`, `usage_files.py` fixe le
+  format des fichiers de comptage. Seul `count_tokens.py` se lance ; `--dir` change
+  le dossier des comptages, `--source` (répétable) celui des conversations.
 - Audit ponctuel des jetons (où part le coût, quels leviers) : méthode dans
   `docs/consommation-ia/modele-audit.md`.
 

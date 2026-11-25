@@ -34,6 +34,18 @@
             "type": "command",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\" || exit 1",
             "shell": "bash",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/turn_guard.py\" || exit 1",
+            "shell": "bash",
             "timeout": 10
           }
         ]
@@ -48,7 +60,7 @@
             "if": "Bash(*push*)",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -56,7 +68,7 @@
             "if": "Bash(*erge*)",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -64,7 +76,15 @@
             "if": "Bash(* pr *)",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(*reparation*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 30,
             "onFailure": "block"
           }
         ]
@@ -77,7 +97,7 @@
             "if": "PowerShell(*push*)",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -85,7 +105,7 @@
             "if": "PowerShell(*erge*)",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block"
           },
           {
@@ -93,7 +113,15 @@
             "if": "PowerShell(* pr *)",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*reparation*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
+            "shell": "bash",
+            "timeout": 30,
             "onFailure": "block"
           }
         ]
@@ -105,8 +133,73 @@
             "type": "command",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/push_guard.py\"",
             "shell": "bash",
-            "timeout": 10,
+            "timeout": 30,
             "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*pr create*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(*pr new*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(*pr edit*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "PowerShell(*pr create*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*pr new*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(*pr edit*)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Monitor|mcp__terminal__run_in_terminal|mcp__ccd_session_mgmt__set_session_title",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 30
           }
         ]
       }

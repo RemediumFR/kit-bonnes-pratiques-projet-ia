@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+import conversation_folders
 import count_tokens as ct
 import pytest
+import stack_check
+import usage_files
+import usage_report
+from conftest import FakeGitHub, any_pull
 
 MEMBER = "Camille"
 SESSION = "11111111-aaaa-4aaa-8aaa-111111111111"
@@ -38,6 +45,49 @@ class Workspace:
     @property
     def member_file(self) -> Path:
         return self.docs / "camille.csv"
+
+
+@dataclass
+class Home:
+    """Le dossier personnel fictif du membre, et ce que le comptage y lit ou y
+    écrit hors du dépôt."""
+
+    path: Path
+
+    @property
+    def repository_folder(self) -> Path:
+        """Dossier où Claude Code range les conversations de ce dépôt."""
+        main_root = conversation_folders.worktree_roots(
+            Path(ct.__file__).resolve().parent
+        )[0]
+        name = re.sub(r"[^A-Za-z0-9]", "-", str(main_root))
+        return self.path / ".claude" / "projects" / name
+
+    @property
+    def personal_list(self) -> Path:
+        """Liste personnelle des dossiers de conversations hors dépôt."""
+        return self.path / ".claude" / "projet-dossiers-de-conversations.txt"
+
+    @property
+    def marker(self) -> Path:
+        """Repère du dernier comptage, lu par le rappel (conversation_guard.py)."""
+        return self.path / ".cache" / "projet-comptage-jetons" / "dernier-comptage.json"
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Home:
+    """Aucun test ne lit ni n'écrit dans le vrai dossier personnel."""
+    path = tmp_path / "maison"
+    path.mkdir()
+    monkeypatch.setenv("HOME", str(path))
+    monkeypatch.setenv("USERPROFILE", str(path))
+    return Home(path)
+
+
+@pytest.fixture(autouse=True)
+def pull_requests(fake_gh: FakeGitHub) -> None:
+    """Les deux branches d'exemple ont une PR ; toute autre branche n'en a pas."""
+    fake_gh.all_pulls([any_pull(1, BRANCH), any_pull(2, OTHER_BRANCH, "MERGED")])
 
 
 @pytest.fixture
@@ -253,7 +303,7 @@ def test_every_token_type_has_its_own_price(ws: Workspace) -> None:
 
     assert run(ws) == 0
     row = only_row(ws)
-    assert [row[c] for c in ct.PRICE_COLUMNS] == ["4", "5", "8", "0.20", "20"]
+    assert [row[c] for c in usage_files.PRICE_COLUMNS] == ["4", "5", "8", "0.20", "20"]
     # 4 + 5 + 8 + 0,20 + 20
     assert row["cout_usd"] == "37.200000"
 
@@ -573,20 +623,44 @@ def test_summary_adds_up_members_and_months(
 MILLION = 1_000_000
 
 
-def branch_costs(
-    ws: Workspace, capsys: pytest.CaptureFixture[str]
-) -> tuple[dict[str, str], str]:
-    """Coût de chaque branche affiché par --by-branch, et le total affiché."""
+@dataclass
+class BranchReport:
+    """Ce qu'affiche --by-branch."""
+
+    # Coût de chaque ligne principale : une branche qui a une PR, ou un
+    # regroupement (« hors PR », « branche inconnue »).
+    costs: dict[str, str]
+    # Détail de « hors PR » : coût de chaque branche sans PR.
+    outside: dict[str, str]
+    total: str
+    # Lignes affichées avant le tableau (GitHub n'a pas répondu...).
+    notices: list[str]
+
+
+def branch_report(ws: Workspace, capsys: pytest.CaptureFixture[str]) -> BranchReport:
     capsys.readouterr()
     assert ct.main(["--by-branch", "--dir", str(ws.docs)]) == 0
     lines = capsys.readouterr().out.splitlines()
-    # « <branche> : <requêtes> ; <jetons> ; <coût> $ » ; le libellé d'un
-    # regroupement peut lui-même contenir « : », d'où le découpage par la droite.
-    costs = {
-        line.strip().rsplit(" : ", 1)[0]: line.rsplit(" ; ", 1)[1].removesuffix(" $")
-        for line in lines[1:-1]
-    }
-    return costs, lines[-1].rsplit(" : ", 1)[1].removesuffix(" $")
+    start = next(i for i, line in enumerate(lines) if line.startswith("Par branche"))
+    report = BranchReport({}, {}, "", lines[:start])
+    for line in lines[start + 1 : -1]:
+        # « <branche> : <requêtes> ; <jetons> ; <coût> $ » ; le libellé d'un
+        # regroupement peut lui-même contenir « : », d'où le découpage par la
+        # droite. Le détail de « hors PR » est en retrait sous sa ligne.
+        name = line.strip().rsplit(" : ", 1)[0]
+        cost = line.rsplit(" ; ", 1)[1].removesuffix(" $")
+        indent = len(line) - len(line.lstrip())
+        (report.costs if indent == 2 else report.outside)[name] = cost
+    report.total = lines[-1].rsplit(" : ", 1)[1].removesuffix(" $")
+    return report
+
+
+def branch_costs(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> tuple[dict[str, str], str]:
+    """Coût de chaque ligne principale affichée par --by-branch, et le total."""
+    report = branch_report(ws, capsys)
+    return report.costs, report.total
 
 
 def test_request_written_several_times_counts_once_on_its_branch(
@@ -707,7 +781,7 @@ def test_head_and_worktree_branches_are_outside_prs(
         BRANCH,
     }
     costs, _ = branch_costs(ws, capsys)
-    assert costs == {ct.OUTSIDE_PR: "8.00", BRANCH: "4.00"}
+    assert costs == {usage_report.OUTSIDE_PR: "8.00", BRANCH: "4.00"}
 
 
 def test_missing_branch_is_unknown(
@@ -722,7 +796,7 @@ def test_missing_branch_is_unknown(
     assert run(ws) == 0
     assert only_row(ws)["branche"] == ""
     costs, _ = branch_costs(ws, capsys)
-    assert costs == {ct.UNKNOWN_BRANCH: "4.00"}
+    assert costs == {usage_report.UNKNOWN_BRANCH: "4.00"}
 
 
 @pytest.mark.parametrize("branch", [12, ["feat/a"], {"nom": "feat/a"}])
@@ -749,7 +823,7 @@ def test_file_without_branch_column_is_read_and_rewritten(
     del old_row["branche"]
     with ws.member_file.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
-            handle, fieldnames=ct.LEGACY_USAGE_COLUMNS, lineterminator="\n"
+            handle, fieldnames=usage_files.LEGACY_USAGE_COLUMNS, lineterminator="\n"
         )
         writer.writeheader()
         writer.writerow(old_row)
@@ -764,12 +838,441 @@ def test_file_without_branch_column_is_read_and_rewritten(
     assert run(ws) == 0
 
     with ws.member_file.open(encoding="utf-8", newline="") as handle:
-        assert csv.DictReader(handle).fieldnames == ct.USAGE_COLUMNS
+        assert csv.DictReader(handle).fieldnames == usage_files.USAGE_COLUMNS
     rows = {r["session"]: r for r in read_rows(ws.member_file)}
     assert rows[OTHER_SESSION] == {**old_row, "branche": ""}
     assert rows[SESSION]["branche"] == BRANCH
     # Les deux formats se lisent ensemble.
     costs, total = branch_costs(ws, capsys)
-    assert costs == {ct.UNKNOWN_BRANCH: "8.00", BRANCH: "4.00"}
+    assert costs == {usage_report.UNKNOWN_BRANCH: "8.00", BRANCH: "4.00"}
     assert ct.main(["--summary", "--dir", str(ws.docs)]) == 0
     assert f"tous membres : {total} $" in capsys.readouterr().out
+
+
+# --- Rubrique « hors PR » d'après GitHub ----------------------------
+
+NO_PR_BRANCH = "discussion/idee"
+
+
+def one_request_per_branch(ws: Workspace, branches: list[str]) -> None:
+    """Une requête d'un million de jetons d'entrée (4 $) sur chaque branche."""
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [
+            response(f"msg-{number}", branch=branch, tokens=usage(input=MILLION))
+            for number, branch in enumerate(branches)
+        ],
+    )
+    assert run(ws) == 0
+
+
+def test_branch_without_pull_request_is_outside_prs_with_its_detail(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # `main` n'a pas de PR non plus : rien n'y est jamais commité (`CLAUDE.md`).
+    one_request_per_branch(
+        ws, [BRANCH, NO_PR_BRANCH, "main", "HEAD", "claude/copie-a1b2c3"]
+    )
+
+    report = branch_report(ws, capsys)
+    assert report.notices == []
+    assert report.costs == {BRANCH: "4.00", usage_report.OUTSIDE_PR: "16.00"}
+    assert report.outside == {
+        NO_PR_BRANCH: "4.00",
+        "main": "4.00",
+        "HEAD": "4.00",
+        "claude/copie-a1b2c3": "4.00",
+    }
+    assert report.total == "20.00"
+    # Le fichier garde le nom brut de chaque branche.
+    assert NO_PR_BRANCH in {r["branche"] for r in read_rows(ws.member_file)}
+
+
+@pytest.mark.parametrize("state", ["OPEN", "MERGED", "CLOSED"])
+def test_branch_with_a_pull_request_keeps_its_name(
+    ws: Workspace,
+    capsys: pytest.CaptureFixture[str],
+    fake_gh: FakeGitHub,
+    state: str,
+) -> None:
+    fake_gh.all_pulls([any_pull(7, "fix/exemple", state)])
+    one_request_per_branch(ws, ["fix/exemple", BRANCH])
+
+    report = branch_report(ws, capsys)
+    # BRANCH n'a plus de PR dans cette réponse de GitHub.
+    assert report.costs == {"fix/exemple": "4.00", usage_report.OUTSIDE_PR: "4.00"}
+    assert report.outside == {BRANCH: "4.00"}
+
+
+def test_detail_adds_up_to_outside_prs_and_total_is_unchanged(
+    ws: Workspace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_jsonl(
+        ws.conversations / f"{SESSION}.jsonl",
+        [
+            response("msg-1", tokens=usage(input=123_457, read=77_777)),
+            response("msg-2", branch=NO_PR_BRANCH, tokens=usage(w1h=55_555)),
+            response("msg-3", branch="HEAD", tokens=usage(output=3_333)),
+            response("msg-4", branch="main", tokens=usage(input=999_999)),
+            response("msg-5", branch=None, tokens=usage(input=1)),
+        ],
+    )
+    assert run(ws) == 0
+
+    report = branch_report(ws, capsys)
+    cents = Decimal("0.01")
+    in_file = sum(
+        (Decimal(r["cout_usd"]) for r in read_rows(ws.member_file)), Decimal(0)
+    )
+    assert Decimal(report.total) == in_file.quantize(cents)
+    outside = {
+        r["branche"]: Decimal(r["cout_usd"])
+        for r in read_rows(ws.member_file)
+        if r["branche"] in {NO_PR_BRANCH, "HEAD", "main"}
+    }
+    assert set(report.outside) == set(outside)
+    assert Decimal(report.costs[usage_report.OUTSIDE_PR]) == sum(
+        outside.values(), Decimal(0)
+    ).quantize(cents)
+
+
+@pytest.mark.parametrize(
+    "problem",
+    ["erreur", "illisible", "pas une liste", "pas une PR", "sans branche", "tronquée"],
+)
+def test_without_github_the_report_says_so_and_keeps_the_old_grouping(
+    ws: Workspace,
+    capsys: pytest.CaptureFixture[str],
+    fake_gh: FakeGitHub,
+    problem: str,
+) -> None:
+    one_request_per_branch(ws, [BRANCH, NO_PR_BRANCH, "HEAD", "claude/copie-a1b2c3"])
+    if problem == "erreur":
+        fake_gh.fail("authentication required")
+    elif problem == "illisible":
+        fake_gh.all_reply_file.write_text("{pas du json", encoding="utf-8")
+    elif problem == "pas une liste":
+        fake_gh.all_reply_file.write_text('{"headRefName": 12}', encoding="utf-8")
+    elif problem == "pas une PR":
+        fake_gh.all_reply_file.write_text("[12]", encoding="utf-8")
+    elif problem == "sans branche":
+        # Une PR sans nom de branche ne devient pas une branche « None ».
+        fake_gh.all_pulls([any_pull(1, BRANCH), {"number": 2, "headRefName": None}])
+    else:
+        # Autant de PR que la limite demandée : la liste est peut-être coupée.
+        fake_gh.all_pulls(
+            [any_pull(n, f"feat/{n}") for n in range(stack_check.MAX_PULL_REQUESTS)]
+        )
+
+    report = branch_report(ws, capsys)
+    assert len(report.notices) == 1
+    assert "GitHub" in report.notices[0]
+    # Sans la liste des PR, une branche ordinaire garde son nom, avec ou sans PR.
+    assert report.costs == {
+        BRANCH: "4.00",
+        NO_PR_BRANCH: "4.00",
+        usage_report.OUTSIDE_PR: "8.00",
+    }
+    assert report.outside == {"HEAD": "4.00", "claude/copie-a1b2c3": "4.00"}
+    assert report.total == "16.00"
+
+
+def test_by_branch_asks_github_for_every_pull_request(
+    ws: Workspace, capsys: pytest.CaptureFixture[str], fake_gh: FakeGitHub
+) -> None:
+    # `gh pr list` ne rend par défaut que les PR ouvertes, et 30 au plus.
+    one_request_per_branch(ws, [BRANCH])
+    before = len(fake_gh.calls())
+
+    branch_report(ws, capsys)
+    (call,) = fake_gh.calls()[before:]
+    arguments = call.split()
+    assert arguments[arguments.index("--state") + 1] == "all"
+    assert int(arguments[arguments.index("--limit") + 1]) >= 1000
+
+
+# --- Dossiers de conversations hors dépôt (liste personnelle) --------------------
+
+ELSEWHERE_BRANCH = "client/nom-de-branche-d-un-autre-projet"
+
+
+def run_default(ws: Workspace) -> int:
+    """Comptage ordinaire : dossiers du dépôt et liste personnelle, sans --source."""
+    return ct.main(["--member", MEMBER, "--dir", str(ws.docs)])
+
+
+@pytest.fixture
+def elsewhere(tmp_path: Path, home: Home) -> Path:
+    """Dossier de conversations d'un autre projet, avec une conversation ; le
+    dossier du dépôt en a une aussi."""
+    write_jsonl(
+        home.repository_folder / f"{SESSION}.jsonl",
+        [response("msg-1", tokens=usage(input=MILLION))],
+    )
+    folder = tmp_path / "ailleurs" / "C--Projets-autre-projet"
+    write_jsonl(
+        folder / f"{OTHER_SESSION}.jsonl",
+        [
+            response(
+                "msg-2",
+                session=OTHER_SESSION,
+                branch=ELSEWHERE_BRANCH,
+                tokens=usage(input=MILLION),
+                text="Texte privé d'un autre projet.",
+            )
+        ],
+    )
+    return folder
+
+
+def branches_by_session(ws: Workspace) -> dict[str, str]:
+    return {r["session"]: r["branche"] for r in read_rows(ws.member_file)}
+
+
+def test_personal_folder_is_counted_outside_the_repository(
+    ws: Workspace, home: Home, elsewhere: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home.personal_list.write_text(f"{elsewhere}\n", encoding="utf-8")
+
+    assert run_default(ws) == 0
+    out = capsys.readouterr().out
+    assert str(elsewhere) in out
+    assert str(home.repository_folder) in out
+    assert branches_by_session(ws) == {
+        SESSION: BRANCH,
+        OTHER_SESSION: usage_files.OUTSIDE_REPOSITORY,
+    }
+    # Rien de l'autre projet n'entre dans le dépôt : ni le nom de sa branche, ni
+    # le chemin ou le nom de son dossier, ni son contenu.
+    written = ws.member_file.read_text(encoding="utf-8")
+    for private in (ELSEWHERE_BRANCH, "client/", "autre-projet", "ailleurs", "privé"):
+        assert private not in written
+    report = branch_report(ws, capsys)
+    assert report.costs == {BRANCH: "4.00", usage_report.OUTSIDE_PR: "4.00"}
+    assert report.outside == {usage_files.OUTSIDE_REPOSITORY: "4.00"}
+
+
+def test_missing_folder_of_the_personal_list_is_reported(
+    ws: Workspace,
+    home: Home,
+    elsewhere: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    missing = tmp_path / "ailleurs" / "disparu"
+    a_file = tmp_path / "ailleurs" / "fichier.txt"
+    a_file.write_text("pas un dossier", encoding="utf-8")
+    home.personal_list.write_text(
+        f"{missing}\n{a_file}\n{elsewhere}\n", encoding="utf-8"
+    )
+
+    assert run_default(ws) == 0
+    out = capsys.readouterr().out
+    assert "introuvable" in out
+    assert str(missing) in out
+    assert str(a_file) in out
+    # Le comptage continue avec les dossiers présents.
+    assert set(branches_by_session(ws)) == {SESSION, OTHER_SESSION}
+
+
+def test_without_personal_list_only_the_repository_is_counted(
+    ws: Workspace, home: Home, elsewhere: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert not home.personal_list.exists()
+
+    assert run_default(ws) == 0
+    out = capsys.readouterr().out
+    assert branches_by_session(ws) == {SESSION: BRANCH}
+    assert str(elsewhere) not in out
+    assert "introuvable" not in out
+
+
+def test_personal_list_ignores_comments_blank_lines_and_duplicates(
+    ws: Workspace, home: Home, elsewhere: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Le dossier du dépôt, cité par erreur dans la liste, reste un dossier du
+    # dépôt : ses branches gardent leur nom.
+    home.personal_list.write_text(
+        "# Mes autres dossiers\n"
+        "\n"
+        f"  {elsewhere}  \n"
+        f"{elsewhere}\n"
+        f"{home.repository_folder}\n",
+        encoding="utf-8",
+    )
+
+    assert run_default(ws) == 0
+    out = capsys.readouterr().out
+    assert out.count(str(elsewhere)) == 1
+    assert out.count(str(home.repository_folder)) == 1
+    assert branches_by_session(ws) == {
+        SESSION: BRANCH,
+        OTHER_SESSION: usage_files.OUTSIDE_REPOSITORY,
+    }
+    rows = read_rows(ws.member_file)
+    assert [r["requetes"] for r in rows] == ["1", "1"]
+
+
+def test_folder_name_alone_is_looked_up_among_claude_code_folders(
+    ws: Workspace, home: Home, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Un nom sans chemin désigne un dossier de ~/.claude/projects.
+    write_jsonl(
+        home.repository_folder / f"{SESSION}.jsonl",
+        [response("msg-1", tokens=usage(input=MILLION))],
+    )
+    write_jsonl(
+        home.path / ".claude" / "projects" / "C--Projets-voisin" / "autre.jsonl",
+        [response("msg-2", session=OTHER_SESSION, branch=ELSEWHERE_BRANCH)],
+    )
+    home.personal_list.write_text("C--Projets-voisin\n", encoding="utf-8")
+
+    assert run_default(ws) == 0
+    assert branches_by_session(ws) == {
+        SESSION: BRANCH,
+        OTHER_SESSION: usage_files.OUTSIDE_REPOSITORY,
+    }
+
+
+def test_source_option_does_not_read_the_personal_list(
+    ws: Workspace, home: Home, elsewhere: Path
+) -> None:
+    home.personal_list.write_text(f"{elsewhere}\n", encoding="utf-8")
+    write_jsonl(ws.conversations / f"{SESSION}.jsonl", [response("msg-1")])
+
+    assert run(ws) == 0
+    assert branches_by_session(ws) == {SESSION: BRANCH}
+
+
+# --- Repère du dernier comptage, lu par le rappel ---------------------------------
+
+
+def test_full_count_leaves_a_marker_for_the_reminder(
+    ws: Workspace, home: Home, elsewhere: Path
+) -> None:
+    home.personal_list.write_text(f"{elsewhere}\n", encoding="utf-8")
+    before = datetime.now(UTC)
+
+    assert run_default(ws) == 0
+    marker = json.loads(home.marker.read_text(encoding="utf-8"))
+    counted_at = datetime.fromisoformat(marker["counted_at"])
+    assert counted_at.tzinfo is not None
+    assert timedelta(0) <= counted_at - before < timedelta(minutes=5)
+    # Le repère reste hors du dépôt, et ne contient que cette date : aucun
+    # dossier, même ceux de la liste personnelle.
+    assert set(marker) == {"counted_at"}
+    assert not list(ws.docs.glob("*.json"))
+
+
+def test_partial_or_failed_count_leaves_no_marker(
+    ws: Workspace, home: Home, elsewhere: Path
+) -> None:
+    # Un seul dossier compté (--source) : ce n'est pas un comptage complet.
+    write_jsonl(ws.conversations / f"{SESSION}.jsonl", [response("msg-1")])
+    assert run(ws) == 0
+    assert not home.marker.exists()
+
+    # Comptage refusé (modèle sans tarif) : rien n'a été compté.
+    write_jsonl(
+        home.repository_folder / "inconnu.jsonl",
+        [response("msg-9", model="modele-sans-tarif")],
+    )
+    assert run_default(ws) == 1
+    assert not home.marker.exists()
+
+
+def test_marker_that_cannot_be_written_does_not_fail_the_count(
+    ws: Workspace, home: Home, elsewhere: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Un fichier occupe la place du dossier du repère.
+    home.marker.parent.parent.mkdir(parents=True)
+    home.marker.parent.write_text("occupé", encoding="utf-8")
+
+    assert run_default(ws) == 0
+    assert branches_by_session(ws) == {SESSION: BRANCH}
+    assert "Repère" in capsys.readouterr().out
+
+
+def test_marker_never_writes_a_temporary_file_placed_in_advance(
+    ws: Workspace, home: Home, elsewhere: Path
+) -> None:
+    # Revue de sécurité de la PR : un fichier posé d'avance sous un
+    # nom de fichier temporaire deviné n'est ni écrit ni renommé (même règle que
+    # le hook, hook_support.write_state).
+    home.marker.parent.mkdir(parents=True)
+    placed = home.marker.with_suffix(".tmp")
+    placed.write_text("ne pas toucher", encoding="utf-8")
+
+    assert run_default(ws) == 0
+    assert placed.read_text(encoding="utf-8") == "ne pas toucher"
+    marker = json.loads(home.marker.read_text(encoding="utf-8"))
+    assert set(marker) == {"counted_at"}
+    # Aucun autre fichier temporaire n'est laissé derrière.
+    assert sorted(p.name for p in home.marker.parent.iterdir()) == sorted(
+        [home.marker.name, placed.name]
+    )
+
+
+# Revue de sécurité de la PR : dans un dossier hors dépôt, la
+# colonne « session » ne prend jamais un nom de dossier ou de fichier de l'autre
+# projet. Une conversation sans identifiant reconnaissable fait refuser le
+# comptage, sans rien écrire.
+TELLING_NAME = "projet-confidentiel-reunion"
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["sans identifiant, sous un dossier au nom parlant", "identifiant en texte libre"],
+)
+def test_outside_session_that_is_not_an_identifier_is_refused(
+    ws: Workspace,
+    home: Home,
+    elsewhere: Path,
+    capsys: pytest.CaptureFixture[str],
+    case: str,
+) -> None:
+    home.personal_list.write_text(f"{elsewhere}\n", encoding="utf-8")
+    assert run_default(ws) == 0
+    before = ws.member_file.read_bytes()
+    marker_before = home.marker.read_bytes()
+    capsys.readouterr()
+
+    if case.startswith("sans identifiant"):
+        write_jsonl(
+            elsewhere / TELLING_NAME / "notes.jsonl",
+            [response("msg-3", session=None, tokens=usage(input=MILLION))],
+        )
+    else:
+        write_jsonl(
+            elsewhere / "conversation.jsonl",
+            [
+                response(
+                    "msg-3",
+                    session=f"{TELLING_NAME} : notes",
+                    tokens=usage(input=MILLION),
+                )
+            ],
+        )
+
+    assert run_default(ws) == 1
+    captured = capsys.readouterr()
+    assert ws.member_file.read_bytes() == before
+    assert home.marker.read_bytes() == marker_before
+    # Le nom n'apparaît ni dans le fichier du membre, ni dans le message d'erreur.
+    assert TELLING_NAME not in ws.member_file.read_text(encoding="utf-8")
+    assert TELLING_NAME not in captured.err
+    assert "liste personnelle" in captured.err
+
+
+def test_repository_session_taken_from_the_file_name_is_unchanged(
+    ws: Workspace, home: Home
+) -> None:
+    # Dans un dossier du dépôt, une ligne sans identifiant garde le nom de son
+    # fichier, comme avant (comportement existant).
+    write_jsonl(
+        home.repository_folder / f"{OTHER_SESSION}.jsonl",
+        [response("msg-1", session=None, tokens=usage(input=MILLION))],
+    )
+
+    assert run_default(ws) == 0
+    assert branches_by_session(ws) == {OTHER_SESSION: BRANCH}

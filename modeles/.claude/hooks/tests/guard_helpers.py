@@ -87,6 +87,8 @@ class Workspace:
         else:
             shutil.copytree(template, self.repo)
         self.state_dir = root / "etat"
+        # Fichier d'état de la suite des PR (pr_followup.py), dans son dossier.
+        self.followups = root / "suites" / "suites-de-pr.json"
 
     def write_plan(self, text: str = PLAN, name: str = "essai") -> Path:
         path = self.repo / "docs" / "plans-boost" / f"{name}.md"
@@ -96,7 +98,7 @@ class Workspace:
 
     def call(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         stdout = io.StringIO()
-        pg.run(io.StringIO(json.dumps(payload)), stdout, self.state_dir)
+        pg.run(io.StringIO(json.dumps(payload)), stdout, self.state_dir, self.followups)
         output = stdout.getvalue()
         return json.loads(output) if output else None
 

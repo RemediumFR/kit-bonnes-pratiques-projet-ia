@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pr_followup
 import push_guard as pg
 import pytest
 from guard_helpers import (
@@ -345,7 +346,6 @@ def test_outside_a_repository_activation_is_refused(
     [
         "git push -u origin boost/essai/a",
         "git push origin boost/essai/b",
-        f"git push --force-with-lease=boost/essai/a:{SHA} origin boost/essai/a",
         "git push --dry-run origin boost/essai/a",
         "git push -uq origin boost/essai/a 2>&1 | tail -3",
     ],
@@ -385,11 +385,12 @@ def test_plan_branch_inside_a_longer_command_is_denied(
         ("git push --force origin boost/essai/a", "--force non admise"),
         ("git push -f origin boost/essai/a", "-f non admise"),
         ("git push origin +boost/essai/a", "n'est pas une branche du plan"),
-        ("git push --force-with-lease origin boost/essai/a", "ancienne pointe"),
+        ("git push --force-with-lease origin boost/essai/a", "intègre sa base"),
         (
-            f"git push --force-with-lease=boost/essai/b:{SHA} origin boost/essai/a",
-            "ancienne pointe",
+            f"git push --force-with-lease=boost/essai/a:{SHA} origin boost/essai/a",
+            "intègre sa base",
         ),
+        ("git push --force-if-includes origin boost/essai/a", "intègre sa base"),
         ("git push --no-verify origin boost/essai/a", "--no-verify non admise"),
         ("git push upstream boost/essai/a", "dépôt visé"),
         ("git push --repo=autre origin boost/essai/a", "dépôt visé"),
@@ -569,6 +570,167 @@ def test_dry_run_pr_is_not_counted(workspace: Workspace) -> None:
     assert state["opened"] == []
 
 
+# --- Réservation de la chaîne -------------------------------------------
+
+
+def reserve(number: int) -> str:
+    """`gh pr create` de la réservation de la PR `number` du plan de `plan_with`."""
+    return long_pr(number, "--label en-preparation")
+
+
+def ready(number: int) -> str:
+    return f"gh pr edit {number} --remove-label en-preparation --title t"
+
+
+def follow(workspace: Workspace, number: int) -> None:
+    """Note la PR comme pr_followup_guard.py le fait après son ouverture."""
+    pr_followup.start(
+        workspace.followups,
+        f"boost/long/pr-{number}",
+        100 + number,
+        reserved=True,
+        base=SHA,
+    )
+
+
+def test_whole_chain_is_reserved_without_counting(workspace: Workspace) -> None:
+    """Décision : toutes les PR du plan s'ouvrent « en
+    préparation » dès la validation, sans épuiser la pause des 5 PR."""
+    workspace.activate(plan_with(7), name="long")
+    for number in range(1, 8):
+        assert workspace.command(f"git push -u origin boost/long/pr-{number}") == (
+            None,
+            "",
+        )
+        assert workspace.command(reserve(number)) == (None, "")
+    state = json.loads((workspace.state_dir / f"{SESSION}.json").read_text("utf-8"))
+    assert state["opened"] == []
+
+
+def test_reservation_still_needs_the_plan_and_its_label(workspace: Workspace) -> None:
+    workspace.activate(plan_with(7), name="long")
+    decision, reason = workspace.command(
+        reserve(1).replace('--label "mode boosté" ', "")
+    )
+    assert decision == "deny"
+    assert "étiquette" in reason
+    decision, _ = workspace.command(reserve(1).replace("pr-1", "pr-9"))
+    assert decision == "deny"
+
+
+def test_pause_is_counted_when_a_reserved_pr_becomes_ready(
+    workspace: Workspace,
+) -> None:
+    workspace.activate(plan_with(7), name="long")
+    for number in range(1, 8):
+        follow(workspace, number)
+    for number in range(1, 6):
+        assert workspace.command(ready(100 + number)) == (None, "")
+    assert workspace.command(ready(105)) == (None, ""), "relance : pas de second compte"
+
+    decision, reason = workspace.command(ready(106))
+    assert decision == "deny"
+    assert "5 PR" in reason
+
+    workspace.message("mode boosté : go long")
+    assert workspace.command(ready(106)) == (None, "")
+
+
+def double_call(workspace: Workspace, command: str) -> dict[str, Any]:
+    """Entrée du hook pour un appel que deux filtres `if` de .claude/settings.json
+    visent à la fois : Claude Code lance le hook deux fois avec la même entrée
+    (journal des problèmes)."""
+    return {
+        "session_id": SESSION,
+        "hook_event_name": "PreToolUse",
+        "cwd": str(workspace.repo),
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "tool_use_id": "toolu_01Double",
+    }
+
+
+def test_a_second_launch_of_the_same_call_neither_writes_nor_decides(
+    workspace: Workspace,
+) -> None:
+    """Cause de la PermissionError : les deux lancements écrivaient
+    le même état. Le second s'efface ; le travail du premier reste."""
+    workspace.activate(plan_with(7), name="long")
+    follow(workspace, 1)
+    state = workspace.state_dir / f"{SESSION}.json"
+    payload = double_call(workspace, ready(101))
+    assert workspace.call(payload) is None
+    counted = json.loads(state.read_text("utf-8"))["opened"]
+    assert len(counted) == 1
+    written = state.stat().st_mtime_ns
+    assert workspace.call(payload) is None
+    assert state.stat().st_mtime_ns == written
+    assert json.loads(state.read_text("utf-8"))["opened"] == counted
+
+
+def test_a_refusal_stays_with_the_first_launch(workspace: Workspace) -> None:
+    payload = double_call(workspace, "git push origin HEAD:main")
+    first, second = workspace.call(payload), workspace.call(payload)
+    assert first is not None
+    assert first["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert second is None
+
+
+def test_ready_of_an_unknown_pr_is_denied_in_boost_mode(workspace: Workspace) -> None:
+    workspace.activate(plan_with(7), name="long")
+    decision, reason = workspace.command(ready(42))
+    assert decision == "deny"
+    assert "ne la connaît pas" in reason
+    decision, reason = workspace.command(
+        "gh pr edit --remove-label en-preparation --title t"
+    )
+    assert decision == "deny"
+    assert "numéro" in reason
+
+
+def test_ready_hidden_in_an_unreadable_command_is_denied(
+    workspace: Workspace,
+) -> None:
+    workspace.activate(plan_with(7), name="long")
+    follow(workspace, 1)
+    decision, _ = workspace.command(
+        "gh pr edit 101 --remove-label en-preparation && gh pr edit 102 "
+        "--remove-label en-preparation"
+    )
+    assert decision == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh issue edit 101 --remove-label en-preparation",
+        "gh api -X DELETE repos/o/d/issues/101/labels/en-preparation",
+    ],
+)
+def test_ready_by_another_command_is_denied(workspace: Workspace, command: str) -> None:
+    """Revue de sécurité : ces retraits échappaient au compte."""
+    workspace.activate(plan_with(7), name="long")
+    assert workspace.command(command)[0] == "deny"
+    assert workspace.command("gh pr list --label en-preparation") == (None, "")
+
+
+def test_ready_label_case_is_ignored(workspace: Workspace) -> None:
+    """GitHub ignore la casse des étiquettes (revue de sécurité)."""
+    workspace.activate(plan_with(7), name="long")
+    for number in range(1, 7):
+        follow(workspace, number)
+    for number in range(1, 6):
+        assert workspace.command(ready(100 + number)) == (None, "")
+    decision, _ = workspace.command("gh pr edit 106 --remove-label En-Preparation")
+    assert decision == "deny"
+
+
+def test_ready_outside_boost_mode_is_left_to_the_usual_agreement(
+    workspace: Workspace,
+) -> None:
+    assert workspace.command(ready(42)) == (None, "")
+
+
 # --- Robustesse ---------------------------------------------------------------------
 
 
@@ -669,6 +831,9 @@ def test_settings_run_the_guard_before_every_push_and_pr_command() -> None:
         "PowerShell(*push*)",
         "PowerShell(*erge*)",
         "PowerShell(* pr *)",
+        # Retrait de `en-preparation`, compté pour la pause.
+        "Bash(*reparation*)",
+        "PowerShell(*reparation*)",
         None,
     }
     others = next(matcher for matcher in matchers if "Monitor" in matcher)
@@ -677,6 +842,21 @@ def test_settings_run_the_guard_before_every_push_and_pr_command() -> None:
         "mcp__terminal__run_in_terminal",
         "mcp__ccd_pr__set_auto_merge",
     }
+
+
+def test_settings_give_the_guard_time_under_load() -> None:
+    """Délai d'au moins 30 s pour chaque lancement du garde-fou : 1 à 4 s
+    mesurées d'habitude, mais 14 commandes bloquées par un
+    dépassement des 10 s d'alors (docs/journal-des-problemes.md)."""
+    timeouts = [
+        hook["timeout"]
+        for event in ("UserPromptSubmit", "PreToolUse")
+        for group in settings()["hooks"][event]
+        for hook in group["hooks"]
+        if "push_guard.py" in hook["command"]
+    ]
+    assert len(timeouts) == 10  # 1 message, 4 Bash, 4 PowerShell, 1 autres outils
+    assert min(timeouts) >= 30
 
 
 def command_of(event: str) -> str:
