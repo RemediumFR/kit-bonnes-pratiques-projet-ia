@@ -675,7 +675,7 @@ if __name__ == "__main__":
             stream.reconfigure(encoding="utf-8")
     try:
         code = main()
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         # Une panne imprévue n'est pas un verdict : sans cela, Python sortirait
         # avec 1, comme « à reposer » (le hook stack_guard.py s'appuie sur ces
         # codes). Toute exception devient le code 2, avec sa dernière ligne.

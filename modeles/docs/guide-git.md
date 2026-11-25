@@ -87,6 +87,13 @@ Un nom de branche ne contient jamais de donnée personnelle ni de donnée d'un c
 comptage des jetons si l'équipe le tient (`docs/consommation-ia/`). Une branche au
 nom automatique (créée par un outil) est renommée avant toute PR.
 
+Une discussion avec Claude Code qui ne donnera pas de PR (une question, une idée à
+explorer) se tient sur une branche `discussion/...`, par exemple
+`discussion/idee-export` : sans commit, jamais envoyée, elle n'aura jamais de PR.
+Avec le module « conversations et jetons », son coût apparaît ainsi sous son nom
+dans « hors PR » du comptage, au lieu de se mêler à celui d'une PR. Si la discussion
+débouche sur un travail, celui-ci part d'une vraie branche (`feat/...`, `docs/...`).
+
 ## 3. Travailler avec Claude Code
 
 1. Rédiger la demande en trois parties : la tâche, le contexte utile, les scénarios
@@ -468,8 +475,10 @@ compléter, 2 GitHub ou Git n'a pas permis de vérifier.
   branche `boost/<nom>/<sujet>`, posée sur la précédente, l'envoie et l'ouvre
   lui-même, avec l'étiquette « mode boosté », en suivant toutes les autres règles.
   À l'essai : chaque PR est préparée dans sa propre session, qui n'envoie rien ; la
-  conversation où le plan a été validé envoie et ouvre. Il s'arrête et prévient au
-  moindre écart (test rouge, conflit, tâche hors du plan…) et toutes les 5 PR ;
+  conversation où le plan a été validé envoie et ouvre. Il tranche seul les problèmes
+  rencontrés (option la plus prudente, ligne « à valider » au bilan), sauf les cas
+  de la liste des arrêts du skill, où il s'arrête et prévient, et à la pause fixée
+  par le plan (toutes les 5 PR par défaut) ;
   `mode boosté : stop` l'arrête. La relecture et la fusion ne changent pas : une PR
   boostée se relit et se fusionne comme les autres, dans l'ordre de la pile. Le hook
   `push_guard.py` refuse à Claude tout envoi hors du plan, et `main` dans tous les

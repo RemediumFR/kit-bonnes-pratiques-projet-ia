@@ -16,11 +16,15 @@ Avant chaque commande `git` ou `gh` de Claude (PreToolUse), il décide :
   confirmation à l'utilisateur ;
 - en mode boosté, seuls passent l'envoi d'une branche du plan et l'ouverture de
   sa PR, sous une forme stricte, et une confirmation est redemandée toutes les
-  `CONFIRM_EVERY` PR ouvertes.
+  N PR publiées (la pause du plan, 5 par défaut, push_guard_plan.py). Réservation de la chaîne : une PR
+  du plan ouverte avec l'étiquette `en-preparation` ne compte pas à son
+  ouverture, mais à son passage en « prête à relire » (`gh pr edit <n>
+  --remove-label en-preparation`).
 
 À chaque message (UserPromptSubmit), il active le mode boosté pour la
 conversation quand le message entier est `mode boosté : go <nom>` et que le plan
-`docs/plans-boost/<nom>.md` est lisible ; `mode boosté : stop` l'arrête. Le texte
+`docs/plans-boost/<nom>.md` est lisible ; `mode boosté : stop` l'arrête. Les
+rappels que l'application ajoute en tête du message sont ignorés. Le texte
 du message n'est comparé qu'à ces deux phrases : rien n'en est gardé. L'état
 retenu (plan, empreinte SHA-256 du fichier, PR ouvertes) est un petit fichier par
 conversation, dans un dossier propre à l'utilisateur
@@ -31,6 +35,11 @@ Forme simple : une commande qui envoie vraiment une branche ou ouvre
 une PR doit être l'envoi seul, sur une ligne simple (push_guard_shell.py) ;
 sinon, refus dans tous les modes. Le garde-fou ne cherche plus les envois
 dangereux un par un : chaque revue en trouvait de nouveaux.
+
+Suite de l'ouverture d'une PR : dans tous les modes, l'envoi d'une
+branche dont la PR a été ouverte est refusé tant que la suite (renommage,
+archive, jetons, docs/bienvenue.md) n'est ni faite ni inscrite dans la
+description de la PR (pr_followup.py, pr_followup_guard.py).
 
 Ce hook protège des erreurs de Claude, pas d'un contournement volontaire (alias
 Git, commande indirecte comme `bash -c "…"`, écriture du fichier d'état), ni des
@@ -63,20 +72,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Imports placés après l'ajout du dossier au chemin : seule façon de trouver les
 # modules voisins sous `python -I` (ruff les accepte après `sys.path.insert`).
 from hook_support import (
+    claim_call,
     prompt_output,
     repository_root,
     safe_name,
     state_path,
     use_utf8_streams,
 )
+from pr_followup import RESERVED_LABEL, check_followup, finish, labels_of
+from pr_followup import default_path as default_followup_path
+from pr_followup import find as find_followup
 from push_guard_commands import (
+    SHELL_TOOLS,
     PrCreate,
+    PrEdit,
     Push,
     Reading,
-    active_branch,
+    command_directory,
     destinations,
+    head_of,
     push_target,
     read_command,
+    read_pr_edit,
 )
 from push_guard_plan import (
     BOOST_PREFIX,
@@ -101,15 +118,8 @@ REMOTE = "origin"
 LABEL = "mode boosté"  # <à adapter : étiquette et phrases du mode boosté, si besoin>
 
 
-# Interruption toutes les 5 PR ouvertes d'affilée, réglage du projet d'origine,
-# à réévaluer à l'usage (docs/questions-ouvertes.md).
-CONFIRM_EVERY = 5
-
-
-SHA = re.compile(r"[0-9a-f]{7,40}")
-
-
-# Phrases d'activation et d'arrêt : le message entier, et rien d'autre.
+# Phrases d'activation et d'arrêt : le message entier, et rien d'autre (seuls
+# les rappels de l'application placés en tête sont retirés avant).
 # <à adapter : phrases du mode boosté, si besoin ; les tests les écrivent en dur.> Un
 # message qui la cite au milieu d'un texte (consigne recopiée, rapport d'une
 # autre session) n'active rien. Majuscules et accent tolérés sur « mode boosté ».
@@ -121,22 +131,19 @@ ACTIVATE = re.compile(
 STOP = re.compile(r"(?i:mode\s+boost[ée]\s*:\s*stop)")
 
 
-# Outils dont la commande est analysée, et le shell qui la lit. Monitor et le
-# terminal de l'application lancent aussi des commandes, sans dire dans quel
-# shell : elles sont lues des deux façons. La fusion automatique a son outil.
-TERMINAL_TOOL = "mcp__terminal__run_in_terminal"
-SHELL_TOOLS: dict[str, tuple[Dialect, ...]] = {
-    "Bash": ("bash",),
-    "PowerShell": ("powershell",),
-    "Monitor": ("bash", "powershell"),
-    TERMINAL_TOOL: ("bash", "powershell"),
-}
+# Rappels que l'application ajoute en tête de certains messages : retirés avant
+# la comparaison (without_leading_reminders).
+REMINDER_OPEN = "<system-reminder>"
+REMINDER_CLOSE = "</system-reminder>"
+SPACES = re.compile(r"\s*")
 
 
 # Mots qui font lire la commande (les mêmes que les filtres `if` du réglage).
 # `Merge` aussi : `gh api graphql` active la fusion automatique par la mutation
 # `enablePullRequestAutoMerge` (revue de sécurité).
-TRIGGER = re.compile(r"push|[Mm]erge|\bpr\b")
+# L'étiquette de réservation aussi : son retrait compte pour la pause du mode
+# boosté, et `gh issue edit` ou `gh api` peuvent le faire (revue de sécurité).
+TRIGGER = re.compile(r"push|[Mm]erge|\bpr\b|(?i:en-preparation)")
 
 
 AUTO_MERGE_TOOL = "mcp__ccd_pr__set_auto_merge"
@@ -159,9 +166,7 @@ BOOST_PUSH_FLAGS = frozenset(
 )
 
 
-BOOST_PUSH_FORM = (
-    "git push [-u] [--force-with-lease=<branche>:<commit>] origin <branche du plan>"
-)
+BOOST_PUSH_FORM = "git push [-u] origin <branche du plan>"
 
 
 GH_CREATE_BOOST_OPTIONS = frozenset(
@@ -236,16 +241,20 @@ class Decision:
 
     `pr_to_count` : en mode boosté, la branche de la PR que la commande ouvre
     pour la première fois, à compter pour la pause si rien ne la refuse.
+    `followups_done` : branches dont la suite de l'ouverture de la PR est finie,
+    à retirer de l'état si rien ne refuse l'envoi (pr_followup.py).
     """
 
     deny: list[str] = field(default_factory=list)
     ask: list[str] = field(default_factory=list)
     pr_to_count: str | None = None
+    followups_done: list[str] = field(default_factory=list)
 
     def merge(self, other: Decision) -> None:
         self.deny.extend(other.deny)
         self.ask.extend(other.ask)
         self.pr_to_count = self.pr_to_count or other.pr_to_count
+        self.followups_done.extend(other.followups_done)
 
 
 # --- Les trois cas du mode ----------------------------------------------------------
@@ -323,6 +332,24 @@ def check_push_always(
     return Decision(deny=[refusal])
 
 
+def check_push_followup(
+    push: Push, targets: list[str | None], followups: Path, state: State | None
+) -> Decision:
+    """Dans tous les modes : refus de l'envoi d'une branche dont la suite de
+    l'ouverture de la PR n'est pas finie (pr_followup.py). Une suite finie est
+    notée dans la décision, pour être retirée de l'état par `run`."""
+    decision = Decision()
+    for target in targets:
+        if target is None:
+            continue  # branche illisible : déjà refusée par check_push_always
+        verdict = check_followup(followups, target, push.directory)
+        if verdict.refusal is not None:
+            decision.deny.append(_stopping(verdict.refusal, state))
+        if verdict.finished:
+            decision.followups_done.append(target)
+    return decision
+
+
 def check_boost_branch_in_normal_mode(
     branches: list[str | None], action: str
 ) -> Decision:
@@ -352,13 +379,16 @@ def check_push_boost(push: Push, plan: Plan) -> Decision:
             f"« {safe_name(branch)} » n'est pas une branche du plan « {plan.name} »"
         )
     for name, value in push.options:
-        if name == "--force-with-lease":
-            lease_branch, _, lease_sha = (value or "").partition(":")
-            if lease_branch != branch or not SHA.fullmatch(lease_sha):
-                problems.append(
-                    "--force-with-lease doit nommer la branche envoyée et son "
-                    "ancienne pointe (--force-with-lease=<branche>:<commit>)"
-                )
+        if name.startswith("--force"):
+            # Décidé (docs/guide-git.md, « PR empilées ») : une
+            # branche envoyée ne se réécrit plus, on y intègre sa base par une
+            # fusion. En mode boosté, aucun envoi forcé n'a donc de raison
+            # d'être, même sécurisé (`--force-with-lease`, `--force-if-includes`).
+            problems.append(
+                f"{safe_name(name)} non admise : une branche envoyée ne se réécrit "
+                "plus, on y intègre sa base par une fusion (git merge), puis envoi "
+                "normal"
+            )
         elif name in BOOST_PUSH_FLAGS:
             continue  # `-uq` arrive ici déjà séparé en `-u` et `-q`
         else:
@@ -370,12 +400,6 @@ def check_push_boost(push: Push, plan: Plan) -> Decision:
             f"admise : {BOOST_PUSH_FORM}. {STOP_CHAIN}"
         )
     return decision
-
-
-def head_of(create: PrCreate) -> str | None:
-    """Branche de la PR : `--head`, sinon la branche active (None : illisible)."""
-    heads = create.options.get("--head")
-    return heads[-1] if heads else active_branch(create.directory)
 
 
 def check_pr_create_boost(create: PrCreate, plan: Plan, counted: list[str]) -> Decision:
@@ -417,47 +441,91 @@ def check_pr_create_boost(create: PrCreate, plan: Plan, counted: list[str]) -> D
             + f". Forme admise : {BOOST_PR_FORM}. {STOP_CHAIN}"
         )
         return Decision(deny=[refusal])
-    if head in counted:
-        return Decision()  # relance de la même PR : ni pause ni second compte
-    if len(counted) >= CONFIRM_EVERY:
+    # Réservation de la chaîne (décision du projet d'origine) : toutes
+    # les PR du plan s'ouvrent « en préparation » dès la validation. Elles ne
+    # comptent pas ici : la pause se compte à leur passage en « prête à
+    # relire » (check_pr_ready_boost), sinon la réservation l'épuiserait.
+    if RESERVED_LABEL in {label.casefold() for label in labels_of(labels)}:
+        return Decision()
+    # Un `--dry-run` n'ouvre rien : il ne compte pas pour la pause.
+    if "--dry-run" in create.options:
+        return _pause_or_count(head, plan, counted, count=False)
+    return _pause_or_count(head, plan, counted, count=True)
+
+
+def _pause_or_count(
+    head: str | None, plan: Plan, counted: list[str], *, count: bool
+) -> Decision:
+    """La pause du plan (`plan.pause` PR) : refus au-delà, sinon la PR à compter.
+
+    Une PR déjà comptée (relance de la même commande) ne compte pas deux fois
+    et ne déclenche pas la pause.
+    """
+    if head is None or head in counted:
+        return Decision()
+    if len(counted) >= plan.pause:
         pause = (
-            f"{CONFIRM_EVERY} PR ouvertes d'affilée en mode boosté depuis sa "
+            f"{plan.pause} PR ouvertes d'affilée en mode boosté depuis sa "
             "validation : arrête-toi ici et demande à l'utilisateur s'il veut "
             "continuer. Pour continuer, il renvoie seul le message "
             f"« mode boosté : go {plan.name} »."
         )
         return Decision(deny=[pause])
-    # Un `--dry-run` n'ouvre rien : il ne compte pas pour la pause.
-    return Decision(pr_to_count=None if "--dry-run" in create.options else head)
+    return Decision(pr_to_count=head if count else None)
+
+
+def check_pr_ready_boost(
+    edit: PrEdit, plan: Plan, counted: list[str], followups: Path
+) -> Decision:
+    """En mode boosté : passage d'une PR réservée en « prête à relire »
+    (`gh pr edit <n> --remove-label en-preparation`), compté pour la pause.
+
+    La branche de la PR est celle que le suivi des PR de ce poste a notée à
+    son ouverture (pr_followup.py). Une PR hors du plan est laissée à la règle
+    d'accord habituelle.
+    """
+    if edit.number is None:
+        return Decision(
+            deny=[
+                (
+                    "Passage en « prête à relire » refusé en mode boosté : nomme le "
+                    f"numéro de la PR (gh pr edit <n> --remove-label {RESERVED_LABEL})."
+                    f" {STOP_CHAIN}"
+                )
+            ]
+        )
+    branch = find_followup(followups, edit.number)
+    if branch is None:
+        return Decision(
+            deny=[
+                (
+                    f"Passage de la PR #{edit.number} en « prête à relire » refusé en "
+                    "mode boosté : le suivi des PR de ce poste ne la connaît pas, "
+                    "donc la pause des PR ne peut pas la compter. "
+                    f"{STOP_CHAIN}"
+                )
+            ]
+        )
+    if plan.base_of(branch) is None:
+        return Decision()
+    return _pause_or_count(branch, plan, counted, count=True)
 
 
 # --- Décision -----------------------------------------------------------------------
 
 
-def command_directory(
-    tool_name: str, tool_input: dict[str, Any], cwd: Path
-) -> Path | None:
-    """Dossier où la commande sera lancée, ou None si le garde-fou ne peut pas
-    le savoir.
-
-    Le terminal de l'application a son propre dossier, pas celui de la session :
-    `cwd` de l'outil pour un nouvel onglet ; pour un onglet réutilisé
-    (`tab_id`), celui où ses commandes précédentes l'ont laissé, inconnu d'ici.
-    Seul un `cwd` écrit en chemin complet est cru : l'application complète
-    elle-même les autres (`~`, chemin relatif, absent).
-    """
-    if tool_name != TERMINAL_TOOL:
-        return cwd
-    start = tool_input.get("cwd")
-    if tool_input.get("tab_id") is not None or not isinstance(start, str):
-        return None
-    return Path(start) if Path(start).is_absolute() else None
-
-
 def decide(
-    tool_name: str, tool_input: dict[str, Any], cwd: Path, state: State | None
+    tool_name: str,
+    tool_input: dict[str, Any],
+    cwd: Path,
+    state: State | None,
+    followups: Path,
 ) -> Decision:
-    """Décision sur un appel d'outil."""
+    """Décision sur un appel d'outil.
+
+    `followups` : fichier d'état de la suite des PR (pr_followup.py) ; l'envoi
+    d'une branche dont la suite n'est pas finie est refusé dans tous les modes.
+    """
     decision = Decision()
     if tool_name == AUTO_MERGE_TOOL:
         if tool_input.get("enabled") is not False:
@@ -482,12 +550,15 @@ def decide(
         decision.deny.append(_stopping(UNREADABLE, state))
     elif action is Reading.NOT_SIMPLE:
         decision.deny.append(_stopping(NOT_SIMPLE, state))
+    elif action is Reading.NOTHING and state is not None:
+        decision.merge(check_ready_command(command, dialects, state, followups))
     if isinstance(action, Reading):
         return decision
 
     targets = destinations(action) if isinstance(action, Push) else []
     if isinstance(action, Push):
         decision.merge(check_push_always(action, targets, state))
+        decision.merge(check_push_followup(action, targets, followups, state))
     # Le plan n'est relu qu'ici, quand la commande envoie vraiment quelque chose.
     match mode_of(state), action:
         case Normal(), Push():
@@ -506,6 +577,38 @@ def decide(
         case Boosted(plan, boosted_state), PrCreate():
             decision.merge(check_pr_create_boost(action, plan, boosted_state.opened))
     return decision
+
+
+def check_ready_command(
+    command: str,
+    dialects: tuple[Dialect, ...],
+    state: State,
+    followups: Path,
+) -> Decision:
+    """Avec un mode boosté validé : un `gh pr edit` qui retire l'étiquette
+    `en-preparation` compte pour la pause (check_pr_ready_boost). Une commande
+    qui semble le faire sans que le lecteur sache la lire est refusée : sinon,
+    elle passerait sans être comptée."""
+    edit = read_pr_edit(command, dialects)
+    if edit is None:
+        # GitHub ignore la casse des étiquettes. Hors d'un `gh pr edit` lisible
+        # (`gh issue edit`, `gh api`, commande composée), un retrait ne serait
+        # pas compté : refus. Seules les lectures (`gh pr list`, `gh pr view`)
+        # passent.
+        lowered = command.casefold()
+        reading = lowered.startswith(("gh pr list", "gh pr view"))
+        if RESERVED_LABEL in lowered and not reading:
+            return Decision(deny=[_stopping(NOT_SIMPLE, state)])
+        return Decision()
+    removed = {label.casefold() for label in labels_of(edit.removed_labels)}
+    if RESERVED_LABEL not in removed:
+        return Decision()
+    match mode_of(state):
+        case Suspended(reason):
+            return Decision(deny=[_suspended(reason)])
+        case Boosted(plan, boosted_state):
+            return check_pr_ready_boost(edit, plan, boosted_state.opened, followups)
+    return Decision()
 
 
 def _stopping(reason: str, state: State | None) -> str:
@@ -543,12 +646,39 @@ def tool_output(decision: Decision) -> dict[str, Any] | None:
 # --- Activation ----------------------------------------------------------------------
 
 
+def without_leading_reminders(prompt: str) -> str:
+    """Le message sans les rappels de l'application placés en tête.
+
+    L'application de bureau ajoute parfois, avant le texte de l'utilisateur, des
+    blocs `<system-reminder>…</system-reminder>` (sessions liées, par exemple), et
+    Claude Code donne au hook le texte de tous les blocs, joints par un retour à
+    la ligne (constaté, docs/journal-des-problemes.md). Seuls des
+    rappels complets, en tête, sont retirés : un rappel non fermé reste, et le
+    message ne vaut alors pas la phrase. Une boucle qui avance dans le texte,
+    sans le recopier, plutôt qu'une expression régulière qui reviendrait en
+    arrière : un long message ne coûte qu'une lecture.
+    """
+    text = prompt.strip()
+    start = 0
+    while text.startswith(REMINDER_OPEN, start):
+        end = text.find(REMINDER_CLOSE, start)
+        if end < 0:
+            break
+        after = end + len(REMINDER_CLOSE)
+        spaces = SPACES.match(text, after)  # `\s*` correspond toujours
+        start = spaces.end() if spaces else after
+    return text[start:]
+
+
 def on_prompt(payload: dict[str, Any], state_path: Path) -> dict[str, Any] | None:
-    """Active ou arrête le mode boosté si le message entier le demande."""
+    """Active ou arrête le mode boosté si le message entier le demande (après
+    les rappels de l'application)."""
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or len(prompt) > 200:
+    if not isinstance(prompt, str):
         return None
-    text = unicodedata.normalize("NFC", prompt).strip()
+    text = without_leading_reminders(unicodedata.normalize("NFC", prompt))
+    if len(text) > 200:
+        return None
     if STOP.fullmatch(text):
         state_path.unlink(missing_ok=True)
         return _prompt_output(
@@ -577,7 +707,7 @@ def on_prompt(payload: dict[str, Any], state_path: Path) -> dict[str, Any] | Non
     return _prompt_output(
         f"Mode boosté activé pour cette conversation, plan « {name} » "
         f"({len(plan.prs)} PR : {branches}). Pause et confirmation toutes les "
-        f"{CONFIRM_EVERY} PR ouvertes. Le plan ne doit plus changer : une "
+        f"{plan.pause} PR ouvertes. Le plan ne doit plus changer : une "
         "modification suspend le mode boosté. Arrêt : « mode boosté : stop »."
     )
 
@@ -586,8 +716,15 @@ def _prompt_output(message: str) -> dict[str, Any]:
     return prompt_output(message, f"Hook push_guard ({GUIDE}) : {message}")
 
 
-def run(stdin: TextIO, stdout: TextIO, state_dir: Path) -> None:
-    """Lit l'entrée du hook et écrit la décision éventuelle."""
+# Marqueurs des appels déjà pris en charge (hook_support.claim_call).
+CALLS_DIR = "appels"
+
+
+def run(stdin: TextIO, stdout: TextIO, state_dir: Path, followups: Path) -> None:
+    """Lit l'entrée du hook et écrit la décision éventuelle.
+
+    `followups` : fichier d'état de la suite des PR (pr_followup.py).
+    """
     payload = json.load(stdin)
     if not isinstance(payload, dict):
         return
@@ -598,19 +735,27 @@ def run(stdin: TextIO, stdout: TextIO, state_dir: Path) -> None:
         if path is not None:
             output = on_prompt(payload, path)
     elif event == "PreToolUse":
+        # Second lancement pour la même commande (filtres `if` qui se
+        # recouvrent) : le premier décide et écrit seul (hook_support).
+        if not claim_call(state_dir / CALLS_DIR, "push_guard", payload):
+            return
         state = load_state(path) if path is not None else None
         tool_name = payload.get("tool_name")
         tool_input = payload.get("tool_input")
         cwd = payload.get("cwd")
         if isinstance(tool_name, str) and isinstance(tool_input, dict):
             directory = Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd()
-            decision = decide(tool_name, tool_input, directory, state)
+            decision = decide(tool_name, tool_input, directory, state, followups)
             output = tool_output(decision)
             # Une PR acceptée (ni refus ni confirmation) compte pour la pause.
             counted = decision.pr_to_count
             if state is not None and path is not None and output is None and counted:
                 state.opened.append(counted)
                 save_state(path, state)
+            # Un envoi accepté dont la suite est finie sort de l'état de la suite.
+            if output is None:
+                for branch in decision.followups_done:
+                    finish(followups, branch)
     if output is not None:
         json.dump(output, stdout, ensure_ascii=False)
 
@@ -629,8 +774,8 @@ def main() -> int:
     use_utf8_streams()
     raw = sys.stdin.read()
     try:
-        run(io.StringIO(raw), sys.stdout, default_state_dir())
-    except Exception as error:  # noqa: BLE001
+        run(io.StringIO(raw), sys.stdout, default_state_dir(), default_followup_path())
+    except Exception as error:
         # Un garde-fou en panne ne laisse rien passer : pour une commande, refus
         # expliqué ; pour un message, sortie muette (jamais de message bloqué).
         # Règle ruff BLE001 (« exception trop large ») levée pour cette raison.

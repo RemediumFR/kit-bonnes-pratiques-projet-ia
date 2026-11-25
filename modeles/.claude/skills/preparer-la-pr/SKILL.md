@@ -208,18 +208,37 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
       nouvelle conversation (`docs/guide-prompting.md`, « Une conversation par
       sujet ») ;
    4. archive des conversations, si le membre les archive, avec sa vérification
-      (module « conversations et jetons », skill `archiver-les-conversations`),
-      dans un commit à part ;
-   5. comptage des jetons pour tous les membres (même module, même skill), dans un
-      commit à part ;
+      (skill `archiver-les-conversations`), dans un commit à part ;
+   5. comptage des jetons pour tous les membres (même skill), dans un commit à
+      part ;
    6. `docs/bienvenue.md` : la ligne préparée en section 4, avec le vrai numéro,
       dans un commit à part (`docs: ajoute la PR #N à bienvenue.md`) ;
-   7. second envoi (`git push`, normal).
+   7. second envoi (`git push origin <branche>`, normal).
 
-   Avec le module « garde-fous de Claude Code », chaque envoi et l'ouverture de la
-   PR se lancent seuls, sur une ligne simple, la description passant par
-   `--body-file <fichier>` : le hook `push_guard.py` refuse toute autre forme
-   (`docs/outils.md`, « Mode boosté », « Forme simple »).
+   Chaque envoi et l'ouverture de la PR se lancent seuls, sur une ligne simple,
+   la description passant par `--body-file <fichier>`. Ils se lancent depuis la
+   copie de travail de la PR (le dossier de sa branche), sous ces formes exactes,
+   rien avant ni après sauf `2>&1` et `| tail -N` :
+
+   - `git push -u origin <branche>` au premier envoi, puis `git push origin
+     <branche>` ;
+   - `gh pr create --head <branche> --base <main ou haut de la pile> --title
+     "<titre>" --body-file <fichier>` (étiquettes en plus selon le cas) ;
+   - `gh pr edit <n> --remove-label en-preparation --title "<titre>"
+     --body-file <fichier>` pour une PR réservée.
+
+   Depuis un autre dossier : `git -C <copie de travail de la PR> push …`, jamais
+   `cd <dossier> && git push`. Avec le module « garde-fous de Claude Code », le
+   hook `push_guard.py` refuse toute autre forme (`docs/outils.md`, « Mode
+   boosté », « Forme simple ») ; en mode boosté, tout envoi forcé est refusé. Un
+   refus de forme se corrige et se relance une fois ; un second refus se signale
+   à l'utilisateur.
+
+   Après l'ouverture, le hook `pr_followup_guard.py` rappelle les étapes 3 à 6
+   avec le numéro de la PR, et `push_guard.py` refuse le second envoi tant
+   qu'une étape n'est ni faite ni inscrite en « Reporté — » ou « Sans objet — »
+   dans la description (`docs/outils.md`, « Suite de l'ouverture d'une PR »). Un
+   refus se règle en faisant l'étape, jamais en contournant le hook.
 
    Une étape remise à plus tard (archive en attente d'une autre PR, jetons…) : une
    case non cochée dans la description de la PR concernée, visible de toute
@@ -232,7 +251,12 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    - [ ] Sans objet — jetons
    ```
 
-   La case « Reporté » est cochée quand l'étape est faite. Dans le projet
+   La case « Reporté » est cochée quand l'étape est faite. Avec le module
+   « garde-fous de Claude Code », le hook lit la description sur GitHub au
+   moment de l'envoi : seule une case qui commence exactement par
+   « - [ ] Reporté — <étape> : <raison> » (non cochée, raison non vide) ou
+   « - [ ] Sans objet — <étape> » vaut report ; les cases d'une réservation n'en
+   valent pas. Dans le projet
    d'origine, l'archive, les jetons et le renommage ont été oubliés à l'ouverture
    d'une PR : ces cases, puis un hook qui les lit, en sont nés.
 

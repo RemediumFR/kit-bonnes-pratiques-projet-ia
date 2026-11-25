@@ -139,7 +139,9 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   à copier, une ligne vide entre les questions. Les étiquettes repartent de Q1 à
   chaque réponse. Le membre copie le bloc du bas, le corrige et l'envoie : les
   propositions y sont donc écrites au tutoiement (« corrige… », « lance… »),
-  jamais à la première personne.
+  jamais à la première personne. Avec le module « garde-fous de Claude Code », un
+  hook de fin de tour vérifie le modèle et fait corriger un oubli, une fois par
+  tour.
 - **La prochaine étape est toujours proposée**, comme une question du modèle, même
   quand la tâche est finie. Dans l'application de bureau, un bouton « Go, tout le
   bloc » valide toutes les propositions d'un clic.
@@ -160,6 +162,11 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   cours part en sous-agent ; un autre sujet s'ouvre dans une nouvelle conversation ;
   une session liée est réservée à deux gros travaux sans fichier en commun, chacune
   dans son propre dossier de travail.
+- **Le Remote Control suit les sessions lancées** : quand la conversation qui
+  lance une session a le Remote Control, Claude l'active aussi sur la session
+  lancée. L'application demande l'accord du membre, sauf s'il a autorisé l'outil
+  dans ses réglages personnels (`permissions.allow`) ; activation refusée : le
+  membre l'active à la main. (`docs/guide-prompting.md`)
 - **Sous-agents** : le critère est le volume de lecture, pas l'effort. Jamais pour
   écrire le code d'une fonctionnalité ni pour ce qui demande tout le contexte ; une
   lecture simple (chercher, inventorier, compter, citer) part sur Haiku avec un
@@ -197,7 +204,11 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   Code (`.claude/hooks/`, réglage commun dans `.claude/settings.json`) avertissent
   quand la conversation change de branche ou franchit un palier de contexte,
   vérifient au démarrage que le dossier est sur le haut de la pile, et refusent à
-  Claude les envois vers `main` et les fusions.
+  Claude les envois vers `main` et les fusions, et en mode boosté les envois
+  forcés.
+- **La suite de l'ouverture d'une PR contrôlée** : un hook rappelle les étapes
+  (renommage, archive, jetons, `docs/bienvenue.md`) et refuse le second envoi tant
+  qu'une étape n'est ni faite ni reportée dans la description.
 - **Un hook de message avertit sans jamais bloquer ; un hook de garde bloque, y
   compris quand il est en panne** : le premier ne doit jamais empêcher de
   travailler, le second ne doit jamais laisser passer ce qu'il ne sait pas lire.
@@ -212,7 +223,7 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   écrits, avec leurs exemples.
 - **Le mode boosté, à l'essai** : un plan écrit dans `docs/plans-boost/`, validé par
   une phrase envoyée seule dans son message ; des branches réservées (`boost/`) ;
-  des causes d'arrêt écrites ; une pause toutes les 5 PR ; un plan figé par son
+  des causes d'arrêt écrites ; une pause fixée par le plan (5 PR par défaut) ; un plan figé par son
   empreinte ; une session par PR, qui prépare sans envoyer. Le hook de garde en est
   la condition : sans lui, pas de mode boosté. (skill `travailler-en-mode-booste`)
 - **L'avancée express, à l'essai** : sur un plan validé, Claude décide seul ce

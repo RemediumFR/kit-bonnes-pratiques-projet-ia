@@ -19,11 +19,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-# L'identifiant de session sert de nom au fichier d'état : il est vérifié pour
-# qu'il ne puisse pas désigner un fichier hors du dossier d'état (« ../x »).
+# L'identifiant de session sert de nom au fichier d'état (et celui d'un appel
+# d'outil, de nom au marqueur de `claim_call`) : il est vérifié pour qu'il ne
+# puisse pas désigner un fichier hors du dossier d'état (« ../x »).
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 # Un nom (branche, refspec, option) est recopié dans un message destiné à
@@ -68,6 +71,30 @@ def read_state(path: Path) -> dict[str, Any] | None:
     return raw if isinstance(raw, dict) else None
 
 
+# Sous Windows, remplacer un fichier qu'un autre processus a ouvert au même
+# instant échoue (PermissionError) : deux lancements du garde-fou sur la même
+# commande écrivaient le même état ensemble, et le garde-fou refusait la
+# commande (docs/journal-des-problemes.md). Cause réglée par
+# `claim_call` ; ces tentatives restent en filet (lecture par un
+# autre hook, antivirus). Quelques nouvelles
+# tentatives, environ 1 s en tout, bien en deçà du délai du hook (30 s) ; au-delà,
+# l'erreur remonte et le garde-fou refuse comme avant.
+_REPLACE_ATTEMPTS = 10
+_REPLACE_PAUSE_SECONDS = 0.02
+
+
+def _replace_retrying(source: str, target: Path) -> None:
+    """os.replace, retenté un court instant si le fichier est occupé."""
+    for attempt in range(1, _REPLACE_ATTEMPTS):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            time.sleep(_REPLACE_PAUSE_SECONDS * attempt)
+    # Dernière tentative : une erreur remonte, et le garde-fou refuse.
+    os.replace(source, target)
+
+
 def write_state(path: Path, data: dict[str, Any]) -> None:
     """Écrit l'état en une fois (fichier temporaire puis remplacement).
 
@@ -82,10 +109,60 @@ def write_state(path: Path, data: dict[str, Any]) -> None:
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(data))
-        os.replace(temporary, path)
+        _replace_retrying(temporary, path)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
+
+
+# Un même appel d'outil peut lancer un hook plusieurs fois : Claude Code lance
+# chaque entrée de .claude/settings.json dont le filtre `if` vise la commande, et
+# un filtre `if` n'admet qu'un motif. `gh pr edit 1 --remove-label en-preparation`
+# correspond à ` pr ` et à `reparation` : deux lancements écrivaient le même état
+# au même instant (PermissionError sous Windows, docs/journal-des-problemes.md).
+# Un seul filtre écrit en bash (`case`) coûterait 0,3 à 0,5 s à
+# chaque commande, même sans envoi (mesure) : les filtres restent,
+# et seul le premier lancement d'un appel travaille.
+CALL_MARKER_MAX_AGE_SECONDS = 3600
+
+
+def _forget_old_calls(directory: Path) -> None:
+    """Efface les marqueurs de plus d'une heure (un appel dure bien moins)."""
+    limit = time.time() - CALL_MARKER_MAX_AGE_SECONDS
+    for marker in directory.iterdir():
+        try:
+            if marker.stat().st_mtime < limit:
+                marker.unlink()
+        except OSError:
+            # Effacé au même instant par un autre lancement, ou occupé : il le
+            # sera au prochain passage.
+            continue
+
+
+def claim_call(directory: Path, hook: str, payload: dict[str, Any]) -> bool:
+    """Vrai si ce lancement est le premier du hook `hook` pour cet appel d'outil.
+
+    Le marqueur `<hook>-<tool_use_id>` est créé en mode « création seulement »
+    (`O_EXCL`) : une seule création réussit, même au même instant, et rien n'est
+    jamais remplacé. Un lancement qui trouve le marqueur s'arrête sans rien
+    écrire ni décider : la décision du premier vaut pour l'appel (un refus
+    l'emporte toujours chez Claude Code, et un premier lancement en panne
+    bloque la commande). Sans identifiant sûr (absent, ou qui pourrait désigner
+    un fichier hors du dossier), chaque lancement travaille, comme avant.
+    """
+    call_id = payload.get("tool_use_id")
+    if not isinstance(call_id, str) or not SESSION_ID.fullmatch(call_id):
+        return True
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _forget_old_calls(directory)
+    try:
+        descriptor = os.open(
+            directory / f"{hook}-{call_id}", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+        )
+    except FileExistsError:
+        return False
+    os.close(descriptor)
+    return True
 
 
 # Sans terminal, Git ou le gestionnaire d'identifiants de Windows attendraient
@@ -113,24 +190,27 @@ def find_program(name: str) -> str | None:
     return shutil.which(name)
 
 
-def git_process(
-    directory: Path,
-    *args: str,
+def run_program(
+    name: str,
+    args: Sequence[str],
+    *,
+    cwd: Path | None = None,
     timeout: float = 5,
 ) -> subprocess.CompletedProcess[str] | None:
-    """Lance une commande Git dans le dossier ; None sans Git ni dossier.
+    """Lance un programme du PATH (Git, gh) ; None s'il est introuvable.
 
     `subprocess.TimeoutExpired` est laissé à l'appelant : chaque hook décide
-    s'il se tait ou s'il avertit.
+    s'il se tait, s'il avertit ou s'il refuse.
     """
-    git = find_program("git")
-    if git is None or not directory.is_dir():
+    program = find_program(name)
+    if program is None:
         return None
     # Programme trouvé par find_program, arguments fixés par les scripts, sans
-    # shell : le dossier reçu de Claude Code n'est qu'un argument (règle ruff
-    # S603 levée).
+    # shell : un dossier ou un numéro reçus ne sont que des arguments (règle
+    # ruff S603 levée).
     return subprocess.run(  # noqa: S603
-        [git, "-C", str(directory), *args],
+        [program, *args],
+        cwd=cwd,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -138,6 +218,20 @@ def git_process(
         timeout=timeout,
         check=False,
     )
+
+
+def git_process(
+    directory: Path,
+    *args: str,
+    timeout: float = 5,
+) -> subprocess.CompletedProcess[str] | None:
+    """Lance une commande Git dans le dossier ; None sans Git ni dossier.
+
+    `subprocess.TimeoutExpired` est laissé à l'appelant (run_program).
+    """
+    if not directory.is_dir():
+        return None
+    return run_program("git", ["-C", str(directory), *args], timeout=timeout)
 
 
 def run_git(directory: Path, *args: str, timeout: float = 5) -> str | None:

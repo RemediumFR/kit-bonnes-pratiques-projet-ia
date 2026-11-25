@@ -41,6 +41,25 @@ MAX_PLAN_BYTES = 100_000
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
+# Pause du mode boosté : arrêt et confirmation après N PR publiées depuis la
+# validation. 5 par défaut ; chaque
+# plan peut fixer N, de 1 à 10, par une ligne « Pause : toutes les N PR »
+# (docs/plans-boost/README.md). Une autre valeur fait refuser le plan : une faute
+# de frappe ne doit jamais retirer la pause.
+DEFAULT_PAUSE = 5
+
+
+MAX_PAUSE = 10
+
+
+# La ligne commence par « Pause : » (puce de liste ou gras admis) ; sa valeur est
+# vérifiée à part, pour refuser ce qui ressemble à une pause mal écrite.
+PAUSE_LINE = re.compile(r"\s*(?:[-*]\s+)?\**Pause\**\s*:\s*\**(?P<value>.*?)\s*")
+
+
+PAUSE_VALUE = re.compile(r"toutes les (?P<count>[0-9]{1,2}) PR\.?")
+
+
 class PlanError(Exception):
     """Plan absent, vide ou illisible ; le message dit pourquoi, en français."""
 
@@ -61,6 +80,7 @@ class Plan:
     path: Path
     digest: str
     prs: tuple[PlannedPr, ...]
+    pause: int = DEFAULT_PAUSE
 
     def base_of(self, branch: str) -> str | None:
         """Base prévue pour la PR de `branch`, ou None si elle n'est pas au plan."""
@@ -100,7 +120,33 @@ def read_plan(path: Path, name: str) -> Plan:
     if not text.strip():
         raise PlanError(f"plan vide ({shown})")
     prs = _parse_table(text, shown)
-    return Plan(name, path, hashlib.sha256(data).hexdigest(), prs)
+    # Empreinte sur le texte aux fins de ligne LF (décidé) : un
+    # checkout Windows (CRLF) du même plan avait suspendu le mode boosté, alors
+    # que son contenu n'avait pas changé (`git diff` vide).
+    digest = hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+    return Plan(name, path, digest, prs, _parse_pause(text, shown))
+
+
+def _parse_pause(text: str, shown: str) -> int:
+    """La pause du plan : sa ligne « Pause : toutes les N PR », ou 5 sans ligne."""
+    values = [
+        match["value"]
+        for line in text.splitlines()
+        if (match := PAUSE_LINE.fullmatch(line)) is not None
+    ]
+    if not values:
+        return DEFAULT_PAUSE
+    if len(values) > 1:
+        raise PlanError(f"plan illisible ({shown} : plusieurs lignes « Pause : »)")
+    value = values[0].strip("*").strip()
+    match = PAUSE_VALUE.fullmatch(value)
+    count = int(match["count"]) if match is not None else 0
+    if not 1 <= count <= MAX_PAUSE:
+        raise PlanError(
+            f"plan illisible ({shown} : pause « {safe_name(value)} » invalide ; "
+            f"écrire « Pause : toutes les N PR », N de 1 à {MAX_PAUSE})"
+        )
+    return count
 
 
 def _cells(line: str) -> list[str]:

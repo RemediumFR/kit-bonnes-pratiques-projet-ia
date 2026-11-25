@@ -1,5 +1,5 @@
-"""Envois, ouvertures et fusions de PR dans les commandes de Claude (pour
-push_guard.py).
+"""Envois, ouvertures, modifications et fusions de PR dans les commandes de
+Claude (pour push_guard.py et pr_followup_guard.py).
 
 `read_command` rend à la décision un seul résultat par commande : rien, fusion,
 illisible, pas de forme simple, ou l'envoi ou l'ouverture de PR analysé. Elle
@@ -22,6 +22,7 @@ import sys
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from hook_support import run_git
 from push_guard_shell import Dialect, Unreadable, Word, simple_commands, simple_form
@@ -381,6 +382,140 @@ def _parse_pr_create(args: list[str], directory: Path | None) -> PrCreate:
     return PrCreate(directory, options, others)
 
 
+# --- Outils qui lancent des commandes ------------------------------------------------
+
+
+# Outils dont la commande est analysée, et le shell qui la lit. Monitor et le
+# terminal de l'application lancent aussi des commandes, sans dire dans quel
+# shell : elles sont lues des deux façons. La fusion automatique a son outil.
+TERMINAL_TOOL = "mcp__terminal__run_in_terminal"
+SHELL_TOOLS: dict[str, tuple[Dialect, ...]] = {
+    "Bash": ("bash",),
+    "PowerShell": ("powershell",),
+    "Monitor": ("bash", "powershell"),
+    TERMINAL_TOOL: ("bash", "powershell"),
+}
+
+
+def command_directory(
+    tool_name: str, tool_input: dict[str, Any], cwd: Path
+) -> Path | None:
+    """Dossier où la commande sera lancée, ou None si le garde-fou ne peut pas
+    le savoir.
+
+    Le terminal de l'application a son propre dossier, pas celui de la session :
+    `cwd` de l'outil pour un nouvel onglet ; pour un onglet réutilisé
+    (`tab_id`), celui où ses commandes précédentes l'ont laissé, inconnu d'ici.
+    Seul un `cwd` écrit en chemin complet est cru : l'application complète
+    elle-même les autres (`~`, chemin relatif, absent).
+    """
+    if tool_name != TERMINAL_TOOL:
+        return cwd
+    start = tool_input.get("cwd")
+    if tool_input.get("tab_id") is not None or not isinstance(start, str):
+        return None
+    return Path(start) if Path(start).is_absolute() else None
+
+
+# --- Modification d'une PR (`gh pr edit`) --------------------------------------------
+
+
+# Options de `gh pr edit` suivies d'une valeur (`gh pr edit --help`, version
+# 2.x) : leur valeur n'est jamais prise pour le numéro de la PR.
+GH_EDIT_VALUE_OPTIONS = frozenset(
+    {
+        "-t",
+        "--title",
+        "-b",
+        "--body",
+        "-F",
+        "--body-file",
+        "-B",
+        "--base",
+        "-m",
+        "--milestone",
+        "-R",
+        "--repo",
+        "--add-label",
+        "--remove-label",
+        "--add-reviewer",
+        "--remove-reviewer",
+        "--add-assignee",
+        "--remove-assignee",
+        "--add-project",
+        "--remove-project",
+    }
+)
+
+# Adresse d'une PR (`…/pull/42`), en argument ou dans une sortie de `gh`.
+PR_URL = re.compile(r"/pull/(?P<number>\d+)\b")
+PR_NUMBER = re.compile(r"\d+")
+
+
+@dataclass(frozen=True)
+class PrEdit:
+    """Un `gh pr edit` : numéro de la PR (None s'il n'est pas écrit) et
+    étiquettes retirées (`--remove-label`, valeurs brutes)."""
+
+    number: int | None
+    removed_labels: tuple[str, ...]
+
+
+def read_pr_edit(command: str, dialects: tuple[Dialect, ...]) -> PrEdit | None:
+    """Le `gh pr edit` de la commande, sous toute forme que le shell sait lire
+    (la description passe souvent par des options variées), ou None.
+
+    `gh` est reconnu comme le lecteur des envois le reconnaît (`program_name` :
+    `gh.exe`, chemin complet). Chaque shell possible lit la commande ; s'ils
+    ne lisent pas la même chose, ou si aucun ne sait la lire : None (le
+    garde-fou des envois rattrape alors le passage par l'étiquette lue sur
+    GitHub).
+    """
+    # Même règle que read_command : un shell qui ne sait pas lire, ou deux
+    # lectures différentes, et rien n'est retenu. `dialects` n'est jamais vide.
+    try:
+        readings = [_read_pr_edit_as(command, dialect) for dialect in dialects]
+    except Unreadable:
+        return None
+    first = readings[0]
+    return first if all(reading == first for reading in readings) else None
+
+
+def _read_pr_edit_as(command: str, dialect: Dialect) -> PrEdit | None:
+    """Le seul `gh pr edit` de la commande lue par un shell, ou None."""
+    edits = [
+        _parse_pr_edit(words[3:])
+        for words in simple_commands(command, dialect)
+        if len(words) >= 3
+        and program_name(words[0]) == "gh"
+        and words[1:3] == ["pr", "edit"]
+    ]
+    return edits[0] if len(edits) == 1 else None
+
+
+def _parse_pr_edit(args: list[str]) -> PrEdit:
+    number: int | None = None
+    removed: list[str] = []
+    index = 0
+    while index < len(args):
+        word = args[index]
+        index += 1
+        name, equal, value = word.partition("=")
+        if name in GH_EDIT_VALUE_OPTIONS:
+            if not equal:
+                value = args[index] if index < len(args) else ""
+                index += 1
+            if name == "--remove-label":
+                removed.append(value)
+        elif word.startswith("-") or number is not None:
+            continue
+        elif PR_NUMBER.fullmatch(word):
+            number = int(word)
+        elif found := PR_URL.search(word):
+            number = int(found["number"])
+    return PrEdit(number, tuple(removed))
+
+
 # --- Destination d'un envoi -----------------------------------------------------------
 
 
@@ -396,6 +531,17 @@ def active_branch(directory: Path | None) -> str | None:
         return None
     full_name = run_git(directory, "symbolic-ref", "--quiet", "HEAD")
     return full_name.removeprefix("refs/heads/") if full_name else None
+
+
+def head_of(create: PrCreate) -> str | None:
+    """Branche de la PR : `--head`, sinon la branche active (None : illisible).
+
+    Partagée par push_guard.py (mode boosté) et pr_followup_guard.py (suite de
+    l'ouverture) : la même règle désigne la branche suivie et la branche
+    contrôlée.
+    """
+    heads = create.options.get("--head")
+    return heads[-1] if heads else active_branch(create.directory)
 
 
 def push_target(directory: Path | None) -> str | None:

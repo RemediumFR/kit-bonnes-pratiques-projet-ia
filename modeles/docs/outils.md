@@ -135,7 +135,8 @@ Même module.
   pas les jetons utilisés par chaque membre ; vérifier ce que montrent les tableaux
   de claude.ai et ce que permet l'offre de l'équipe>. L'envoi automatique par
   OpenTelemetry demande un serveur de supervision joignable par tous les postes.
-- **Décision** : chaque membre compte, à l'ouverture de chaque PR, les jetons
+- **Décision** : chaque membre compte, à l'ouverture de chaque PR et au moins une
+  fois par semaine, les jetons
   utilisés pour ce dépôt sur son poste, à partir des conversations enregistrées
   (skill `archiver-les-conversations`, section 5). Le résultat va dans
   `docs/consommation-ia/<prénom>.csv` : par conversation, branche, jour, modèle et
@@ -146,8 +147,24 @@ Même module.
 - **Conséquences** :
   - réglage personnel conseillé à chaque membre, pour garder les conversations sur le
     poste : `"cleanupPeriodDays": 3650` dans `~/.claude/settings.json` ;
-  - ne sont pas comptés : les conversations sur claude.ai (hors Claude Code), ni le
-    travail fait sur un poste où le comptage n'est pas lancé ;
+  - ne sont pas comptés : les conversations sur claude.ai (hors Claude Code), les
+    sessions dans le cloud, ni le travail fait sur un poste où le comptage n'est
+    pas lancé ; toute discussion sur le projet passe donc par Claude Code, dans le
+    dossier du dépôt ;
+  - dossiers hors dépôt : chaque membre peut lister, sur son poste, d'autres
+    dossiers de conversations à compter
+    (`~/.claude/projet-dossiers-de-conversations.txt`, <à adapter : nom du
+    projet>) ; leurs requêtes sont écrites « (hors dépôt) », sans nom de branche
+    ni chemin ; un dossier introuvable est signalé et le comptage continue ;
+  - **compter sans attendre une PR** : dans le projet d'origine, des conversations
+    sans PR n'étaient dans aucun fichier. Sans PR en cours, une petite PR
+    `docs: compte les jetons de <Prénom>` en haut de la pile ; un membre qui
+    n'ouvre pas de PR compte ainsi. Avec le module « garde-fous de Claude Code »,
+    `conversation_guard.py` rappelle le comptage au premier message d'une
+    conversation quand le dernier comptage complet du poste a plus de 7 jours, ou
+    quand rien n'a jamais été compté. Chaque comptage complet écrit un
+    repère sur le poste, hors du dépôt (la date, rien d'autre) : il dit « compté
+    sur ce poste », pas « committé » ;
   - le format des conversations n'est pas garanti par Anthropic : le script s'arrête
     avec un message clair plutôt que de compter zéro ;
   - `.gitignore` ignore tous les fichiers `.csv` (protection contre un export de
@@ -164,11 +181,15 @@ Même module.
     résultat couvre toute l'équipe et survit à l'effacement de l'historique.
     L'ancien format (sans la colonne) est relu, ses lignes en « branche inconnue »,
     puis réécrit au comptage suivant ;
-  - le lien branche → numéro de PR reste hors du script de comptage (`gh pr list`,
-    skill `archiver-les-conversations`, section 5) ;
-  - `HEAD` et les copies de travail `claude/...` sont regroupées « hors PR » à
-    l'affichage, le fichier gardant le nom brut. Aucune PR ne part d'une branche
-    `claude/...` : on la renomme au nom de la future PR dès le début.
+  - **une vraie rubrique « hors PR »** : `--by-branch` demande à GitHub toutes les
+    PR (ouvertes, fusionnées, fermées ; `gh pr list --state all`). Une branche
+    qui a une PR garde son nom ; toute autre va sous « hors PR », avec une ligne
+    par branche en dessous, le fichier gardant le nom brut. Sans réponse de
+    GitHub, l'affichage le dit en première ligne et garde l'ancien regroupement
+    (seuls `HEAD` et les copies de travail `claude/...` « hors PR »), plutôt que
+    de refuser : il ne fait que lire. Une discussion sans PR se tient sur une
+    branche `discussion/...` ; aucune PR ne part d'une branche `claude/...` : on
+    la renomme au nom de la future PR dès le début.
 - **Audit ponctuel** : où part le coût, et quels leviers le réduisent. Méthode dans
   `docs/consommation-ia/modele-audit.md` ; les leçons de l'audit du projet
   d'origine sont dans `docs/guide-prompting.md` (« Niveaux d'effort », repères).
@@ -392,8 +413,8 @@ Module « PR empilées ».
     une correction en bas de pile déclenche plus souvent des fusions en cascade
     dans les PR du dessus (skill `completer-une-pr-empilee`), avec des conflits
     dans les documents communs ;
-  - avec le module « mode boosté » : une chaîne boostée ne réserve pas encore ses
-    PR par cette marche (son skill la décrit à part).
+  - avec le module « mode boosté » : une chaîne boostée réserve d'un coup toutes
+    ses PR à l'activation (skill `travailler-en-mode-booste`, section 3).
 
 ### Mode boosté
 
@@ -422,16 +443,30 @@ de la pile).
   - **restent interdits** : fusionner, activer la fusion automatique, pousser sur
     `main`, pousser hors des branches du plan, envoyer en forcé la branche d'un
     autre membre, sauter une étape de `preparer-la-pr` ;
-  - **la chaîne s'arrête** et prévient l'utilisateur en cas de test, vérification
-    ou CI au rouge, de conflit à la repose, de refus du contrôle de la pile, de
-    valeur inconnue dans la vérification des données personnelles, de faille
-    trouvée par la revue de sécurité, de tâche hors du plan, de refus du hook ;
-  - **pause toutes les 5 PR ouvertes** : Claude s'arrête et demande s'il faut
-    continuer ; l'utilisateur renvoie le message de validation. À réévaluer à
-    l'usage (`docs/questions-ouvertes.md`). Le hook compte les PR qu'il
-    autorise, une par commande (forme simple, ci-dessous), sans les `--dry-run` ;
-    une ouverture qui échoue ensuite compte quand même, et sa relance ne compte
-    pas une seconde fois ;
+  - **la chaîne s'arrête** et prévient l'utilisateur dans les seuls cas de la
+    liste des arrêts (skill `travailler-en-mode-booste`, section 5 ; voir « Plus
+    d'autonomie en mode boosté », ci-dessous) ; les autres problèmes sont
+    tranchés seul, avec une ligne « à valider » ;
+  - **intégration par fusion** : une branche envoyée ne se réécrit jamais ; la
+    chaîne se met à jour par fusion, et en mode boosté tout envoi forcé est refusé par le hook ;
+  - **pause toutes les N PR ouvertes** : Claude s'arrête et demande s'il faut
+    continuer ; l'utilisateur renvoie le message de validation. N vaut 5, sauf si
+    le plan fixe sa pause (« Pause : toutes les N PR », N de 1 à 10 ; toute autre
+    valeur fait refuser le plan). Le hook compte les PR qu'il autorise, une par
+    commande (forme simple, ci-dessous), sans les `--dry-run` ; une ouverture qui
+    échoue ensuite compte quand même, et sa relance ne compte pas une seconde
+    fois ;
+  - **réservation de toute la chaîne** : dès « activé », toutes les PR du plan
+    s'ouvrent l'une sur l'autre, « [WIP] », avec les étiquettes « mode boosté »
+    et `en-preparation`, pour que les autres membres voient la chaîne et se
+    posent au-dessus ; les conflits éventuels se règlent en fin de chaîne. Ces
+    ouvertures ne comptent pas pour la pause : le hook compte le passage en
+    « prête à relire » (`gh pr edit <n> --remove-label en-preparation`, numéro
+    écrit), retrouvant la branche dans le suivi des PR du poste. En mode boosté,
+    toute autre commande qui nomme l'étiquette (`gh issue edit`, `gh api`,
+    commande composée) est refusée, sauf `gh pr list` et `gh pr view` ; la casse
+    est ignorée, comme sur GitHub. Limite : un retrait fait dans l'interface de
+    GitHub n'est pas compté ;
   - **renommage de la conversation en fin de chaîne**, une seule fois, avec
     toutes les PR : une demande d'autorisation à chaque PR arrêterait la chaîne.
     Chaque membre autorise une fois pour toutes l'outil de renommage de
@@ -469,22 +504,47 @@ de la pile).
     moindre doute, l'une après l'autre. Pour une session lancée, le plan validé et
     la consigne de la conversation validée valent accord pour préparer en local
     seulement (fichiers du plan pour sa PR, sur sa branche), jamais pour un
-    envoi. À réévaluer après la première chaîne (`docs/questions-ouvertes.md`).
+    envoi. À réévaluer après la première chaîne (`docs/questions-ouvertes.md`) ;
+  - **le plan dans une conversation, la publication dans une autre** :
+    - **contexte** : dans le projet d'origine, la conversation validée d'une
+      chaîne a porté le plan, ses discussions et la publication de ses PR, soit
+      plus de 400 000 jetons de contexte, relus à chaque réponse ;
+    - **décision** : la conversation qui écrit le plan s'arrête une fois le plan
+      définitif présenté ; `mode boosté : go <nom>` s'envoie dans une nouvelle
+      conversation, ouverte dans le dossier où se trouve le plan, qui devient la
+      conversation validée et ne fait que publier (sauf le repli où les sessions
+      ne peuvent pas être lancées : skill `travailler-en-mode-booste`,
+      section 8). Le hook tient l'état du mode boosté par conversation (fichier
+      d'état propre à chaque identifiant de session), ce qui le permet ;
+    - **conséquences** : la publication repart d'un contexte bien plus petit
+      (environ 83 000 jetons dans le projet d'origine ; `docs/guide-prompting.md`,
+      « Résumer ou repartir »).
 - **Ce que décide le hook**, avant chaque commande Bash ou PowerShell qui contient
-  `push`, `merge` ou ` pr ` (filtres `if` de `.claude/settings.json`, élargis par
+  `push`, `merge`, ` pr ` ou l'étiquette `en-preparation` (filtres `if` de `.claude/settings.json`, élargis par
   la revue de sécurité : `env git push`, `/usr/bin/git push` ou
   `gh -R <dépôt> pr merge` échappaient à `git push*` ; le filtre de la fusion
   est `*erge*`, pour voir aussi `Merge`, comme dans la mutation
-  `enablePullRequestAutoMerge` d'un `gh api graphql`), et avant chaque commande
-  de Monitor ou du terminal de l'application :
+  `enablePullRequestAutoMerge` d'un `gh api graphql` ; celui de l'étiquette est
+  `*reparation*`), et avant chaque commande
+  de Monitor ou du terminal de l'application. Une commande visée par plusieurs
+  filtres lance le hook plusieurs fois : seul le premier lancement de l'appel
+  travaille, les autres s'arrêtent sans écrire ni décider (`claim_call` de
+  `hook_support.py`, marqueur par `tool_use_id` ; même règle pour
+  `pr_followup_guard.py`). Délai de 30 s par lancement : le hook met d'habitude
+  1 à 4 s, mais des pics au-delà de 10 s ont bloqué des commandes dans le projet
+  d'origine. La phrase de validation est lue une fois retirés les rappels
+  `<system-reminder>` que l'application ajoute en tête du message ; une phrase
+  cachée dans un rappel, ou suivie d'un autre texte, n'active rien. L'empreinte
+  du plan est calculée sur son texte aux fins de ligne LF (un checkout Windows en
+  CRLF ne le fait pas passer pour modifié) :
 
   | Commande de Claude | Hors mode boosté | En mode boosté |
   |---|---|---|
   | Envoi vers `main` (`HEAD:main`, `--all`, `--mirror` compris, même abrégés : `--mirr`) | refusé | refusé |
   | Envoi de la branche active (sans branche nommée, ou vers `HEAD` ou `@`) quand le hook ne sait pas la lire | refusé | refusé |
   | Envoi vers une autre branche | rien (règle d'accord) | refusé |
-  | Envoi vers une branche `boost/` | confirmation demandée à l'utilisateur | accepté si la branche est au plan, sous la forme `git push [-u] [--force-with-lease=<branche>:<commit>] origin <branche>` |
-  | `gh pr create` | rien (confirmation pour une branche `boost/`, ou sans `--head` quand le hook ne sait pas lire la branche active) | accepté si la branche est au plan, avec sa base et l'étiquette ; 6ᵉ PR refusée sans nouvelle validation |
+  | Envoi vers une branche `boost/` | confirmation demandée à l'utilisateur | accepté si la branche est au plan, sous la forme `git [-C <dossier>] push [-u] origin <branche>` ; tout envoi forcé est refusé en mode boosté |
+  | `gh pr create` | rien (confirmation pour une branche `boost/`, ou sans `--head` quand le hook ne sait pas lire la branche active) | accepté si la branche est au plan, avec sa base et l'étiquette ; refusé au-delà de la pause du plan (5 PR par défaut) sans nouvelle validation |
   | `gh pr merge`, fusion automatique | refusé | refusé |
   | Envoi ou ouverture de PR sans la forme simple | refusé | refusé |
 
@@ -712,7 +772,7 @@ de la pile).
     session qui enverrait exactement la phrase activerait le mode boosté. Le skill
     interdit à Claude de l'envoyer. Non vérifié en pratique ;
   - l'avertissement « une conversation par sujet » se déclenche à chaque nouvelle
-    branche `boost/` : attendu, comme pour une repose ;
+    branche `boost/` : attendu, comme pour une mise à jour en cascade ;
   - quatre fichiers, un par sujet : `push_guard.py` (entrée, trois cas du mode
     nommés, décisions, validation), `push_guard_shell.py` (lecture des commandes
     Bash et PowerShell, forme simple), `push_guard_commands.py` (envoi,
@@ -726,6 +786,140 @@ de la pile).
   - le lecteur de commandes est borné : 64 niveaux d'imbrication au plus, et une
     seule lecture de chaque caractère (60 `$(…)` imbriqués : bien moins d'une
     seconde ; l'ancien découpage doublait son temps à chaque niveau).
+
+### Plus d'autonomie en mode boosté
+
+- **Contexte** : dans le projet d'origine, chaque problème rencontré arrêtait la
+  chaîne et attendait l'utilisateur, alors que la réponse prudente était connue.
+- **Décision** : en mode boosté, un problème rencontré est tranché seul, avec
+  l'option la plus prudente, un test qui la prouve, son propre commit et une
+  ligne « à valider » au journal, en tête du bilan. Seuls arrêtent la chaîne
+  (skill `travailler-en-mode-booste`, section 5) : ligne rouge produit,
+  dépendance ou téléchargement, données personnelles et secrets, `CLAUDE.md`,
+  hooks, réglages et mémoire, action irréversible, refus de fond d'un hook,
+  contrôle de la pile qui refuse, panne qui persiste après une relance, pause du
+  plan. Un test qui reste rouge après deux essais n'est jamais affaibli : sa PR
+  reste `en-preparation` et la chaîne continue. Un conflit de fusion est résolu
+  par Claude (commit « à valider »). Un refus de forme du hook est corrigé et
+  relancé une fois. La pause se fixe dans le plan (5 PR par défaut).
+- **Conséquences** : la chaîne avance sans supervision, et l'humain vérifie en
+  fin de chaîne, lignes « à valider » d'abord. Le risque est une décision
+  prudente mais fausse, en zone sensible, prise seul : son commit, son test et
+  sa ligne « à valider » la rendent visible et réversible, et la relecture
+  humaine reste le seul passage vers `main`. Hors mode boosté, rien ne change.
+
+### Suite de l'ouverture d'une PR
+
+Module « garde-fous de Claude Code ».
+
+- **Contexte** : dans le projet d'origine, à l'ouverture d'une PR, Claude a ajouté
+  la ligne de `docs/bienvenue.md` mais oublié le renommage de la conversation,
+  l'archive et le comptage des jetons, alors que la règle existait (skill
+  `preparer-la-pr`, section 6). `CLAUDE.md` demande alors un contrôle automatique
+  plutôt qu'une phrase de plus.
+- **Décision** : deux hooks autour d'un module commun, `pr_followup.py` (règles,
+  état, preuves, messages) :
+  - `pr_followup_guard.py` (PostToolUse, après `gh pr create` ou `gh pr edit`,
+    et après un renommage ; même lecteur de commandes que `push_guard.py`) :
+    après une ouverture réussie, note la PR et rappelle les étapes avec son
+    numéro ; après une réservation (`en-preparation`), seulement le renommage ;
+    après le passage en « prête à relire »
+    (`gh pr edit <n> --remove-label en-preparation`), la suite complète ;
+  - `push_guard.py` (PreToolUse), dans tous les modes : refuse le second envoi de
+    la branche tant qu'une étape n'est ni faite ni inscrite dans la description ;
+  - étapes, dans l'ordre : renommage de la conversation (« PR #N : sujet »),
+    archive des conversations, comptage des jetons, ligne de
+    `docs/bienvenue.md` ;
+  - preuves, jamais la parole de Claude : le renommage de la conversation
+    elle-même (`session_id` « self ») avec un titre « PR #N… » ; un commit de la
+    branche, après le début de la suite, dans `docs/archives/conversations/`
+    (archive) ou `docs/consommation-ia/` (jetons) ; une ligne ajoutée à
+    `docs/bienvenue.md` qui cite `#N` ;
+  - étape refusée par son contrôle ou remise à plus tard : une case de la
+    description de la PR, lue sur GitHub au moment de l'envoi, qui commence par
+    un marqueur fixe : `- [ ] Reporté — <étape> : <raison>` (non cochée, raison
+    non vide) ou `- [ ] Sans objet — <étape>` (cochée ou non). Des mots cherchés
+    n'importe où dans la case laissaient passer « archive : en attente de
+    l'ouverture » ; les cases de réservation (skill `preparer-une-modification`,
+    section 7) ne valent pas report, un test le vérifie ;
+  - réservation : seul le renommage est exigé avant les envois du travail ; si
+    le passage en « prête à relire » n'a pas été vu, l'envoi lit l'étiquette sur
+    GitHub et exige alors toute la suite ;
+  - avec le module « mode boosté » : renommage non exigé pour une branche
+    `boost/` (fait en fin de chaîne) ;
+  - état : un fichier sur le poste, hors du dépôt, commun aux conversations et
+    copies de travail ; un fichier illisible fait refuser l'envoi ; une PR dont
+    la suite est finie en sort une fois l'envoi accepté.
+- **Évaluation** : notre code, sans dépendance ; `gh pr view <n> --json
+  labels,body` lu seulement quand une étape manque ou qu'une réservation est en
+  cours (refus expliqué si GitHub ne répond pas).
+- **Limites** :
+  - après l'intégration de la PR du dessous par une fusion, ou une repose, les
+    commits d'archive de la PR du dessous peuvent compter comme preuve ;
+  - un `gh pr edit` que le lecteur ne sait pas lire n'est pas vu : l'envoi
+    suivant le rattrape par l'étiquette lue sur GitHub ;
+  - un renommage refusé par l'application est peut-être noté quand même : le
+    hook ne lit pas la réponse de l'application (non vérifié) ;
+  - en panne, `pr_followup_guard.py` ne bloque rien (la commande a déjà eu lieu)
+    et prévient que la suite est à faire sans son aide ;
+  - comme `push_guard.py`, il protège des oublis de Claude, pas d'un
+    contournement volontaire.
+
+### Contrôles de fin de tour
+
+Module « garde-fous de Claude Code ».
+
+- **Contexte** : dans le projet d'origine, le format de réponse
+  (`docs/guide-prompting.md`, « Répondre à Claude Code ») a été oublié deux fois,
+  la seconde après une `/security-review` dont la consigne « rapport seul » a été
+  suivie à la lettre. `CLAUDE.md` demande alors un contrôle automatique.
+- **Décision** : un hook `Stop`, lancé quand Claude s'apprête à rendre la main
+  (`.claude/hooks/turn_guard.py`, réglage commun dans `.claude/settings.json`). Il
+  fait passer le tour par une liste de contrôles (`CHECKS`) ; si l'un relève un
+  manquement, il refuse la fin du tour (`{"decision": "block", "reason": …}`) :
+  Claude reçoit la raison et écrit un message de plus, qui corrige. Rien n'est
+  effacé ni caché.
+  - Extensible : un contrôle est une fonction qui reçoit le tour et rend ses
+    manquements ; en ajouter un ne touche pas aux autres. Pour l'instant, seul
+    le contrôle du format.
+  - Contrôle du format : un bloc ```text rempli (une ligne « Q… » au moins) dans
+    le dernier message ; avant lui, un modèle vide (questions finissant par « : »)
+    avec les mêmes étiquettes dans le même ordre ; une ligne vide entre deux
+    questions ; sous chacun des deux blocs, hors du bloc, une ligne « Effort
+    conseillé pour la session : » suivie d'un niveau de la grille, et jamais ce
+    libellé dans un bloc ; aucune proposition du bloc du bas à la première
+    personne, hors passages cités.
+  - Pas contrôlé : la ligne en italique, la liste des sous-agents, l'infinitif
+    dans une proposition.
+- **Évaluation** : notre code, sur le mécanisme officiel des hooks (section
+  « Stop » de la documentation). Il lit le dernier message
+  (`last_assistant_message`) et, dans le fichier de conversation, les textes de
+  Claude depuis le dernier message du membre ; il ne les écrit nulle part et sa
+  réponse est un texte fixe. Aucun fichier d'état, aucun envoi réseau. Un hook
+  « prompt » (un modèle juge la réponse) a été écarté : des jetons à chaque tour.
+- **Conséquences** :
+  - un seul refus par tour : quand Claude continue déjà à cause d'un hook Stop
+    (`stop_hook_active`), la fin passe toujours ; une réponse qui n'attend
+    vraiment rien coûte un message de plus ;
+  - une donnée incertaine ou une panne ne bloque jamais : le hook se tait. uv et
+    Python sortent avec 2 si le script ou Python 3.12 manque, d'où `|| exit 1`
+    dans la commande. Délai de 10 s ;
+  - seule la conversation principale est contrôlée (`SubagentStop` n'est pas
+    branché) ;
+  - pendant une attente (travaux lancés en arrière-plan pas encore revenus),
+    aucun contrôle ne tourne ;
+  - interrupteur personnel : `"env": {"PROJET_STOP_CHECKS": "0"}` dans son
+    `.claude/settings.local.json` coupe tous les contrôles (<à adapter : nom de
+    la variable, le même que dans `turn_guard.py`>) ;
+  - le format des fichiers de conversation n'est pas garanti par Anthropic :
+    s'il change, le contrôle du bloc du haut se tait ;
+  - où le hook est lu : dans une session de l'application de bureau ouverte dans
+    une copie de travail, le hook vient des réglages du **dossier principal** du
+    dépôt, pas de la copie. Il ne contrôle rien tant que la branche du dossier
+    principal ne le contient pas : garder le dossier principal sur une branche
+    qui le contient, ce que `stack_guard.py` signale déjà ;
+  - comme `push_guard.py`, il protège des oublis de Claude, pas d'un
+    contournement volontaire.
 
 ### Avancée express
 
@@ -759,7 +953,9 @@ n'exige aucun hook.
     et `CLAUDE.md` demande déjà que les choix soient documentés dans la PR ;
   - **un seul message de fin** présente le travail, le journal et les questions
     mises de côté ; le membre garde ou annule chaque décision ;
-  - **en mode boosté**, un cas « Humain » reste un arrêt de la chaîne ; Claude
+  - **en mode boosté**, un cas « Humain » n'arrête la chaîne que s'il est dans
+    la liste des arrêts (« Plus d'autonomie en mode boosté ») ; les autres sont
+    tranchés seul, avec une ligne « à valider ». Claude
     peut ajouter seul à un skill un piège constaté pendant la chaîne, avec des
     garde-fous (skill `travailler-en-mode-booste`, section 9 : jamais `CLAUDE.md`,
     un hook, les réglages ni les skills qui définissent l'autonomie, jamais
@@ -776,6 +972,17 @@ n'exige aucun hook.
   mise en œuvre, une relecture du journal en fin de session à la place. Le
   risque est une décision « Seul » contestable : le journal la rend visible et
   réversible. À juger après les premiers usages (`docs/questions-ouvertes.md`).
+- **Journal gardé d'office** :
+  - **contexte** : la question « Journal : tout garder », posée dans chaque
+    message de fin, demandait une réponse même quand le membre n'avait rien à
+    redire ;
+  - **décision** : le journal est toujours présenté ; sans réponse, tout est
+    gardé (« gardée d'office » dans la colonne « Avis du membre ») ; « annuler
+    D3 » reste possible jusqu'à la fusion de la PR, par un commit de correction
+    si elle est ouverte ; après la fusion, par une nouvelle PR ;
+  - **conséquences** : une question de moins par message de fin. Le risque est
+    une décision gardée sans avoir été lue : la relecture de la PR, où le journal
+    figure dans la rubrique « Choix », reste le filet.
 
 ### Limites connues de la CI
 

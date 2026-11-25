@@ -137,11 +137,14 @@ Juste après la validation du plan, avant d'écrire le moindre code :
    et le dire (un autre membre a réservé entre-temps, ou la pile a deux hauts).
 2. Un premier commit vide, que la fusion en « Squash and merge » fera
    disparaître : `git commit --allow-empty -m "chore: réserve la place de <sujet> dans la pile"`.
-3. Envoyer la branche, seule sur sa ligne : `git push -u origin <branche>`.
+3. Envoyer la branche, seule sur sa ligne : `git push -u origin <branche>`
+   (depuis un autre dossier : `git -C <dossier> push …`, jamais
+   `cd <dossier> && git push …`, refusé par le hook avec le module
+   « garde-fous de Claude Code »).
 4. Ouvrir la PR, seule sur sa ligne :
    `gh pr create --head <branche> --base <haut de la pile> --label en-preparation --title "[WIP] <titre>" --body-file <fichier>`.
-   Description courte, avec une case par étape qui suivra l'ouverture (sans le
-   module « conversations et jetons », retirer les deux premières) :
+   Description courte, avec exactement ces cases (un test du hook
+   `pr_followup_guard.py` vérifie qu'elles ne valent pas report) :
 
    ```text
    Place réservée, en préparation : <le sujet en une ligne>.
@@ -153,7 +156,11 @@ Juste après la validation du plan, avant d'écrire le moindre code :
    ```
 5. Renommer la conversation « PR #N : sujet » (skill `preparer-la-pr`,
    section 6), puis seulement commencer le travail. L'archive, les jetons et
-   `docs/bienvenue.md` se font au passage en « prête à relire ».
+   `docs/bienvenue.md` se font au passage en « prête à relire ». Avec le module
+   « garde-fous de Claude Code », le hook n'exige d'abord que le renommage ;
+   après le passage en « prête à relire », il refuse l'envoi suivant tant
+   qu'une étape manque (faite, ou case « Reporté — <étape> : <raison> » ou
+   « Sans objet — <étape> » dans la description ; ces cases-ci n'en valent pas).
 
 La validation du plan vaut accord pour ces deux seuls envois (branche avec son
 commit vide, et PR étiquetée `en-preparation`), et pour rien d'autre : tout
@@ -162,6 +169,7 @@ envoi suivant, et le passage en « prête à relire », demandent l'accord habit
 
 Pas de réservation pour :
 
+- une branche `discussion/…`, qui n'aura jamais de PR ;
 - un commit ajouté à une PR existante (skill `completer-une-pr-empilee`) ;
 - avec le module « mode boosté », une branche `boost/…` : la chaîne suit son propre
   skill (`travailler-en-mode-booste`) ;

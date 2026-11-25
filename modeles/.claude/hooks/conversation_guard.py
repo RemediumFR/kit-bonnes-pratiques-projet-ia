@@ -1,4 +1,5 @@
-"""Avertissement « une conversation par sujet » (hook UserPromptSubmit de Claude Code).
+"""Avertissement « une conversation par sujet » et rappel du comptage des jetons
+(hook UserPromptSubmit de Claude Code).
 
 La règle « Une conversation par sujet » (docs/guide-prompting.md) n'a
 pas été tenue dans le projet d'origine : un audit des jetons y a trouvé une
@@ -9,6 +10,14 @@ de plus. Ce script en est un, qui avertit sans jamais bloquer :
   fois par changement ;
 - quand le contexte de la conversation franchit un palier (200 000 jetons par
   défaut, puis 400 000, 600 000…), une fois par palier.
+
+Il rappelle aussi, une fois par conversation, de compter les jetons Claude Code
+(décision, docs/outils.md, « Comptage des jetons Claude Code ») :
+le comptage ne se lançait qu'à l'ouverture d'une PR, et 10 conversations sans PR
+n'étaient dans aucun fichier. Le rappel s'affiche quand le dernier comptage
+complet du poste a plus de 7 jours, ou quand les jetons n'ont jamais été comptés
+sur ce poste. Il ne lit que le repère qu'écrit count_tokens.py (skill
+`archiver-les-conversations`) : une date, aucun dossier de conversations.
 
 Claude Code le lance avant chaque message de l'utilisateur, et lui passe en JSON
 l'identifiant de la session, le chemin du fichier de conversation et le dossier
@@ -37,6 +46,7 @@ import os
 import sys
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -89,6 +99,19 @@ CONTEXT_ADVICE = (
     f"conversation ({GRID})."
 )
 
+# Repère du dernier comptage complet des jetons, écrit par count_tokens.py (même
+# emplacement dans le skill, qui ne peut pas être importé d'ici ; un test de
+# chaque côté fixe ce chemin).
+COUNT_MARKER = (
+    Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
+)  # <à adapter : nom du projet>
+# Le comptage se fait à chaque PR, et au moins une fois par semaine.
+COUNT_MAX_AGE = timedelta(days=7)
+# Le repère tient en une cinquantaine d'octets : au-delà de cette taille, ce
+# n'est pas lui, et il n'est pas lu plus loin (revue de sécurité).
+MAX_MARKER_BYTES = 512
+COUNT_SKILL = "skill archiver-les-conversations, section 5"
+
 
 @dataclass
 class State:
@@ -97,6 +120,8 @@ class State:
     reference_branch: str | None = None
     warned_branch: str | None = None
     warned_level: int = 0
+    # Le rappel du comptage des jetons a été vérifié pour cette conversation.
+    count_checked: bool = False
 
 
 def read_threshold(environ: Mapping[str, str]) -> int:
@@ -183,6 +208,7 @@ def load_state(path: Path) -> State:
         reference_branch=_stored_branch(raw.get("reference_branch")),
         warned_branch=_stored_branch(raw.get("warned_branch")),
         warned_level=level if isinstance(level, int) and level >= 0 else 0,
+        count_checked=raw.get("count_checked") is True,
     )
 
 
@@ -242,35 +268,119 @@ def _thousands(number: int) -> str:
     return f"{number:,}".replace(",", " ")
 
 
+def check_count(state: State, marker: Path | None, now: datetime) -> str | None:
+    """Met l'état à jour ; rend le rappel du comptage des jetons s'il est dû.
+
+    Vérifié une seule fois par conversation, à son premier message. `marker` :
+    repère du dernier comptage complet ; None, le rappel n'est pas vérifié.
+    """
+    if marker is None or state.count_checked:
+        return None
+    state.count_checked = True
+    try:
+        return due_count_reminder(marker, now)
+    except (OSError, OverflowError, ValueError, RecursionError):
+        # Repère illisible (droits, dossier à sa place), date que le poste ne
+        # sait pas mettre à son heure (avant 1970 sous Windows), ou JSON trop
+        # imbriqué : pas de rappel, les autres avertissements restent affichés.
+        return None
+
+
+def due_count_reminder(marker: Path, now: datetime) -> str | None:
+    """Rappel du comptage des jetons, s'il est dû : jamais compté sur ce poste,
+    ou dernier comptage complet vieux de plus de 7 jours.
+
+    Sur l'âge seul, sans regarder les dossiers de conversations (relecture
+    structurelle) : le rappel ne recopie qu'un nombre de jours et
+    une date.
+    """
+    counted_at = _last_count(marker)
+    if counted_at is None:
+        return "les jetons Claude Code n'ont jamais été comptés sur ce poste"
+    age = now - counted_at
+    if age <= COUNT_MAX_AGE:
+        return None
+    return (
+        f"dernier comptage des jetons Claude Code il y a {age.days} jours "
+        f"(le {counted_at.astimezone():%d/%m/%Y})"
+    )
+
+
+def _last_count(marker: Path) -> datetime | None:
+    """Date du dernier comptage complet ; None si le repère est absent ou si son
+    contenu n'est pas celui attendu : jamais compté. Un repère présent mais
+    impossible à lire lève OSError : ce n'est pas « jamais compté »."""
+    try:
+        with marker.open("rb") as handle:
+            content = handle.read(MAX_MARKER_BYTES + 1)
+    except FileNotFoundError:
+        return None
+    if len(content) > MAX_MARKER_BYTES:
+        return None
+    try:
+        raw = json.loads(content)
+    except ValueError:
+        # Ni du JSON, ni de l'UTF-8.
+        return None
+    if not isinstance(raw, dict):
+        return None
+    try:
+        counted_at = datetime.fromisoformat(str(raw.get("counted_at")))
+    except ValueError:
+        return None
+    # Une date sans fuseau horaire est refusée (`CLAUDE.md`).
+    return counted_at if counted_at.tzinfo is not None else None
+
+
 def build_output(
-    findings: list[str], *, context_crossed: bool = False
+    findings: list[str],
+    *,
+    context_crossed: bool = False,
+    count_reminder: str | None = None,
 ) -> dict[str, Any]:
     """Message pour l'humain (systemMessage) et consigne pour Claude.
 
+    `findings` : constats sur le sujet de la conversation (branche, contexte).
     `context_crossed` : un palier de contexte vient d'être franchi ; le message
     ajoute alors la grille « résumer ou repartir ».
+    `count_reminder` : rappel du comptage des jetons, s'il est dû.
     """
-    facts = " ; ".join(findings)
-    human = (
-        f"Avertissement : {facts}. Un nouveau sujet qui deviendra sa propre PR "
-        f"s'ouvre de préférence dans une nouvelle conversation ({GUIDE})."
-    )
-    model = (
-        f"Avertissement automatique du hook conversation_guard : {facts}. "
-        f"Selon {GUIDE}, propose à l'utilisateur, en une phrase et sans "
-        "interrompre la tâche en cours, d'ouvrir une nouvelle conversation pour le "
-        "prochain sujet, avec une demande de départ en trois parties (tâche, "
-        "contexte, scénarios de vérification)."
-    )
+    human: list[str] = []
+    model: list[str] = []
+    if findings:
+        facts = " ; ".join(findings)
+        human.append(
+            f"Avertissement : {facts}. Un nouveau sujet qui deviendra sa propre PR "
+            f"s'ouvre de préférence dans une nouvelle conversation ({GUIDE})."
+        )
+        model.append(
+            f"Avertissement automatique du hook conversation_guard : {facts}. "
+            f"Selon {GUIDE}, propose à l'utilisateur, en une phrase et sans "
+            "interrompre la tâche en cours, d'ouvrir une nouvelle conversation pour "
+            "le prochain sujet, avec une demande de départ en trois parties (tâche, "
+            "contexte, scénarios de vérification)."
+        )
     if context_crossed:
-        human = f"{human} {CONTEXT_ADVICE}"
-        model = (
-            f"{model} Le contexte a franchi un palier : applique la grille de "
+        human.append(CONTEXT_ADVICE)
+        model.append(
+            "Le contexte a franchi un palier : applique la grille de "
             f"{GRID} (sujet, taille du contexte, travail non commité, besoin de "
             "l'historique, longue pause) et dis en une phrase l'option retenue "
             "(continuer, /compact ou nouvelle conversation) et pourquoi."
         )
-    return prompt_output(human, model)
+    if count_reminder is not None:
+        human.append(
+            f"Rappel : {count_reminder}. Les compter au moins une fois par "
+            f"semaine, dans la PR en cours ou une petite PR ({COUNT_SKILL})."
+        )
+        model.append(
+            f"Rappel automatique du hook conversation_guard : {count_reminder}. "
+            "Propose à l'utilisateur, en une phrase et sans interrompre la tâche "
+            f"en cours, de compter les jetons ({COUNT_SKILL}) : dans la PR en "
+            "cours, ou dans une petite PR « docs: compte les jetons de <Prénom> » "
+            "en haut de la pile. Ne lance rien sans son accord."
+        )
+    return prompt_output(" ".join(human), " ".join(model))
 
 
 def run(
@@ -278,8 +388,15 @@ def run(
     stdout: TextIO,
     state_dir: Path,
     environ: Mapping[str, str],
+    *,
+    count_marker: Path | None = None,
+    now: datetime | None = None,
 ) -> None:
-    """Lit l'entrée du hook, met l'état à jour, écrit l'avertissement éventuel."""
+    """Lit l'entrée du hook, met l'état à jour, écrit l'avertissement éventuel.
+
+    `count_marker` : repère du dernier comptage des jetons (None : pas de rappel
+    du comptage) ; `now` : l'heure du message, celle du poste par défaut.
+    """
     payload = json.load(stdin)
     if not isinstance(payload, dict):
         return
@@ -308,9 +425,14 @@ def run(
         for finding in (check_branch(state, start, current), context_finding)
         if finding is not None
     ]
+    count_reminder = check_count(state, count_marker, now or datetime.now(UTC))
     write_state(path, asdict(state))
-    if findings:
-        output = build_output(findings, context_crossed=context_finding is not None)
+    if findings or count_reminder is not None:
+        output = build_output(
+            findings,
+            context_crossed=context_finding is not None,
+            count_reminder=count_reminder,
+        )
         json.dump(output, stdout, ensure_ascii=False)
 
 
@@ -324,8 +446,14 @@ def main() -> int:
     """Point d'entrée du hook : ne bloque jamais, quoi qu'il arrive."""
     use_utf8_streams()
     try:
-        run(sys.stdin, sys.stdout, default_state_dir(), os.environ)
-    except Exception:  # noqa: BLE001
+        run(
+            sys.stdin,
+            sys.stdout,
+            default_state_dir(),
+            os.environ,
+            count_marker=Path.home() / COUNT_MARKER,
+        )
+    except Exception:
         # Un avertissement manqué vaut mieux qu'un message bloqué ou une erreur
         # affichée à chaque message : toute erreur rend le hook muet (règle ruff
         # BLE001, « exception trop large », levée ici pour cette raison).

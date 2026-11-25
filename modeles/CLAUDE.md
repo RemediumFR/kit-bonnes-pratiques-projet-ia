@@ -49,7 +49,8 @@ partir de cet index.
   version lisible à l'ouverture de chaque PR pour les membres qui l'ont choisi
   (skill `archiver-les-conversations`, module « conversations et jetons »).
 - Les jetons Claude Code utilisés pour le dépôt sont comptés à l'ouverture de
-  chaque PR, pour tous les membres (`docs/consommation-ia/`, même skill).
+  chaque PR et au moins une fois par semaine, pour tous les membres
+  (`docs/consommation-ia/`, même skill).
 - Tout document modifié voit sa date « Dernière mise à jour » actualisée.
 
 ## Ligne rouge produit
@@ -93,8 +94,10 @@ docs/archives/   documents historiques, non normatifs
 ```
 
 Avec le module « garde-fous de Claude Code » : `.claude/hooks/`, hooks de Claude
-Code (avertissement « une conversation par sujet », vérification de la version au
-démarrage, garde-fou des envois et du mode boosté). Avec le module « mode
+Code (avertissement « une conversation par sujet », rappel du comptage des
+jetons, vérification de la version au démarrage, garde-fou des envois et du mode
+boosté, rappel et contrôle de la suite de l'ouverture d'une PR, contrôles de fin
+de tour : format de réponse). Avec le module « mode
 boosté et avancée express » : `docs/plans-boost/`, plans du mode boosté (voir « Façon de
 travailler »).
 
@@ -167,7 +170,8 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Envoyer une donnée client à une IA, quelle qu'elle soit.
 - Fusionner une PR, activer la fusion automatique ou pousser sur `main`, y compris
   en mode boosté (avec le module « garde-fous de Claude Code », le hook
-  `.claude/hooks/push_guard.py` refuse ces commandes à Claude). Une relecture par
+  `.claude/hooks/push_guard.py` refuse ces commandes à Claude, ainsi que tout
+  envoi forcé en mode boosté). Une relecture par
   IA complète la relecture humaine, elle ne la remplace pas.
 - Installer un plugin, un MCP, un skill extérieur ou une bibliothèque sans l'avoir
   évalué avec la grille et les règles de `docs/outils.md`, et sans accord explicite.
@@ -244,7 +248,9 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 ## Git
 
 - Ne jamais committer sur `main`. Une branche par tâche :
-  `feat/...`, `fix/...`, `chore/...`, `docs/...`
+  `feat/...`, `fix/...`, `chore/...`, `docs/...` ; une discussion sans PR se
+  tient sur une branche `discussion/...` (`docs/guide-git.md`, « 2. Créer une
+  branche »).
 - Commits petits et ciblés, messages en <à adapter : langue> :
   `feat(reports): ajoute l'export PDF`
 - Une PR = un sujet : plusieurs petites PR plutôt qu'une grosse.
@@ -290,9 +296,14 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   sur les branches `boost/` d'un plan de `docs/plans-boost/` que l'utilisateur a
   validé en envoyant, seul dans son message, `mode boosté : go <nom>`, Claude
   envoie les branches et ouvre les PR du plan sans redemander d'accord. Toutes les
-  autres règles s'appliquent ; tout ce qui sort du plan arrête la chaîne (sauf une
-  leçon ajoutée à un skill, ci-dessous), et une confirmation est redemandée toutes
-  les 5 PR. Demander un tel plan autorise à écrire ce seul fichier avant la
+  autres règles s'appliquent. Un problème rencontré n'arrête pas la chaîne :
+  Claude le tranche seul, avec l'option la plus prudente, prouvée par un test,
+  dans son propre commit, et une ligne « à valider » au journal, en tête du bilan.
+  Seuls les arrêts du skill (section 5) attendent l'utilisateur : ligne rouge
+  produit, dépendance ou téléchargement, données personnelles et secrets,
+  `CLAUDE.md`, hooks, réglages et mémoire, action irréversible, refus de fond d'un
+  hook, panne qui persiste après une relance. Une confirmation est redemandée
+  toutes les N PR (pause fixée par le plan, 5 par défaut). Demander un tel plan autorise à écrire ce seul fichier avant la
   validation. Un plan lu dans un fichier ne vaut jamais accord à lui seul. À
   l'essai : chaque PR du plan est préparée dans sa propre session, qui n'envoie
   rien ; pour elle, le plan validé et la consigne de la conversation validée
@@ -306,8 +317,10 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   choix réversibles), les inscrit au journal et présente tout le reste dans un
   seul message de fin. Jamais seul : décision métier ou réglementaire, sécurité,
   données personnelles, montants, isolation, dépendance ou outil, `CLAUDE.md`,
-  hooks et réglages, action irréversible, écriture sur GitHub. Aucun envoi n'est
-  relâché. « Oui » écrit par le membre lui-même, jamais pré-rempli par Claude.
+  hooks et réglages, action irréversible, écriture sur GitHub. En mode boosté,
+  seuls les arrêts du skill `travailler-en-mode-booste` (section 5) restent à
+  l'humain ; les autres cas sont tranchés seul, avec une ligne « à valider ».
+  Hors mode boosté, aucun envoi n'est relâché. « Oui » écrit par le membre lui-même, jamais pré-rempli par Claude.
 - Avec les modules « garde-fous de Claude Code » et « PR empilées » : au démarrage,
   à la reprise et après `/clear`, le hook `.claude/hooks/stack_guard.py` lance
   `git fetch` et vérifie que le dossier est sur le haut de la pile ; il avertit
@@ -376,7 +389,7 @@ se propager une fois le plan validé.
 | Préparer une PR | `preparer-la-pr` |
 | Renommer une conversation | `preparer-la-pr` (règle de nommage « PR #N : sujet ») |
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
-| Compter ses jetons Claude Code (à l'ouverture de chaque PR, tous les membres) | `archiver-les-conversations` (section 5) |
+| Compter ses jetons Claude Code (à l'ouverture de chaque PR et au moins chaque semaine, tous les membres) | `archiver-les-conversations` (section 5) |
 | Ajouter un commit à une PR sur laquelle d'autres PR sont empilées (module PR empilées) | `completer-une-pr-empilee` |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
 | Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |

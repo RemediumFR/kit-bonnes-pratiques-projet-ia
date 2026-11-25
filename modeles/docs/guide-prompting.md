@@ -55,6 +55,27 @@ un autre sujet à la conversation, et elle ne cite que le début du rapport : le
 résultat se vérifie avant usage. Chaque session liée travaille dans son propre
 dossier de travail, pour ne pas écraser les fichiers de l'autre.
 
+**Le Remote Control suit les sessions lancées.** Quand une conversation qui a le
+Remote Control activé lance une session (session liée, session d'une PR en mode
+boosté), cette session reçoit elle aussi le Remote Control : sans lui, le membre
+qui suit depuis son téléphone ne la voit pas et ne peut pas répondre à ses
+demandes d'autorisation. Juste après le lancement, la conversation lit son propre
+état (`get_session` avec « self », champ `remoteControlState`) ; s'il vaut « on »,
+elle active le Remote Control de la session lancée (`set_remote_control`, avec
+l'identifiant rendu au lancement). L'application demande au membre d'approuver
+chaque activation ; en mode auto, elle peut la refuser. Une règle d'autorisation
+de l'outil dans les réglages personnels du membre (`~/.claude/settings.json`,
+`permissions.allow` : `mcp__ccd_session_mgmt__set_remote_control`) évite ce
+refus ; sans elle, le membre active le Remote Control à la main, par
+l'interrupteur de la session dans l'application de bureau. Une session démarrée
+par le membre depuis une carte est retrouvée au tour suivant dans la liste des
+sessions liées (`list_sessions`, `linked`), puis traitée de même. Activation
+refusée ou indisponible (session qui n'a pas encore fait de tour, session lancée
+depuis un autre appareil ou sans surveillance) : le dire en une ligne, sans
+réessayer sous une autre forme. Une conversation sans Remote Control n'active
+rien, et une session lancée n'active jamais le Remote Control d'une autre
+session. Risque : `docs/securite.md`, « Risques connus des postes de travail ».
+
 **Résumer ou repartir.** À un moment clé (sujet terminé, PR ouverte, reprise après
 une pause, avertissement de palier du hook « une conversation par sujet » s'il est
 installé), Claude choisit entre continuer tel quel, résumer le contexte
@@ -198,7 +219,9 @@ qui imposait son format, ont décidé de ce contrôle.
 - Avec le même module, pour laisser Claude avancer seul sur un plan, répondre
   « Go en avancée express : oui » en le validant (skill `avancer-en-express`) : il
   décide seul ce que sa grille lui laisse, consigne ces décisions au journal et
-  rend un seul message de fin, avec une question « Journal : tout garder ».
+  rend un seul message de fin. Le journal y est toujours présenté et gardé
+  d'office : sans réponse, tout est gardé ; écrire « annuler D3 » défait une
+  décision, jusqu'à la fusion de la PR.
 
 ### Niveaux d'effort
 

@@ -12,7 +12,9 @@ du membre (docs/consommation-ia/<prénom>.csv) : une ligne par conversation, bra
 Git, jour (UTC), modèle, vitesse et palier de prix, avec le prix de chaque type de
 jeton en vigueur ce jour-là (docs/consommation-ia/tarifs.csv) et le coût qui en
 découle. La branche est celle où la requête a eu lieu : une branche correspond à
-une PR.
+une PR. Les dossiers de conversations que le membre a listés hors du dépôt
+(~/.claude/projet-dossiers-de-conversations.txt) sont comptés aussi, sous la
+mention « (hors dépôt) » à la place de la branche.
 
 Le coût est hypothétique : l'abonnement Claude Team est un forfait, il n'est pas
 facturé au jeton. Aucun contenu de conversation n'est recopié, seulement des
@@ -29,34 +31,38 @@ Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 from __future__ import annotations
 
 import argparse
-import csv
 import json
+import os
 import re
 import sys
+import tempfile
 import unicodedata
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
 from conversation_folders import default_source_dirs
+from redaction import load_masked_words
 from stack_check import StackCheckError, check_archive_target
+from usage_files import (
+    OUTSIDE_REPOSITORY,
+    PRICE_COLUMNS,
+    RATES_FILE,
+    TOKEN_TYPES,
+    CountError,
+    parse_day,
+    parse_decimal,
+    read_csv,
+    read_usage,
+    tokens_of,
+    write_rows,
+)
+from usage_report import show_by_branch, summarize
 
-# Types de jetons, dans l'ordre des colonnes, et leur nom dans les fichiers CSV.
-TOKEN_TYPES: dict[str, str] = {
-    "input": "entree",
-    "cache_write_5m": "ecriture_cache_5min",
-    "cache_write_1h": "ecriture_cache_1h",
-    "cache_read": "lecture_cache",
-    "output": "sortie",
-}
-PRICE_COLUMNS = [f"prix_{label}" for label in TOKEN_TYPES.values()]
-TOKEN_COLUMNS = [f"jetons_{label}" for label in TOKEN_TYPES.values()]
-
-RATES_FILE = "tarifs.csv"
 RATE_COLUMNS = [
     "modele",
     "vitesse",
@@ -66,30 +72,22 @@ RATE_COLUMNS = [
     "releve_le",
     "source",
 ]
-USAGE_COLUMNS = [
-    "session",
-    "branche",
-    "jour",
-    "modele",
-    "vitesse",
-    "palier_au_dela_de",
-    "requetes",
-    *TOKEN_COLUMNS,
-    *PRICE_COLUMNS,
-    "cout_usd",
-]
-# Ancien format, sans la branche : encore lu, réécrit au format
-# actuel au comptage suivant. Ses lignes ont une branche vide (inconnue).
-LEGACY_USAGE_COLUMNS = [c for c in USAGE_COLUMNS if c != "branche"]
 SPEEDS = {"standard", "fast"}
 
-# Regroupements de l'affichage par branche. Le fichier garde le nom brut de la
-# branche : la règle de regroupement peut changer sans perte d'information.
-UNKNOWN_BRANCH = "(branche inconnue)"
-OUTSIDE_PR = "(hors PR : HEAD ou copie de travail claude/...)"
-# Les copies de travail de Claude Code ont une branche `claude/...` : aucune PR
-# n'en part. Les renommer au début (SKILL.md, section 5).
-WORKTREE_BRANCH_PREFIX = "claude/"
+# Dossiers de conversations hors du dépôt, que le membre fait compter en plus :
+# sa liste personnelle, sur son poste et hors du dépôt, comme la liste des mots à
+# masquer de l'export. Un dossier par ligne ; un nom sans chemin désigne un
+# dossier de ~/.claude/projects.
+PERSONAL_SOURCES_FILE_NAME = (
+    "projet-dossiers-de-conversations.txt"  # <à adapter : nom du projet>
+)
+
+# Repère du dernier comptage complet, hors du dépôt : le rappel du hook
+# conversation_guard.py le lit (même emplacement dans `.claude/hooks/`, qui ne
+# peut pas importer ce module ; un test de chaque côté fixe ce chemin).
+COUNT_MARKER = (
+    Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
+)  # <à adapter : nom du projet>
 
 # Messages produits par Claude Code lui-même, sans appel au modèle (0 jeton).
 IGNORED_MODELS = {"<synthetic>"}
@@ -103,9 +101,10 @@ COST_STEP = Decimal("0.000001")
 # ou un tiret (« Jean-Luc », « D'Arcy »). Rien qui puisse former un chemin.
 MEMBER_NAME = re.compile(r"[^\W\d_]+(?:[ '’-][^\W\d_]+)*")
 
-
-class CountError(Exception):
-    """Erreur à afficher telle quelle : le comptage s'arrête sans rien écrire."""
+# Identifiant de conversation accepté pour un dossier hors dépôt : même forme que
+# celle qu'accepte le hook (`.claude/hooks/hook_support.py`, SESSION_ID), qui ne
+# peut pas être importé d'ici. Les identifiants de Claude Code (UUID) y entrent.
+SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 @dataclass(frozen=True)
@@ -168,53 +167,6 @@ def member_file_name(member: str) -> str:
     return f"{slug}.csv"
 
 
-def _read_csv(
-    path: Path, columns: list[str], legacy: list[str] | None = None
-) -> list[dict[str, str]]:
-    """Lit un fichier CSV dont les colonnes doivent être exactement `columns`.
-
-    `legacy` : ancien jeu de colonnes encore accepté ; les colonnes qui lui
-    manquent reçoivent une valeur vide.
-    """
-    with path.open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        if reader.fieldnames != columns and (
-            legacy is None or reader.fieldnames != legacy
-        ):
-            raise CountError(
-                f"{path} : colonnes inattendues {reader.fieldnames}, "
-                f"attendu {columns}. Fichier laissé tel quel."
-            )
-        rows = list(reader)
-    for line, row in enumerate(rows, start=2):
-        # Une ligne trop courte donne des valeurs None, une trop longue une clé
-        # None : csv ne le signale pas lui-même.
-        if None in row or None in row.values():
-            raise CountError(f"{path.name}, ligne {line} : nombre de colonnes faux.")
-        for column in columns:
-            row.setdefault(column, "")
-    return rows
-
-
-def _decimal(value: str, where: str) -> Decimal:
-    try:
-        number = Decimal(value)
-    except InvalidOperation as error:
-        raise CountError(f"{where} : « {value} » n'est pas un nombre.") from error
-    if not number.is_finite() or number < 0:
-        raise CountError(f"{where} : « {value} » doit être un nombre positif ou nul.")
-    return number
-
-
-def _day(value: str, where: str) -> date:
-    try:
-        return date.fromisoformat(value)
-    except ValueError as error:
-        raise CountError(
-            f"{where} : date « {value} » invalide (AAAA-MM-JJ)."
-        ) from error
-
-
 def load_rates(path: Path) -> list[Rate]:
     """Lit et vérifie la table des tarifs."""
     if not path.is_file():
@@ -224,7 +176,7 @@ def load_rates(path: Path) -> list[Rate]:
         )
     rates: list[Rate] = []
     seen: set[tuple[str, str, int, date]] = set()
-    for line, row in enumerate(_read_csv(path, RATE_COLUMNS), start=2):
+    for line, row in enumerate(read_csv(path, RATE_COLUMNS), start=2):
         where = f"{path.name}, ligne {line}"
         model, speed = row["modele"].strip(), row["vitesse"].strip()
         if not model or not row["source"].strip():
@@ -239,9 +191,11 @@ def load_rates(path: Path) -> list[Rate]:
             )
         threshold = int(row["palier_au_dela_de"])
         valid_from = (
-            _day(row["valable_depuis"], where) if row["valable_depuis"] else date.min
+            parse_day(row["valable_depuis"], where)
+            if row["valable_depuis"]
+            else date.min
         )
-        _day(row["releve_le"], where)
+        parse_day(row["releve_le"], where)
         key = (model, speed, threshold, valid_from)
         if key in seen:
             raise CountError(f"{where} : tarif en double pour {model}.")
@@ -249,7 +203,7 @@ def load_rates(path: Path) -> list[Rate]:
         raw = {
             kind: row[f"prix_{label}"].strip() for kind, label in TOKEN_TYPES.items()
         }
-        prices = {kind: _decimal(value, where) for kind, value in raw.items()}
+        prices = {kind: parse_decimal(value, where) for kind, value in raw.items()}
         rates.append(Rate(model, speed, threshold, valid_from, prices, raw))
     if not rates:
         raise CountError(f"{path} : aucun tarif.")
@@ -312,6 +266,28 @@ def _session_of(entry: Mapping[str, Any], path: Path, source: Path) -> str:
     if isinstance(session, str) and session:
         return session
     return path.relative_to(source).parts[0].removesuffix(".jsonl")
+
+
+def _outside_session(entry: Mapping[str, Any], rank: int) -> str:
+    """Session d'une requête d'un dossier hors dépôt (liste personnelle).
+
+    Seul le `sessionId` noté par Claude Code est accepté, et seulement s'il a la
+    forme d'un identifiant (même forme que les sessions lues par le hook,
+    hook_support.SESSION_ID). Jamais de repli sur le nom d'un fichier ou d'un
+    dossier : il viendrait d'un autre projet et partirait dans le fichier du
+    membre, committé (revue de sécurité de la PR). Sinon, le
+    comptage est refusé ; le message ne cite que le rang du dossier dans la
+    liste, ni son chemin ni la valeur lue.
+    """
+    session = entry.get("sessionId")
+    if isinstance(session, str) and SESSION_ID.fullmatch(session):
+        return session
+    raise CountError(
+        f"Dossier n° {rank} de la liste personnelle des dossiers de conversations : "
+        "une conversation n'a pas d'identifiant reconnaissable. Rien n'a été "
+        "écrit. Retirer ce dossier de la liste personnelle, ou vérifier qu'il "
+        "contient bien des conversations de Claude Code."
+    )
 
 
 def _branch_of(entry: Mapping[str, Any], where: str) -> str:
@@ -397,15 +373,24 @@ def _entries(path: Path, report: ReadReport) -> Iterator[tuple[int, dict[str, An
                 yield number, entry
 
 
-def read_requests(files: list[tuple[Path, Path]]) -> ReadReport:
+def read_requests(
+    files: list[tuple[Path, Path]], outside: Iterable[Path] = ()
+) -> ReadReport:
     """Lit toutes les requêtes des conversations, chacune comptée une seule fois.
 
     `files` : couples (dossier de conversations, fichier), dans l'ordre de
     lecture. Une réponse peut être écrite plusieurs fois (diffusion en continu,
     ou copie d'une conversation) : l'identifiant du message et celui de la
     requête la désignent ; on garde sa dernière version, la plus complète.
+
+    `outside` : dossiers hors du dépôt (liste personnelle). Leurs requêtes
+    portent OUTSIDE_REPOSITORY à la place de leur branche, et leur session doit
+    être un identifiant (`_outside_session`).
     """
     report = ReadReport()
+    # Rang de chaque dossier hors dépôt dans la liste personnelle, pour les
+    # messages : jamais son chemin ni son nom.
+    outside_rank = {folder: rank for rank, folder in enumerate(outside, start=1)}
     unique: dict[tuple[str, ...], Request] = {}
     for source, path in files:
         for number, entry in _entries(path, report):
@@ -413,6 +398,9 @@ def read_requests(files: list[tuple[Path, Path]]) -> ReadReport:
             request = _request_from(entry, path, source, where)
             if request is None:
                 continue
+            if source in outside_rank:
+                request.session = _outside_session(entry, outside_rank[source])
+                request.branch = OUTSIDE_REPOSITORY
             message_id = entry["message"].get("id")
             key = (
                 (str(message_id), str(entry.get("requestId")))
@@ -484,29 +472,6 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
     return rows
 
 
-def _read_usage(path: Path) -> list[dict[str, str]]:
-    """Lit le fichier d'un membre et vérifie chaque ligne dès la lecture : la
-    suite (fusion, tri, totaux) peut alors se fier aux valeurs. Un fichier à
-    l'ancien format (sans la branche) est accepté : branche vide."""
-    rows = _read_csv(path, USAGE_COLUMNS, legacy=LEGACY_USAGE_COLUMNS)
-    for line, row in enumerate(rows, start=2):
-        where = f"{path.name}, ligne {line}"
-        if not (row["session"] and row["modele"] and row["vitesse"]):
-            raise CountError(f"{where} : session, modèle et vitesse obligatoires.")
-        _day(row["jour"], where)
-        for column in ("palier_au_dela_de", "requetes", *TOKEN_COLUMNS):
-            if not row[column].isdigit():
-                raise CountError(f"{where} : « {row[column]} » n'est pas un entier.")
-        for column in (*PRICE_COLUMNS, "cout_usd"):
-            _decimal(row[column], where)
-    return rows
-
-
-def _tokens_of(rows: Iterable[dict[str, str]]) -> int:
-    """Total des jetons de lignes déjà vérifiées."""
-    return sum(int(row[column]) for row in rows for column in TOKEN_COLUMNS)
-
-
 def merge(
     existing: list[dict[str, str]], fresh: list[dict[str, str]]
 ) -> tuple[list[dict[str, str]], list[str], list[str]]:
@@ -534,7 +499,7 @@ def merge(
         if session not in new:
             kept.append(session)
             rows.extend(old[session])
-        elif session in old and _tokens_of(old[session]) > _tokens_of(new[session]):
+        elif session in old and tokens_of(old[session]) > tokens_of(new[session]):
             protected.append(session)
             rows.extend(old[session])
         else:
@@ -552,90 +517,71 @@ def merge(
     return rows, sorted(kept), sorted(protected)
 
 
-def write_rows(path: Path, rows: list[dict[str, str]]) -> None:
-    """Écrit le fichier d'un coup : un fichier à moitié écrit n'est jamais laissé."""
-    temporary = path.with_suffix(".tmp")
-    with temporary.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=USAGE_COLUMNS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
-    temporary.replace(path)
+def personal_sources_file() -> Path:
+    """Emplacement de la liste personnelle des dossiers de conversations hors
+    dépôt, sur le poste du membre."""
+    return Path.home() / ".claude" / PERSONAL_SOURCES_FILE_NAME
 
 
-def _member_files(directory: Path) -> list[Path]:
-    """Fichiers de comptage de tous les membres (tout sauf la table des tarifs)."""
-    files = sorted(p for p in directory.glob("*.csv") if p.name != RATES_FILE)
-    if not files:
-        raise CountError(f"Aucun fichier de membre dans {directory}.")
-    return files
+def personal_source_dirs(path: Path) -> tuple[list[Path], list[Path]]:
+    """Dossiers de la liste personnelle : ceux qui existent, puis ceux qui sont
+    introuvables. Aucune liste : aucun dossier.
+
+    Même format que la liste des mots à masquer, dont la lecture est reprise :
+    un dossier par ligne, lignes vides et lignes commençant par « # » ignorées.
+    Un nom sans chemin désigne un dossier de ~/.claude/projects.
+    """
+    projects = Path.home() / ".claude" / "projects"
+    found: list[Path] = []
+    missing: list[Path] = []
+    for line in load_masked_words(path):
+        # `projects / <chemin absolu>` rend le chemin absolu tel quel.
+        folder = (projects / Path(line).expanduser()).resolve()
+        target = found if folder.is_dir() else missing
+        if folder not in target:
+            target.append(folder)
+    return found, missing
 
 
-def summarize(directory: Path) -> list[str]:
-    """Totaux par membre et par mois, à partir des fichiers de tous les membres."""
-    lines = []
-    grand_total = Decimal(0)
-    for path in _member_files(directory):
-        months: dict[str, dict[str, Decimal]] = defaultdict(
-            lambda: defaultdict(Decimal)
-        )
-        for row in _read_usage(path):
-            month = months[row["jour"][:7]]
-            for column in ("requetes", *TOKEN_COLUMNS, "cout_usd"):
-                month[column] += Decimal(row[column])
-        lines.append(f"{path.stem} :")
-        for name, month in sorted(months.items()):
-            tokens = " ; ".join(
-                f"{column.removeprefix('jetons_')} {int(month[column]):,}"
-                for column in TOKEN_COLUMNS
-            )
-            lines.append(
-                f"  {name} : {int(month['requetes']):,} requêtes ; {tokens} ; "
-                f"{month['cout_usd']:.2f} $"
-            )
-            grand_total += month["cout_usd"]
-    lines.append(f"Coût hypothétique total, tous membres : {grand_total:.2f} $")
-    return lines
-
-
-def branch_label(branch: str) -> str:
-    """Nom affiché d'une branche : `HEAD` (aucune branche) et les copies de
-    travail `claude/...` ne correspondent à aucune PR."""
-    if not branch:
-        return UNKNOWN_BRANCH
-    if branch == "HEAD" or branch.startswith(WORKTREE_BRANCH_PREFIX):
-        return OUTSIDE_PR
-    return branch
-
-
-def by_branch(directory: Path) -> list[str]:
-    """Totaux par branche Git (donc par PR), tous membres confondus, du plus
-    coûteux au moins coûteux, à partir des fichiers de tous les membres."""
-    totals: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
-    for path in _member_files(directory):
-        for row in _read_usage(path):
-            total = totals[branch_label(row["branche"])]
-            total["requetes"] += Decimal(row["requetes"])
-            total["jetons"] += _tokens_of([row])
-            total["cout_usd"] += Decimal(row["cout_usd"])
-    lines = ["Par branche, tous membres :"]
-    for name, total in sorted(totals.items(), key=lambda t: (-t[1]["cout_usd"], t[0])):
-        lines.append(
-            f"  {name} : {int(total['requetes']):,} requêtes ; "
-            f"{int(total['jetons']):,} jetons ; {total['cout_usd']:.2f} $"
-        )
-    grand_total = sum((t["cout_usd"] for t in totals.values()), Decimal(0))
-    lines.append(f"Coût hypothétique total, tous membres : {grand_total:.2f} $")
-    return lines
+def write_count_marker(path: Path) -> None:
+    """Note, hors du dépôt, la date de ce comptage complet, pour le rappel du
+    hook conversation_guard.py. Rien d'autre : ni dossier, ni contenu."""
+    marker = {"counted_at": datetime.now(UTC).isoformat()}
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Fichier temporaire au nom imprévisible, créé par `mkstemp` (jamais un
+    # fichier existant, lecture réservée à l'utilisateur) : un fichier ou un lien
+    # posé d'avance sous un nom deviné n'est jamais écrit. Même règle que le hook
+    # (hook_support.write_state ; revue de sécurité de la PR).
+    descriptor, temporary = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.stem}-", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(marker))
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def count_member(args: argparse.Namespace) -> None:
     """Compte les jetons du poste et met à jour le fichier du membre."""
     target = args.dir / member_file_name(args.member)
     rates = load_rates(args.dir / RATES_FILE)
-    sources: list[Path] = args.source or default_source_dirs(
+    # Dossiers hors dépôt (liste personnelle), lus en plus de ceux du dépôt.
+    # Avec --source, seuls les dossiers demandés sont lus.
+    outside: list[Path] = []
+    missing: list[Path] = []
+    if args.source:
+        sources: list[Path] = args.source
+    else:
         # Le script vit dans le dépôt : on part de son propre dossier.
-        Path(__file__).resolve().parent
-    )
+        sources = default_source_dirs(Path(__file__).resolve().parent)
+        listed, missing = personal_source_dirs(personal_sources_file())
+        # Un dossier du dépôt cité dans la liste reste un dossier du dépôt.
+        repository = {source.resolve() for source in sources}
+        outside = [folder for folder in listed if folder not in repository]
+    sources = [*sources, *outside]
     if not sources:
         raise CountError("Aucun dossier de conversations trouvé.")
     for source in sources:
@@ -644,7 +590,7 @@ def count_member(args: argparse.Namespace) -> None:
     # Avant d'écrire : aucune autre PR ouverte ne doit porter de comptage absent
     # de cette branche (stack_check.py).
     check_archive_target(args.dir)
-    existing = _read_usage(target) if target.exists() else []
+    existing = read_usage(target) if target.exists() else []
 
     # Fichiers listés une seule fois : ceux qu'on affiche sont ceux qu'on lit.
     files = [(s, p) for s in sources for p in sorted(s.rglob("*.jsonl"))]
@@ -652,11 +598,21 @@ def count_member(args: argparse.Namespace) -> None:
     print("Dossiers de conversations lus :")
     for source in sources:
         count = sum(1 for s, _ in files if s == source)
-        print(f"  {source} ({count} fichier(s))")
-    report = read_requests(files)
+        note = " ; hors dépôt, liste personnelle" if source in outside else ""
+        print(f"  {source} ({count} fichier(s){note})")
+    for folder in missing:
+        print(f"Dossier de la liste personnelle introuvable, ignoré : {folder}")
+    report = read_requests(files, outside)
     fresh = build_rows(report.requests, rates)
     rows, kept, protected = merge(existing, fresh)
     write_rows(target, rows)
+    if not args.source:
+        # Comptage complet : le rappel du hook repart de cette date. Un repère
+        # impossible à écrire ne fait pas échouer le comptage, déjà enregistré.
+        try:
+            write_count_marker(Path.home() / COUNT_MARKER)
+        except OSError as error:
+            print(f"Repère du dernier comptage non écrit (rappel inchangé) : {error}")
 
     tokens: Counter[str] = Counter()
     for request in report.requests:
@@ -711,7 +667,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.summary:
             print("\n".join(summarize(args.dir)))
         elif args.by_branch:
-            print("\n".join(by_branch(args.dir)))
+            print("\n".join(show_by_branch(args.dir)))
         else:
             count_member(args)
     except (CountError, StackCheckError, RuntimeError, OSError) as error:
