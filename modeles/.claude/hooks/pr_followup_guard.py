@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Imports placés après l'ajout du dossier au chemin (ruff les accepte après
 # `sys.path.insert`).
-from hook_support import claim_call, prompt_output, run_git, use_utf8_streams
+from hook_support import claim_call, prompt_output, use_utf8_streams
 from pr_followup import (
     GUIDE,
     RESERVED_LABEL,
@@ -46,6 +46,7 @@ from pr_followup import (
     mark_renamed,
     reminder,
     reservation_reminder,
+    resolve_tip,
     start,
     unverified,
 )
@@ -85,9 +86,7 @@ def _stdout_of(response: object) -> str:
 def _commit_of(directory: Path | None, branch: str) -> str | None:
     if directory is None:
         return None
-    return run_git(
-        directory, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"
-    )
+    return resolve_tip(directory, f"refs/heads/{branch}")
 
 
 def on_create(create: PrCreate, stdout: str, followups: Path) -> dict[str, Any] | None:
@@ -193,7 +192,7 @@ def main() -> int:
     raw = sys.stdin.read()
     try:
         run(io.StringIO(raw), sys.stdout, default_path())
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         # Le hook ne doit jamais se taire en panne : sinon la suite de la PR ne
         # serait ni rappelée ni vérifiée, sans que personne le sache (règle
         # ruff BLE001, « exception trop large », levée pour cette raison).

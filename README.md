@@ -23,8 +23,8 @@ avait appris jusqu'au 21/11/2026 (`INVENTAIRE.md`, section 11) : lots 4A (tronc
 commun et PR empilées) et 4B (garde-fous, mode boosté, conversations et jetons) ;
 son lot 4C, jamais écrit, est absorbé par la mise à jour 5. Celle-ci reprend ce
 que le projet d'origine a appris jusqu'au 25/11/2026, en cinq lots (section 12) :
-les lots 5A (tronc commun) et 5B (PR empilées, conversations et jetons) sont
-faits ; les lots 5C (garde-fous et mode boosté), 5D (backend, pont, données
+les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons) et 5C
+(garde-fous et mode boosté) sont faits ; les lots 5D (backend, pont, données
 personnelles) et 5E (interface et veille) restent à écrire. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée.
@@ -50,15 +50,24 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
 | Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
 | PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py` et liste des autres branches à récupérer `branch_copies.py`, rangés dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) ; réglage GitHub « Automatically delete head branches » (`docs/guide-git.md`, « 8. Fusionner ») | à jour (lot 5B) ; exige le dossier du skill `archiver-les-conversations` |
-| Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 4B) ; `stack_guard.py` exige le module « PR empilées » |
-| Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` | nouveau (lot 3D), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
+| Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
+| Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 
 **Dépendances entre ces modules.** Le mode boosté ne tient pas sans le hook de
 garde (`push_guard.py`), qui en vérifie le cadre ; ce hook, lui, sert seul : il
 refuse à Claude les envois vers `main` et les fusions. `stack_guard.py` lance le
 contrôle de la pile du module « PR empilées » (`stack_status.py`) : sans ce
 module, retirer `stack_guard.py`, son test et son entrée `SessionStart` de
-`.claude/settings.json`. Sans le module « conversations et jetons », la suite de
+`.claude/settings.json`. Le résumé des nouveautés de `docs/bienvenue.md` au
+démarrage passe par `stack_guard.py` : il suit le même sort. Le contrôle au commit
+de `docs/bienvenue.md` (`.pre-commit-config.yaml`) appelle `welcome.py`, qui
+n'importe que `hook_support.py` : sans le module « garde-fous », garder ces deux
+fichiers, ou retirer ce bloc. Les règles de `skill_reminder.py` visent le module
+backend (dossiers de `CODE_FOLDERS`) : sans backend, retirer ce hook, son test,
+ses deux entrées `PostToolUse` de `.claude/settings.json`, la section « Rappel du
+skill attendu » de `docs/outils.md` et sa mention dans `CLAUDE.md` (« Structure
+du dépôt »). Sans le module
+« conversations et jetons », la suite de
 l'ouverture d'une PR (`pr_followup_guard.py`) exige quand même l'archive et les
 jetons : les inscrire dans la description de chaque PR par les cases
 « - [ ] Sans objet — archive » et « - [ ] Sans objet — jetons » (skill
@@ -118,7 +127,10 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    `docs/outils.md`, ses passages de `docs/guide-prompting.md`, `docs/guide-git.md`
    et `preparer-la-pr`, et ses trois lignes de `docs/questions-ouvertes.md` ; le
    hook `push_guard.py` reste utile seul. Avancée express seule : garder
-   `avancer-en-express`, retirer le reste du mode boosté.
+   `avancer-en-express`, retirer le reste du mode boosté. Pour garder le contrôle
+   au commit de `docs/bienvenue.md` sans le module « garde-fous », garder aussi
+   `.claude/hooks/welcome.py` et `hook_support.py` ; sinon, retirer le bloc local
+   de `.pre-commit-config.yaml`.
 
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 
@@ -190,7 +202,7 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
 ## Les repères à adapter
 
-127 lignes à repère dans 57 fichiers de `modeles/`. Pour les compter :
+132 lignes à repère dans 60 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -203,7 +215,7 @@ git grep -c "<à adapter" -- modeles
 | `docs/plan-et-decisions.md` | 5 | Le projet, l'équipe, le positionnement, les modules, les étapes fonctionnelles. |
 | `.claude/skills/concevoir-un-ecran/SKILL.md` | 5 | Décision d'apparence, maquette de référence et description des écrans, surfaces de l'application, jetons du système de design, forme des erreurs de l'API. |
 | `docs/architecture.md` | 4 | Vue d'ensemble, identifiant de locataire, première ligne du format des décisions, sauvegardes. |
-| `docs/outils.md` | 7 | Compte et plan GitHub, outils des postes, ce que l'offre Claude de l'équipe montre des jetons, durée mesurée des tests, outils propres au projet ; nom de la liste personnelle des dossiers de conversations, interrupteur des contrôles de fin de tour. |
+| `docs/outils.md` | 8 | Compte et plan GitHub, outils des postes, ce que l'offre Claude de l'équipe montre des jetons, durée mesurée des tests, outils propres au projet ; nom de la liste personnelle des dossiers de conversations, interrupteur des contrôles de fin de tour, dossiers surveillés par le rappel du skill attendu. |
 | `docs/points-a-valider.md` | 4 | Le responsable métier, les sections et leurs lettres, les premières lignes des deux tableaux. |
 | `docs/securite.md` | 4 | Mesures en place, limites connues, risques connus, protection de la branche principale. |
 | `.claude/skills/ecrire-du-typescript/SKILL.md` | 3 | Noms des fichiers communs de l'interface, formes de l'API, langue de mise en forme des montants et des dates. |
@@ -252,6 +264,9 @@ git grep -c "<à adapter" -- modeles
 | `.claude/hooks/push_guard_plan.py` | 1 | Nom du dossier d'état (module garde-fous). |
 | `.claude/hooks/pr_followup.py` | 1 | Nom du dossier d'état de la suite des PR (module garde-fous). |
 | `.claude/hooks/turn_guard.py` | 1 | Nom de l'interrupteur des contrôles de fin de tour (module garde-fous). |
+| `.claude/hooks/stack_guard.py` | 1 | Nom du pilote de fusion des archives, le même que `DRIVER_NAME` de `merge_archives.py` (module garde-fous). |
+| `.claude/hooks/welcome.py` | 1 | Nom du dossier d'état des lectures de `docs/bienvenue.md` (module garde-fous). |
+| `.claude/hooks/skill_reminder.py` | 2 | Dossiers du code serveur surveillés (`CODE_FOLDERS`, même choix que dans `measure_reads.py`), et les chemins de son test ; nom du dossier d'état (module garde-fous). |
 | `.claude/skills/avancer-en-express/SKILL.md` | 1 | Calculs sensibles du métier, dans la grille (module mode boosté). |
 | `.claude/skills/travailler-en-mode-booste/SKILL.md` | 3 | Fichiers générés et leurs commandes, outils du projet, fichier de la CI (module mode boosté). |
 | `docs/plans-boost/README.md` | 2 | Fichiers générés et outils du projet, dans le modèle de plan (module mode boosté). |
@@ -272,8 +287,11 @@ dépôt :
   et `projet_app_ci`, image `projet-backend` (CI) ; projets `projet-backend` et
   `projet-frontend` ; service `db` et réseau `app` de `docker-compose.yml` ;
 - `legacy/` : dossier du code d'un logiciel repris, en lecture seule ;
-- variable `PROJET_CONTEXT_THRESHOLD`, dossiers d'état `projet-conversation-guard`
-  et `projet-push-guard` des hooks de Claude Code (module « garde-fous ») ; étiquette
+- variable `PROJET_CONTEXT_THRESHOLD`, dossiers d'état `projet-conversation-guard`,
+  `projet-push-guard`, `projet-pr-followup`, `projet-skill-reminder` et
+  `projet-bienvenue` des hooks de Claude Code (module « garde-fous ») ; pilote de
+  fusion des archives `projet-archives` (même nom dans `merge_archives.py`,
+  `.gitattributes`, le skill d'archivage et `stack_guard.py`) ; étiquette
   « mode boosté » et phrases `mode boosté : go <nom>` et `mode boosté : stop` du
   mode boosté, en français courant, à changer si besoin (repères dans
   `push_guard.py`). Les tests des hooks écrivent ces noms en dur : les changer

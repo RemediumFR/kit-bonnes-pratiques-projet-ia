@@ -202,9 +202,9 @@ modèle rempli en bas avec les mêmes questions et des propositions à la deuxi�
 personne, effort conseillé sous chacun des deux blocs (un niveau de la grille,
 jamais dans le bloc), ligne vide entre les questions. S'il manque quelque chose,
 Claude écrit un message de plus qui corrige, une seule fois par tour. Un message
-d'attente, écrit pendant qu'un travail lancé en arrière-plan pendant ce tour
-n'est pas revenu, n'est pas contrôlé. Un message qui attend la réponse du membre
-n'est pas un message d'attente : il porte le modèle.
+d'attente n'est pas contrôlé : il est écrit pendant qu'un travail lancé en
+arrière-plan, pendant ce tour ou le précédent, n'est pas revenu. Un message qui
+attend la réponse du membre n'est pas un message d'attente : il porte le modèle.
 Sans ce module, retirer ce paragraphe : le format n'est alors tenu que par cette
 règle. Dans le projet d'origine, deux oublis du modèle, dont un après une revue
 qui imposait son format, ont décidé de ce contrôle.
@@ -373,7 +373,7 @@ d'origine, à remplacer par les siennes.
 |---|---|---|
 | JJ/MM/AAAA | Affirmation chiffrée sans vérifier sa source : une conclusion sur le coût tirée d'une comparaison de jetons, alors que le coût figurait dans une autre colonne du même fichier. Relevé par un membre. Première occurrence. | Avant d'affirmer un chiffre, lire la colonne qui répond à la question posée, citer le fichier et la colonne, et dire si c'est vérifié ou déduit. |
 | JJ/MM/AAAA | Répartition chiffrée sans contrôle de complétude : un élément oublié dans un classement, d'où des parts fausses. Repéré avant le commit. Deuxième erreur de la famille « chiffre affirmé sans vérification ». | Vérifier qu'une répartition couvre tout : chaque élément classé une fois, et la somme des parts égale au total, avant d'affirmer une part. |
-| JJ/MM/AAAA | Session lancée en mode boosté qui rend la main juste après le rapport d'une revue (`/security-review`), sans envoyer son rapport à la conversation qui l'a lancée : trois sessions sur trois, dont une malgré une consigne qui l'interdisait. Même famille qu'un oubli du modèle de réponse après une revue qui imposait son format (consigne de format suivie comme une fin). | Envoyer le rapport par message avant de rendre la main, comme l'exige chaque consigne (skill `travailler-en-mode-booste`, section 8, « Rapport par message »). |
+| JJ/MM/AAAA | Session lancée en mode boosté qui rend la main juste après le rapport d'une revue (`/security-review`), sans envoyer son rapport à la conversation qui l'a lancée : trois sessions sur trois, dont une malgré une consigne qui l'interdisait. Même famille qu'un oubli du modèle de réponse après une revue qui imposait son format (consigne de format suivie comme une fin). | Envoyer le rapport par message avant de rendre la main, comme l'exige chaque consigne (skill `travailler-en-mode-booste`, section 8, « Rapport par SendMessage »). Relance d'office par message (même passage du skill). Contrôle automatique : `turn_guard.py` refuse une fois la fin du tour d'une session lancée dont la consigne demande un rapport, tant qu'aucun message « Rapport de la PR … » n'est parti (`docs/outils.md`, « Contrôles de fin de tour »). Rejoué sur les vraies conversations du projet d'origine : deux des trois arrêts sont refusés ; le troisième était une attente de tests en arrière-plan, que le contrôle laisse passer à juste titre. |
 
 ## Sources d'inspiration
 

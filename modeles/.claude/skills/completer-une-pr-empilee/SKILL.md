@@ -143,10 +143,12 @@ Pour chacune, jusqu'au haut de la pile, une fusion de la branche juste en dessou
 - Rappeler à l'humain de prévenir les membres qui ont ces branches sur leur poste :
   `git pull` suffit, sur chaque branche concernée, même avec du travail non envoyé
   (aucun commit n'a été réécrit : pas de doublon). Le dire aussi à l'auteur d'une PR
-  où l'on s'est arrêté sur un conflit (étape 4.3). Ils peuvent aussi le vérifier
-  eux-mêmes : `stack_status.py --other-branches` liste une ligne par branche à
-  récupérer, avec sa commande (`docs/guide-git.md`, « Mettre à jour une PR
-  empilée »).
+  où l'on s'est arrêté sur un conflit (étape 4.3). Avec le module « garde-fous de
+  Claude Code », le hook de démarrage `stack_guard.py` le leur signale aussi, à
+  leur prochaine session : une ligne par branche à récupérer, avec sa commande
+  (`docs/guide-git.md`, « Mettre à jour une PR empilée ») ; le message reste
+  utile à qui garde une session ouverte. Sans ce module, ils le vérifient
+  eux-mêmes : `stack_status.py --other-branches`.
 - L'archive et les jetons sont déjà sur la PR du bas (étape 3) : rien à refaire en
   haut de la pile. Avant le pilote de fusion des archives, ils allaient sur la PR
   du haut de la pile, faute de pouvoir les fusionner sans conflit.

@@ -453,7 +453,7 @@ def main() -> int:
             os.environ,
             count_marker=Path.home() / COUNT_MARKER,
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Un avertissement manqué vaut mieux qu'un message bloqué ou une erreur
         # affichée à chaque message : toute erreur rend le hook muet (règle ruff
         # BLE001, « exception trop large », levée ici pour cette raison).

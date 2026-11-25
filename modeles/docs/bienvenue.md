@@ -8,7 +8,8 @@ Dernière mise à jour : JJ/MM/AAAA. Elle décrit l'état du projet une fois fus
 les PR qu'elle cite.
 
 <!--
-Mode d'emploi de la mise à jour (invisible à l'affichage) :
+Mode d'emploi de la mise à jour (invisible à l'affichage ; docs/outils.md,
+« Nouveautés de bienvenue.md au démarrage ») :
 - Qui : chaque PR, quel que soit son auteur, pour que chaque membre sache ce
   qu'ont fait les autres.
 - Quand : à l'ouverture de la PR (ou à son passage en « prête à relire »), avec
@@ -17,19 +18,29 @@ Mode d'emploi de la mise à jour (invisible à l'affichage) :
   description.
 - Quoi, dans ce commit :
   1. le lien vers la PR sur la ligne de son étape, ou de l'outillage, dans « Où
-     en est le projet » ;
+     en est le projet » (le contrôle au commit l'exige pour chaque PR des
+     nouveautés) ;
   2. une ligne en haut de « Depuis la dernière étape close », 40 mots environ,
      jamais de récit : date, lien, ce que les autres membres peuvent désormais
      faire, savoir ou doivent respecter (dont ce qu'il faut faire après avoir
      récupéré le code), et le document du détail ;
-  3. retirer les lignes que l'auteur de la PR a déjà lues : celles dont toutes
-     les PR sont d'autres membres ; une consigne encore à faire passe dans « Ce
-     qui t'attend » ;
+  3. retirer les lignes que l'auteur de la PR a déjà lues : `welcome.py
+     removable` les donne (lignes dont toutes les PR sont d'autres membres et
+     lues par lui ; lectures notées seulement avec la lecture au démarrage,
+     ci-dessous, sinon l'auteur les repère lui-même) ; une consigne encore à faire passe dans « Ce qui
+     t'attend » ;
   4. si le fichier dépasse 1 000 mots affichés (hors ce mode d'emploi et les
-     adresses des liens) : les 5 lignes les plus récentes restent entières, les
-     plus anciennes se regroupent par sujet et par auteur, une ligne de liens
-     chacune. Une ligne regroupée ne mélange jamais les PR de deux auteurs.
+     adresses des liens ; `welcome.py count`) : les 5 lignes les plus récentes
+     restent entières, les plus anciennes se regroupent par sujet et par auteur,
+     une ligne de liens chacune, pour qu'une seule personne ait à confirmer leur
+     lecture. Une ligne regroupée ne mélange jamais les PR de deux auteurs.
   Ajuster au besoin « Ce qui t'attend », et la date « Dernière mise à jour ».
+- Contrôle au commit (pre-commit, `welcome.py check`) : refuse plus de 1 000 mots,
+  ou une PR des nouveautés absente de « Où en est le projet ».
+- Lecture (modules « garde-fous de Claude Code » et « PR empilées ») : au
+  démarrage (première session du jour, ou nouvelle PR), le hook stack_guard.py
+  donne à Claude les nouveautés pas encore lues par le membre ; Claude les résume
+  et lui demande de confirmer leur lecture.
 - Quand une étape se clôt : la PR de clôture résume la ligne de l'étape dans « Où
   en est le projet » (dates, liens, liste de contrôle) et vide « Depuis la
   dernière étape close » ; une consigne encore à faire passe dans « Ce qui

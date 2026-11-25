@@ -20,13 +20,23 @@ Une étape compte comme faite sur une preuve, jamais sur la parole de Claude :
 
 - renommage : l'outil de l'application qui renomme la conversation elle-même
   (`session_id` « self »), avec un titre « PR #N… » (noté par le hook) ;
-- archive et jetons : un commit de la branche, après le début de la suite, qui
-  touche `docs/archives/conversations/` ou `docs/consommation-ia/` ;
-- `docs/bienvenue.md` : une ligne ajoutée depuis le début de la suite, qui cite
-  `#N`.
+- archive et jetons : un commit fait sur la branche elle-même (`git log
+  --first-parent --no-merges`), après le début de la suite, qui touche
+  `docs/archives/conversations/` ou `docs/consommation-ia/`. Une PR du milieu
+  de la pile archive à chaque publication, et les PR du dessus intègrent ces
+  commits par une fusion : sans `--first-parent`, l'archive de la PR du
+  dessous comptait pour celle du dessus ;
+- `docs/bienvenue.md` : une ligne qui cite `#N`, ajoutée depuis le début de la
+  suite, ou faisant partie des changements de la PR (comparaison avec sa
+  branche de base, lue sur GitHub) : une ligne écrite avant l'ouverture compte
+  aussi.
 
-Une étape refusée par son contrôle (archive refusée par `stack_check.py`) ou
-remise à plus tard s'inscrit dans la description de la PR, visible de toute
+Les preuves sont cherchées dans le commit envoyé (`<sha>` de
+`git push origin <sha>:refs/heads/<branche>`), pas dans la branche locale.
+
+Une étape refusée par son contrôle (archive refusée par `stack_check.py` :
+branche plus ancienne que le pilote de fusion des archives, ou pilote non
+réglé sur le poste) ou remise à plus tard s'inscrit dans la description de la PR, visible de toute
 l'équipe (règle), par une case qui commence par un marqueur fixe
 (décision du projet d'origine, après la relecture structurelle : des
 mots cherchés n'importe où dans la case laissaient passer « archive : en
@@ -35,7 +45,19 @@ attente de l'ouverture », écrit naturellement dans une réservation) :
 - `- [ ] Reporté — <étape> : <raison>` (case non cochée, raison non vide) ;
 - `- [ ] Sans objet — <étape>` (cochée ou non).
 
-La description est lue sur GitHub au moment de l'envoi. Les cases de la
+Une fois l'étape faite sur une autre PR, la case « Reporté » est remplacée par
+une case cochée qui nomme cette PR (décision du projet d'origine :
+une case « Reporté » cochée, que le skill demandait, faisait refuser l'envoi) :
+
+- `- [x] Archivé — sur la PR #N` ;
+- `- [x] Jetons — comptés sur la PR #N`.
+
+Le garde-fou ne vérifie pas que la PR #N existe ni qu'elle porte l'archive :
+comme pour « Reporté », la case est visible de toute l'équipe et relue.
+
+La description est lue sur GitHub au moment de l'envoi. Une case qu'elle
+cache au lecteur, dans un commentaire HTML ou un bloc de code, ne compte pas
+(revue de sécurité). Les cases de la
 description d'une réservation (texte exact dans le skill
 `preparer-une-modification`, section 7) ne commencent par aucun marqueur : un
 test vérifie qu'elles ne valent pas report.
@@ -56,9 +78,10 @@ suite d'une PR peut se finir dans une autre conversation que son ouverture.
 Une PR dont la suite est finie en sort : ses envois suivants ne coûtent plus
 qu'une lecture du fichier.
 
-Limites (docs/outils.md, « Suite de l'ouverture d'une PR ») : après l'intégration
-de la PR du dessous (fusion en cascade) ou une repose, les commits comparés au
-point de départ peuvent compter un commit d'archive de la PR du dessous ; un `gh pr edit` que le lecteur de
+Limites (docs/outils.md, « Suite de l'ouverture d'une PR ») : après une repose
+(rebase) de la branche, les commits comparés au point de départ peuvent
+compter un commit d'archive ou de jetons d'une PR du dessous (une mise à jour
+par fusion, elle, ne compte plus depuis `--first-parent --no-merges`) ; un `gh pr edit` que le lecteur de
 commandes ne sait pas lire n'est pas vu (l'envoi suivant le rattrape par
 l'étiquette lue sur GitHub).
 """
@@ -68,7 +91,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from enum import Enum
@@ -76,6 +99,7 @@ from pathlib import Path
 from typing import Any
 
 from hook_support import (
+    REMOTE,
     read_state,
     run_git,
     run_program,
@@ -126,6 +150,14 @@ KEYWORDS = {
 # Une case de liste Markdown : `- [ ] texte` ou `* [x] texte`.
 CHECKBOX = re.compile(r"^\s*[-*]\s*\[(?P<mark>[ xX])\]\s*(?P<text>.*)$")
 
+# Ce que GitHub n'affiche pas comme une case (revue de sécurité) : un
+# commentaire HTML, jusqu'à sa fin ou, s'il n'est pas fermé,
+# jusqu'à la fin du texte ; un bloc de code, ouvert par trois accents graves
+# ou tildes au moins et fermé par une ligne du même signe, au moins aussi
+# longue, sans rien d'autre.
+HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+CODE_FENCE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})")
+
 # Marqueur fixe en tête de case : « Reporté — <étape> : <raison> » ou « Sans
 # objet — <étape> ». Tiret long, demi-long ou simple, majuscule facultative.
 DEFERRAL = re.compile(
@@ -134,11 +166,27 @@ DEFERRAL = re.compile(
     re.IGNORECASE,
 )
 
+# Étape faite sur une autre PR (décision du projet d'origine) : case
+# cochée « Archivé — sur la PR #N » ou « Jetons — comptés sur la PR #N »,
+# numéro obligatoire, complément libre après lui. Le skill demandait de cocher
+# la case « Reporté » une fois l'étape faite, ce que le garde-fou refuse : des
+# PR archivées sur une autre PR ne pouvaient plus être envoyées.
+DONE_ELSEWHERE = {
+    Step.ARCHIVE: re.compile(
+        r"archivé\s*[—–-]\s*sur\s+la\s+PR\s+#[1-9][0-9]*", re.IGNORECASE
+    ),
+    Step.TOKENS: re.compile(
+        r"jetons\s*[—–-]\s*comptés\s+sur\s+la\s+PR\s+#[1-9][0-9]*", re.IGNORECASE
+    ),
+}
+
 HOW_TO_DEFER = (
     "Une étape refusée par son contrôle (archive refusée par stack_check.py) "
     "ou remise à plus tard s'inscrit dans la description de la PR, par une case "
     "« - [ ] Reporté — <étape> : <raison> » (une étape sans objet : "
-    "« - [ ] Sans objet — <étape> ») ; préviens alors l'utilisateur."
+    "« - [ ] Sans objet — <étape> ») ; préviens alors l'utilisateur. Une fois "
+    "l'étape faite sur une autre PR, la case « Reporté » est remplacée par "
+    "« - [x] Archivé — sur la PR #N » ou « - [x] Jetons — comptés sur la PR #N »."
 )
 
 
@@ -262,15 +310,33 @@ def _rename_done(branch: str, followup: FollowUp) -> bool:
     return followup.renamed or branch.startswith(BOOST_PREFIX)
 
 
-def _touched_folders(directory: Path, base: str, branch: str) -> set[str]:
-    """Les dossiers de preuve (archive, jetons) touchés par un commit de la
-    branche après `base` : un seul lancement de Git pour les deux."""
+def resolve_tip(directory: Path, revision: str) -> str | None:
+    """Le commit désigné par `revision` (commit envoyé), ou None s'il est
+    introuvable. Un nom qui commence par `-` serait lu par Git comme une
+    option : il est refusé."""
+    if revision.startswith("-"):
+        return None
+    return run_git(
+        directory, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}"
+    )
+
+
+def _touched_folders(directory: Path, base: str, tip: str) -> set[str]:
+    """Les dossiers de preuve (archive, jetons) touchés par un commit fait sur
+    la branche après `base`, jusqu'au commit envoyé `tip` : un seul lancement
+    de Git pour les deux."""
     names = run_git(
         directory,
         "log",
+        # Les commits faits sur la branche elle-même : pas ceux qu'une fusion
+        # de la PR du dessous y apporte, avec son archive, ni la
+        # fusion elle-même, que `--first-parent` montrerait avec les fichiers
+        # qu'elle apporte.
+        "--first-parent",
+        "--no-merges",
         "--format=",
         "--name-only",
-        f"{base}..refs/heads/{branch}",
+        f"{base}..{tip}",
         "--",
         ARCHIVE_DIR,
         TOKENS_DIR,
@@ -283,9 +349,10 @@ def _touched_folders(directory: Path, base: str, branch: str) -> set[str]:
     }
 
 
-def _welcome_added(directory: Path, base: str, branch: str, number: int) -> bool:
-    """Une ligne ajoutée à docs/bienvenue.md depuis `base` cite `#N`."""
-    diff = run_git(directory, "diff", base, f"refs/heads/{branch}", "--", WELCOME_FILE)
+def _welcome_added(directory: Path, revisions: str, number: int) -> bool:
+    """Une ligne ajoutée à docs/bienvenue.md entre les deux commits de
+    `revisions` (`a..b` ou `a...b`) cite `#N`."""
+    diff = run_git(directory, "diff", revisions, "--", WELCOME_FILE)
     if diff is None:
         return False
     cites = re.compile(rf"#{number}(?!\d)")
@@ -295,29 +362,90 @@ def _welcome_added(directory: Path, base: str, branch: str, number: int) -> bool
     )
 
 
-def missing_steps(directory: Path, branch: str, followup: FollowUp) -> list[Step]:
-    """Les étapes de la suite complète sans preuve dans Git ni dans l'état."""
-    touched = _touched_folders(directory, followup.base, branch)
+def _welcome_in_pr(
+    directory: Path, view: dict[str, Any], tip: str, number: int
+) -> bool:
+    """La ligne qui cite `#N` fait partie des changements de la PR :
+    comparaison du commit envoyé avec la copie locale de la branche de base
+    de la PR (`origin/<base>`, à jour au dernier `git fetch`), depuis leur
+    dernier commit commun (`a...b`), comme GitHub les montre.
+
+    Rattrape une ligne écrite avant le début de la suite, dans le commit même
+    de l'ouverture. Une ligne venue de la branche de
+    base (PR du dessous) n'en fait pas partie. Base absente, illisible ou
+    inconnue en local : False, l'envoi reste refusé comme avant.
+    """
+    base = view.get("baseRefName")
+    # Un nom de branche Git ne commence jamais par `-` et ne contient jamais
+    # `..` : un nom lu sur GitHub qui le ferait n'est pas utilisé.
+    if not isinstance(base, str) or not base or base.startswith("-") or ".." in base:
+        return False
+    return _welcome_added(directory, f"refs/remotes/{REMOTE}/{base}...{tip}", number)
+
+
+def missing_steps(
+    directory: Path, branch: str, followup: FollowUp, tip: str
+) -> list[Step]:
+    """Les étapes de la suite complète sans preuve dans Git ni dans l'état,
+    jugées sur le commit envoyé `tip`."""
+    # Deux façons de lire les commits de la PR, voulues (relecture
+    # structurelle). Une archive ou un comptage ne
+    # dit pas à quelle PR il appartient : seul l'historique de la branche le
+    # dit (`_touched_folders`, sans ce qu'une fusion apporte). La ligne de
+    # `bienvenue.md` se reconnaît à son contenu (elle cite `#N`) : toute la
+    # plage suffit, une ligne venue d'une autre PR cite un autre numéro. Une
+    # plage unique demanderait la base lue sur GitHub à chaque envoi.
+    touched = _touched_folders(directory, followup.base, tip)
     done = {
         Step.RENAME: _rename_done(branch, followup),
         Step.ARCHIVE: ARCHIVE_DIR in touched,
         Step.TOKENS: TOKENS_DIR in touched,
-        Step.WELCOME: _welcome_added(directory, followup.base, branch, followup.number),
+        Step.WELCOME: _welcome_added(
+            directory, f"{followup.base}..{tip}", followup.number
+        ),
     }
     return [step for step in Step if not done[step]]
+
+
+def _shown_boxes(body: str) -> Iterator[re.Match[str]]:
+    """Les cases de la description que GitHub affiche comme des cases : hors
+    des commentaires HTML et des blocs de code. Une description qui recopiait
+    les exemples du skill dans un bloc de code valait étape faite, sans
+    qu'aucune case cochée ne soit visible (revue de sécurité)."""
+    fence: str | None = None
+    for line in HTML_COMMENT.sub("", body).splitlines():
+        found = CODE_FENCE.match(line)
+        if fence is not None:
+            # Une ligne qui ferme le bloc ne porte rien d'autre : « ```python »
+            # en ouvre un dans l'exemple, il ne ferme pas celui-ci.
+            closes = (
+                found is not None
+                and found["fence"][0] == fence[0]
+                and len(found["fence"]) >= len(fence)
+                and line.strip() == found["fence"]
+            )
+            if closes:
+                fence = None
+            continue
+        if found is not None:
+            fence = found["fence"]
+            continue
+        box = CHECKBOX.match(line)
+        if box is not None:
+            yield box
 
 
 def deferred_steps(body: str) -> set[Step]:
     """Les étapes reportées ou sans objet, d'après les cases de la description
     de la PR qui commencent par le marqueur fixe (`DEFERRAL`)."""
     deferred: set[Step] = set()
-    for line in body.splitlines():
-        box = CHECKBOX.match(line)
-        marker = DEFERRAL.match(box["text"]) if box else None
-        if box is None or marker is None:
+    for box in _shown_boxes(body):
+        marker = DEFERRAL.match(box["text"])
+        if marker is None:
             continue
-        # Un report dit pourquoi, et se coche une fois l'étape faite : coché
-        # ou sans raison, il ne vaut pas report.
+        # Un report dit pourquoi : coché ou sans raison, il ne vaut pas
+        # report. Une fois l'étape faite ailleurs, il est remplacé par une
+        # case de `DONE_ELSEWHERE`.
         postponed = marker["kind"].lower() == "reporté"
         reason = (marker["reason"] or "").strip()
         if postponed and (box["mark"] != " " or not reason):
@@ -327,13 +455,32 @@ def deferred_steps(body: str) -> set[Step]:
     return deferred
 
 
+def done_elsewhere_steps(body: str) -> set[Step]:
+    """Les étapes faites sur une autre PR, d'après les cases cochées de la
+    description qui commencent par un marqueur de `DONE_ELSEWHERE`."""
+    done: set[Step] = set()
+    for box in _shown_boxes(body):
+        if box["mark"] == " ":
+            continue
+        done |= {
+            step for step, marker in DONE_ELSEWHERE.items() if marker.match(box["text"])
+        }
+    return done
+
+
+def excused_steps(body: str) -> set[Step]:
+    """Les étapes que la description de la PR excuse : reportées ou sans objet
+    (`deferred_steps`), ou faites sur une autre PR (`done_elsewhere_steps`)."""
+    return deferred_steps(body) | done_elsewhere_steps(body)
+
+
 def pr_view(directory: Path, number: int) -> dict[str, Any] | None:
-    """Étiquettes et description de la PR lues sur GitHub ; None si `gh` n'a
-    pas répondu. Remplacée dans les tests."""
+    """Étiquettes, description et branche de base de la PR lues sur GitHub ;
+    None si `gh` n'a pas répondu. Remplacée dans les tests."""
     try:
         result = run_program(
             "gh",
-            ["pr", "view", str(number), "--json", "labels,body"],
+            ["pr", "view", str(number), "--json", "labels,body,baseRefName"],
             cwd=directory,
             timeout=GH_TIMEOUT,
         )
@@ -420,10 +567,18 @@ class Verdict:
     finished: bool = False
 
 
-def check_followup(path: Path, branch: str, directory: Path | None) -> Verdict:
+def check_followup(
+    path: Path, branch: str, directory: Path | None, source: str | None = None
+) -> Verdict:
     """Contrôle de l'envoi de la branche : refusé si la suite de sa PR n'est
     pas finie ; `finished` si elle l'est (étapes faites ou reportées dans la
-    description). Ne fait que lire : l'état n'est écrit qu'après la décision."""
+    description). Ne fait que lire : l'état n'est écrit qu'après la décision.
+
+    `source` : le commit envoyé, tel qu'écrit dans la commande (`<sha>` de
+    `git push origin <sha>:refs/heads/<branche>`) ; None : la branche locale
+    du même nom. Les preuves sont cherchées dans ce commit (un envoi depuis un
+    commit détaché était jugé sur l'ancienne pointe de la branche).
+    """
     try:
         followups = load(path)
     except FollowUpStateError as error:
@@ -453,15 +608,29 @@ def check_followup(path: Path, branch: str, directory: Path | None) -> Verdict:
             return Verdict(_unreadable(branch, number))
         if RESERVED_LABEL in _labels(view):
             return Verdict()  # toujours en préparation : envoi de travail
-    missing = missing_steps(directory, branch, followup)
+    sent = source if source is not None else f"refs/heads/{branch}"
+    tip = resolve_tip(directory, sent)
+    if tip is None:
+        return Verdict(
+            f"Envoi de {safe_name(branch)} refusé : le commit envoyé "
+            f"({safe_name(sent)}) est introuvable dans la copie de travail, la "
+            f"suite de la PR #{number} ne peut pas être vérifiée. Vérifie le "
+            "nom du commit, ou lance l'envoi depuis la copie de travail de la "
+            "branche."
+        )
+    missing = missing_steps(directory, branch, followup, tip)
     if missing:
         if view is None:
             view = pr_view(directory, number)
         if view is None:
             return Verdict(_unreadable(branch, number))
         body = view.get("body")
-        deferred = deferred_steps(body) if isinstance(body, str) else set()
-        missing = [step for step in missing if step not in deferred]
+        excused = excused_steps(body) if isinstance(body, str) else set()
+        # Comparaison avec la base lancée seulement si la ligne manque encore.
+        welcome_pending = Step.WELCOME in missing and Step.WELCOME not in excused
+        if welcome_pending and _welcome_in_pr(directory, view, tip, number):
+            excused.add(Step.WELCOME)
+        missing = [step for step in missing if step not in excused]
     if missing:
         return Verdict(_refusal(branch, number, missing, reserved=False))
     return Verdict(finished=True)

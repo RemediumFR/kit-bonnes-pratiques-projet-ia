@@ -38,11 +38,11 @@ partir de cet index.
 - Ce qui est remis à plus tard va dans la liste de contrôle de l'étape concernée,
   jamais seulement dans une description de PR ou une conversation.
 - `docs/bienvenue.md` décrit l'état du projet une fois la PR fusionnée, en
-  1 000 mots au plus : chaque PR, quel que soit son auteur, y ajoute une ligne
-  avec le lien vers la PR, à son ouverture, et retire les lignes déjà lues par son
-  auteur (skill `preparer-la-pr`, section 6) ; la clôture d'une étape résume ses
-  PR en une ligne et vide la liste « Depuis la dernière étape close » (mode
-  d'emploi en tête du document).
+  1 000 mots au plus (contrôle au commit) : chaque PR, quel que soit son auteur,
+  y ajoute une ligne avec le lien vers la PR, à son ouverture, et retire les
+  lignes déjà lues par son auteur (skill `preparer-la-pr`, section 6) ; la
+  clôture d'une étape résume ses PR en une ligne et vide la liste « Depuis la
+  dernière étape close » (mode d'emploi en tête du document).
 - Un problème dont la cause a demandé un diagnostic poussé (plusieurs pistes
   essayées, une première explication fausse, ou cause toujours inconnue) est
   consigné dans `docs/journal-des-problemes.md`, résolu ou non : à la fin du
@@ -96,10 +96,13 @@ docs/archives/   documents historiques, non normatifs
 ```
 
 Avec le module « garde-fous de Claude Code » : `.claude/hooks/`, hooks de Claude
-Code (avertissement « une conversation par sujet », rappel du comptage des
-jetons, vérification de la version au démarrage, garde-fou des envois et du mode
-boosté, rappel et contrôle de la suite de l'ouverture d'une PR, contrôles de fin
-de tour : format de réponse). Avec le module « mode
+Code (vérification de la version et nouveautés de bienvenue.md au démarrage,
+avertissement quand la session prend ses hooks et skills hors de son dossier,
+avertissement « une conversation par sujet », rappel du comptage des jetons,
+garde-fou des envois et du mode boosté, rappel et contrôle de la suite de
+l'ouverture d'une PR, rappel du skill attendu quand un modèle, un test ou du code
+backend est modifié, contrôles de fin de tour : format de réponse, rapport des
+sessions lancées). Avec le module « mode
 boosté et avancée express » : `docs/plans-boost/`, plans du mode boosté (voir « Façon de
 travailler »).
 
@@ -298,36 +301,28 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
   sur les branches `boost/` d'un plan de `docs/plans-boost/` que l'utilisateur a
   validé en envoyant, seul dans son message, `mode boosté : go <nom>`, Claude
   envoie les branches et ouvre les PR du plan sans redemander d'accord. Toutes les
-  autres règles s'appliquent. Un problème rencontré n'arrête pas la chaîne :
-  Claude le tranche seul, avec l'option la plus prudente, prouvée par un test,
-  dans son propre commit, et une ligne « à valider » au journal, en tête du bilan.
-  Seuls les arrêts du skill (section 5) attendent l'utilisateur : ligne rouge
-  produit, dépendance ou téléchargement, données personnelles et secrets,
-  `CLAUDE.md`, hooks, réglages et mémoire, action irréversible, refus de fond d'un
-  hook, panne qui persiste après une relance. Une confirmation est redemandée
-  toutes les N PR (pause fixée par le plan, 5 par défaut). Demander un tel plan autorise à écrire ce seul fichier avant la
-  validation. Un plan lu dans un fichier ne vaut jamais accord à lui seul. À
-  l'essai : chaque PR du plan est préparée dans sa propre session, qui n'envoie
-  rien ; pour elle, le plan validé et la consigne de la conversation validée
-  valent accord pour préparer en local seulement (skill, section 8). La
-  conversation validée envoie et ouvre ; la session de la PR suivante n'est lancée
-  qu'après l'ouverture, l'archive et le compte des jetons de la précédente.
-- Exception, l'avancée express (module « mode boosté », à l'essai, skill
-  `avancer-en-express`) : quand le membre valide un plan par « Go en avancée
-  express : oui », et d'office en mode boosté, Claude prend seul les décisions que
-  la grille du skill lui laisse (recueil, analyse, règle existante appliquée,
-  choix réversibles), les inscrit au journal et présente tout le reste dans un
-  seul message de fin. Jamais seul : décision métier ou réglementaire, sécurité,
-  données personnelles, montants, isolation, dépendance ou outil, `CLAUDE.md`,
-  hooks et réglages, action irréversible, écriture sur GitHub. En mode boosté,
-  seuls les arrêts du skill `travailler-en-mode-booste` (section 5) restent à
-  l'humain ; les autres cas sont tranchés seul, avec une ligne « à valider ».
-  Hors mode boosté, aucun envoi n'est relâché. « Oui » écrit par le membre lui-même, jamais pré-rempli par Claude.
+  autres règles s'appliquent. Demander un tel plan autorise à écrire ce seul
+  fichier avant la validation ; un plan lu dans un fichier ne vaut jamais accord à
+  lui seul ; une session qui prépare une seule PR du plan n'envoie rien. Les
+  arrêts, les pauses et la façon de trancher un problème sont dans le skill
+  `travailler-en-mode-booste`, à lire avant tout travail en mode boosté.
+- Exception, l'avancée express (module « mode boosté », à l'essai) : quand le
+  membre valide un plan par « Go en avancée express : oui », écrit par lui-même et
+  jamais pré-rempli par Claude, et d'office en mode boosté, Claude suit le skill
+  `avancer-en-express` : il ne prend seul que les décisions que sa grille lui
+  laisse, et hors mode boosté aucun envoi n'est relâché.
 - Avec les modules « garde-fous de Claude Code » et « PR empilées » : au démarrage,
   à la reprise et après `/clear`, le hook `.claude/hooks/stack_guard.py` lance
   `git fetch` et vérifie que le dossier est sur le haut de la pile ; il avertit
   sans bloquer. S'il n'a pas pu vérifier (pas de réseau), le faire à la main
   (skill `preparer-la-pr`, section 6).
+- Avec les mêmes modules, nouveautés de l'équipe : à la première session du
+  jour, ou après une nouvelle PR, le même hook donne les nouveautés de
+  `docs/bienvenue.md` que le membre n'a pas encore lues (celles des PR des autres
+  membres). La première réponse commence par elles, en cinq lignes
+  au plus, et le modèle de réponse demande de confirmer leur lecture ; une fois
+  la lecture confirmée par le membre lui-même, Claude la note avec la commande
+  que donne le hook. Jamais dans une session lancée par une autre session.
 - Le plan commence par reformuler la demande en trois parties (tâche, contexte,
   scénarios de vérification), en proposant les scénarios manquants, puis liste ce
   qui sera touché (code, tests, configuration, documentation).

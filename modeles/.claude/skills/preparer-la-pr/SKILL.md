@@ -111,10 +111,14 @@ dans les scénarios de vérification de la PR.
   « Où en est le projet », une seule ligne d'environ 40 mots dans « Depuis la
   dernière étape close », jamais de récit, et « Ce qui t'attend » ajusté. Préparer
   aussi, dans le même commit : le retrait des lignes déjà lues par l'auteur de la
-  PR (celles dont toutes les PR sont d'autres membres, et qu'il a lues), puis, si le
-  fichier dépasse 1 000 mots affichés (hors le mode d'emploi et les adresses des
-  liens), le regroupement des plus anciennes lignes par sujet et par auteur, les
-  5 plus récentes restant entières. Une PR de clôture d'étape résume l'étape en une
+  PR (celles dont toutes les PR sont d'autres membres, et qu'il a lues :
+  `uv run --no-project --python 3.12 python -I .claude/hooks/welcome.py removable`,
+  avec les modules « garde-fous de Claude Code » et « PR empilées » ; sans eux,
+  l'auteur repère lui-même les lignes qu'il a lues),
+  puis, si le fichier dépasse 1 000 mots affichés (hors le mode d'emploi et les
+  adresses des liens ; `… welcome.py count`), le regroupement des plus anciennes
+  lignes par sujet et par auteur, les 5 plus récentes restant entières. Le
+  contrôle au commit (pre-commit) refuse un fichier trop long. Une PR de clôture d'étape résume l'étape en une
   ligne et vide « Depuis la dernière étape close ». Rien n'est écrit dans le
   fichier ici : le texte est présenté avec la description, puis committé à
   l'ouverture de la PR, avec son vrai numéro (section 6). Écrite plus tôt, l'entrée n'a pas de numéro, et
@@ -241,13 +245,16 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    avec le numéro de la PR, et `push_guard.py` refuse le second envoi tant
    qu'une étape n'est ni faite ni inscrite en « Reporté — » ou « Sans objet — »
    dans la description (`docs/outils.md`, « Suite de l'ouverture d'une PR »). Un
-   refus se règle en faisant l'étape, jamais en contournant le hook.
+   refus se règle en faisant l'étape, jamais en contournant le hook. Un test du
+   hook vérifie que chaque case montrée par un skill ou un document est acceptée
+   par le garde-fou.
 
    Une étape remise à plus tard (archive refusée sur une branche plus ancienne
    que le pilote de fusion des archives, jetons…) : une case non cochée dans la
    description de la PR concernée, visible de toute l'équipe, jamais seulement
    dans la mémoire de Claude d'un poste. La case commence par un marqueur fixe,
-   l'étape, puis la raison, pour qu'un humain comme un outil la retrouvent :
+   l'étape, puis la raison, pour qu'un humain comme un outil la retrouvent (un
+   test du hook lit ces deux exemples) :
 
    ```text
    - [ ] Reporté — archive : refusée par stack_check.py (branche plus ancienne que le pilote de fusion des archives)
@@ -272,13 +279,16 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    refait l'archive et le comptage après l'ouverture (export à chaque
    publication, ci-dessous), jamais une case avec son propre numéro (relevé par
    une revue de sécurité). Ces cases s'écrivent dans la description telles
-   quelles, jamais dans un bloc de code ni un commentaire HTML.
+   quelles, jamais dans un bloc de code ni un commentaire HTML : le hook ne les
+   y lit pas.
 
    Avec le module « garde-fous de Claude Code », le hook lit la description sur
    GitHub au moment de l'envoi : seule une case qui commence exactement par
    « - [ ] Reporté — <étape> : <raison> » (non cochée, raison non vide) ou
-   « - [ ] Sans objet — <étape> » vaut report ; les cases d'une réservation n'en
-   valent pas. Dans le projet d'origine, l'archive, les jetons et le renommage ont
+   « - [ ] Sans objet — <étape> » vaut report, et une case cochée « Archivé — sur
+   la PR #N » ou « Jetons — comptés sur la PR #N » vaut étape faite ; les cases
+   d'une réservation n'en valent pas, ni une case cachée dans un bloc de code ou
+   un commentaire HTML. Dans le projet d'origine, l'archive, les jetons et le renommage ont
    été oubliés à l'ouverture d'une PR : ces cases, puis un hook qui les lit, en
    sont nés.
 

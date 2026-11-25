@@ -10,19 +10,22 @@ sortie et le code choisis. stack_status.py a ses propres tests
 
 from __future__ import annotations
 
+import importlib
+import inspect
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
+import hook_support
 import pytest
 import stack_guard as sg
-from guard_helpers import SETTINGS, git
+import welcome
+from guard_helpers import SETTINGS, git, run_settings_command, session_start_entry
 
 SCRIPT = Path(__file__).resolve().parents[1] / "stack_guard.py"
 
@@ -94,6 +97,14 @@ def project(tmp_path: Path) -> Project:
     return Project(tmp_path)
 
 
+@pytest.fixture(autouse=True)
+def no_github(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Le résumé de bienvenue.md ne demande jamais rien au vrai GitHub, et son
+    état reste dans le dossier du test."""
+    monkeypatch.setattr(welcome, "load_pulls", lambda _root: None)
+    monkeypatch.setattr(welcome, "state_path", lambda: tmp_path / "etat.json")
+
+
 def human(output: dict[str, Any] | None) -> str:
     assert output is not None
     return str(output["systemMessage"])
@@ -123,6 +134,115 @@ def test_behind_warns_with_the_report(project: Project) -> None:
     assert "CLAUDE.md" in human(output)
     assert "avant tout travail" in model(output)
     assert "posée sur main" in model(output)
+
+
+# --- Autres branches de PR à récupérer ---
+
+OTHERS = (
+    "Autres branches de PR à récupérer (envoyées depuis un autre poste). Chaque "
+    "commande se lance dans la copie de travail où la branche est ouverte, s'il "
+    "y en a une (git worktree list), et après accord :\n"
+    "- feat/ecran (en retard) : git switch feat/ecran, puis git merge --ff-only "
+    "origin/feat/ecran\n"
+    "- docs/sujet-bas (commits des deux côtés) : git switch docs/sujet-bas, puis "
+    "git merge --no-edit origin/docs/sujet-bas, puis relancer les tests\n"
+)
+
+
+def test_on_top_with_other_branches_to_retrieve_signals_them(
+    project: Project,
+) -> None:
+    """La branche de la session est bien placée, mais un autre membre a mis à
+    jour deux autres branches de PR du poste : une ligne par branche, avec sa
+    commande, et Claude doit les signaler sans rien récupérer seul."""
+    project.status(ON_TOP + OTHERS, 0)
+    output = project.start()
+    for text in (human(output), model(output)):
+        assert "git merge --ff-only origin/feat/ecran" in text
+        assert "git merge --no-edit origin/docs/sujet-bas" in text
+    assert human(output).startswith("Version vérifiée au démarrage.")
+    # Une ligne par branche, sous le message court.
+    assert len(human(output).splitlines()) == 4
+    assert "Rien à signaler" not in model(output)
+    assert "sans son accord" in model(output)
+    # La ligne des branches non envoyées ne sert toujours qu'avant un envoi.
+    assert "non envoyées" not in human(output)
+
+
+def test_behind_with_other_branches_to_retrieve_signals_both(
+    project: Project,
+) -> None:
+    project.status(BEHIND + OTHERS, 1)
+    output = project.start()
+    assert "git rebase --onto origin/docs/haut origin/main docs/sujet" in human(output)
+    assert human(output).rstrip().endswith("puis relancer les tests")
+    assert "avant tout travail" in model(output)
+    assert "git merge --ff-only origin/feat/ecran" in model(output)
+    assert "sans son accord" in model(output)
+
+
+def test_the_check_is_asked_for_the_other_branches(project: Project) -> None:
+    project.status("", 0, body="print('Haut de la pile : ' + ' '.join(sys.argv[1:]))")
+    assert "--other-branches" in human(project.start())
+
+
+def test_the_texts_shared_with_stack_status_are_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le hook repère la section par son début, et redonne la commande de la
+    liste complète, recopiés de branch_copies.py (le hook lance le contrôle
+    sans l'importer) : si l'un change sans l'autre, la section serait mêlée
+    au rapport, ou la commande fausse."""
+    monkeypatch.syspath_prepend(str(sg.STATUS_SCRIPT.parent))
+    branch_copies = importlib.import_module("branch_copies")
+    assert branch_copies.OTHER_BRANCHES_HEADER == sg.OTHER_BRANCHES_HEADER
+    assert branch_copies.FULL_LIST_COMMAND == sg.FULL_LIST_COMMAND
+    # La ligne « et N autres » du script est bien celle que le hook reconnaît
+    # et réécrit : sinon, il la compterait comme une branche.
+    more = branch_copies.other_branches_lines([], 3)[-1]
+    assert sg.MORE_LINE.match(more)
+    assert more == f"- et 3 autres : {sg.FULL_LIST_COMMAND}"
+
+
+def test_a_long_report_is_cut_between_whole_lines(project: Project) -> None:
+    """Rapport plus long que la limite : la section des autres branches perd
+    des lignes entières, depuis la fin, jamais un morceau de commande ; les
+    branches retirées s'ajoutent à « et N autres », avec la commande de la
+    liste complète (relecture structurelle)."""
+    branches = [
+        f"- feat/branche-au-nom-assez-long-{index} (commits des deux côtés) : "
+        f"git switch feat/branche-au-nom-assez-long-{index}, puis git merge "
+        f"--no-edit origin/feat/branche-au-nom-assez-long-{index}, puis "
+        "relancer les tests"
+        # Assez de lignes pour dépasser la limite (environ 170 caractères par
+        # ligne) : avec 5, le rapport tenait encore, et rien n'était coupé.
+        for index in range(8)
+    ]
+    section = [
+        OTHERS.splitlines()[0],
+        *branches,
+        f"- et 3 autres : {sg.FULL_LIST_COMMAND}",
+    ]
+    project.status(BEHIND + "\n".join(section) + "\n", 1)
+
+    report = sg.stack_status(project.repo, project.script).report
+
+    assert len(report) <= sg.MAX_REPORT_LENGTH
+    assert "…" not in report
+    lines = report.splitlines()
+    kept = [line for line in lines if line.startswith("- feat/")]
+    assert 0 < len(kept) < len(branches)
+    assert kept == branches[: len(kept)]
+    dropped = len(branches) - len(kept)
+    assert lines[-1] == f"- et {3 + dropped} autres : {sg.FULL_LIST_COMMAND}"
+    # Le rapport principal reste entier.
+    assert "git rebase --onto origin/docs/haut origin/main docs/sujet" in report
+
+
+def test_a_report_within_the_limit_is_left_whole(project: Project) -> None:
+    project.status(ON_TOP + OTHERS, 0)
+    report = sg.stack_status(project.repo, project.script).report
+    assert report == sg.clean_report(ON_TOP + OTHERS)
 
 
 def test_fetch_really_runs(project: Project, tmp_path: Path) -> None:
@@ -318,46 +438,18 @@ def test_script_end_to_end_without_network(project: Project) -> None:
     assert "Version non vérifiée" in json.loads(result.stdout)["systemMessage"]
 
 
-def session_start_entry() -> dict[str, Any]:
-    """L'entrée du hook dans `.claude/settings.json`."""
-    settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
-    (group,) = settings["hooks"]["SessionStart"]
-    (entry,) = group["hooks"]
-    assert isinstance(entry, dict)
-    return {**entry, "matcher": group["matcher"]}
-
-
 def test_settings_run_at_start_resume_and_clear_only() -> None:
-    entry = session_start_entry()
+    entry = session_start_entry("stack_guard.py")
     assert set(entry["matcher"].split("|")) == {"startup", "resume", "clear"}
     assert entry["shell"] == "bash"
     assert "stack_guard.py" in entry["command"]
     # Le script avertit lui-même avant le délai du réglage.
     assert sg.FETCH_TIMEOUT + sg.STATUS_TIMEOUT < entry["timeout"]
-
-
-def run_settings_command(
-    project_dir: Path, tmp_path: Path
-) -> subprocess.CompletedProcess[str]:
-    """Lance la commande du réglage par bash, comme Claude Code."""
-    bash = shutil.which("bash")
-    assert bash is not None, "bash (Git Bash sous Windows) est nécessaire à ce test"
-    environ = {**os.environ, "CLAUDE_PROJECT_DIR": str(project_dir)}
-    environ.update({"TMP": str(tmp_path), "TEMP": str(tmp_path)})
-    # bash et la commande versionnée du dépôt, sans autre saisie (règle ruff S603).
-    return subprocess.run(  # noqa: S603
-        [bash, "-c", session_start_entry()["command"]],
-        input="{}",
-        env=environ,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    # Pire cas complet : test_the_hook_delays_add_up_under_its_setting_timeout.
 
 
 def test_settings_command_runs_the_script(tmp_path: Path) -> None:
-    result = run_settings_command(SETTINGS.parents[1], tmp_path)
+    result = run_settings_command("stack_guard.py", SETTINGS.parents[1], tmp_path)
     assert (result.returncode, result.stdout) == (0, ""), result.stderr
 
 
@@ -368,5 +460,214 @@ def test_settings_command_never_exits_with_2_when_script_is_missing(
     script manque ; la commande finit par `|| exit 1`."""
     empty_project = tmp_path / "projet-sans-script"
     empty_project.mkdir()
-    result = run_settings_command(empty_project, tmp_path)
+    result = run_settings_command("stack_guard.py", empty_project, tmp_path)
     assert result.returncode not in (0, 2), result.stderr
+
+
+# --- Pilote de fusion des archives ----------------------------
+
+
+def declare_driver(project: Project) -> None:
+    """La branche déclare le pilote de fusion des archives (`.gitattributes`)."""
+    (project.repo / ".gitattributes").write_text(
+        f"docs/archives/conversations/*.md merge={sg.ARCHIVE_DRIVER_NAME}\n",
+        encoding="utf-8",
+    )
+    git(project.repo, "add", ".gitattributes")
+    git(project.repo, "commit", "--quiet", "-m", "déclare le pilote")
+
+
+def test_a_branch_with_the_driver_on_a_computer_without_it_warns(
+    project: Project,
+) -> None:
+    declare_driver(project)
+
+    output = project.start()
+
+    assert sg.ARCHIVE_DRIVER_WARNING in human(output)
+    assert sg.ARCHIVE_DRIVER_WARNING in model(output)
+    assert sg.ARCHIVE_DRIVER_NOTE in model(output)
+    assert human(output).startswith("Version vérifiée au démarrage.")
+
+
+def test_the_warning_also_follows_a_behind_verdict(project: Project) -> None:
+    declare_driver(project)
+    project.status(BEHIND, 1)
+
+    output = project.start()
+
+    assert "Attention" in human(output)
+    assert human(output).endswith(sg.ARCHIVE_DRIVER_WARNING)
+
+
+def test_a_configured_driver_gives_no_warning(project: Project) -> None:
+    declare_driver(project)
+    git(
+        project.repo,
+        "config",
+        f"merge.{sg.ARCHIVE_DRIVER_NAME}.driver",
+        sg.ARCHIVE_DRIVER_COMMAND,
+    )
+
+    output = project.start()
+
+    assert "pilote" not in human(output)
+    assert "Rien à signaler" in model(output)
+
+
+def test_a_branch_older_than_the_driver_gives_no_warning(project: Project) -> None:
+    """Sans déclaration, la branche suit l'ancienne règle : rien à régler."""
+    output = project.start()
+
+    assert "pilote" not in human(output)
+
+
+def test_the_driver_texts_are_those_of_the_skill(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le hook recopie le nom, la commande et le fichier témoin du pilote
+    (merge_archives.py), qu'il n'importe pas : si l'un change
+    sans l'autre, l'avertissement se tromperait."""
+    monkeypatch.syspath_prepend(str(sg.STATUS_SCRIPT.parent))
+    merge_archives = importlib.import_module("merge_archives")
+    assert merge_archives.DRIVER_NAME == sg.ARCHIVE_DRIVER_NAME
+    assert merge_archives.DRIVER_COMMAND == sg.ARCHIVE_DRIVER_COMMAND
+    assert merge_archives.DRIVER_LABEL == sg.ARCHIVE_DRIVER_LABEL
+    assert sg.ARCHIVE_SAMPLE == merge_archives.ARCHIVE_SAMPLES[0]
+    for command in merge_archives.SETUP_COMMANDS:
+        assert command in sg.ARCHIVE_DRIVER_WARNING
+
+
+def test_the_hook_delays_add_up_under_its_setting_timeout() -> None:
+    """Revue de sécurité (constat 4) : au-delà du délai du
+    réglage, Claude Code arrête le hook et tout son message disparaît, « pas en
+    haut de la pile » compris. Pire cas, en série : la lecture de la racine
+    (délai par défaut de `run_git`), `git fetch`, le contrôle de la pile, puis
+    les deux lectures du pilote, puis le résumé de bienvenue.md (`git show`
+    et deux appels à GitHub) ; dix secondes de marge pour lancer
+    Python (/simplify : sans marge, le hook pouvait être arrêté)."""
+    settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    (limit,) = [
+        hook["timeout"]
+        for group in settings["hooks"]["SessionStart"]
+        for hook in group["hooks"]
+        if "stack_guard.py" in hook["command"]
+    ]
+    root_read = inspect.signature(hook_support.run_git).parameters["timeout"].default
+    worst = root_read + sg.FETCH_TIMEOUT + sg.STATUS_TIMEOUT + 2 * sg.DRIVER_TIMEOUT
+    welcome_digest = root_read + 2 * welcome.GH_TIMEOUT  # git show, puis GitHub
+    worst += welcome_digest
+
+    assert worst + 10 <= limit, f"{worst} s au pire, pour {limit} s accordées"
+
+
+# --- Nouveautés de bienvenue.md (welcome.py) ----------------------------------
+
+WELCOME_TEXT = (
+    "## Où en est le projet\n\n- Étape : [#7](u), [#8](u).\n\n"
+    "## Depuis la dernière étape close\n\n"
+    "- 24/11 — [#8](u) : une nouveauté de Dominique.\n"
+    "- 23/11 — [#7](u) : une nouveauté de Camille.\n"
+)
+
+
+def publish_welcome(project: Project) -> None:
+    """Pose docs/bienvenue.md sur la branche du haut de la pile, sur « GitHub »."""
+    git(project.repo, "checkout", "--quiet", "-b", "docs/haut")
+    (project.repo / "docs").mkdir()
+    (project.repo / "docs" / "bienvenue.md").write_text(WELCOME_TEXT, encoding="utf-8")
+    git(project.repo, "add", "docs/bienvenue.md")
+    git(project.repo, "commit", "--quiet", "-m", "bienvenue")
+    git(project.repo, "push", "--quiet", "origin", "docs/haut")
+    git(project.repo, "checkout", "--quiet", "docs/sujet")
+
+
+def connect_github(monkeypatch: pytest.MonkeyPatch) -> None:
+    pulls = [
+        welcome.PullRequest(7, "camille", "t7"),
+        welcome.PullRequest(8, "dominique", "t8"),
+    ]
+    monkeypatch.setattr(welcome, "load_pulls", lambda _root: pulls)
+    monkeypatch.setattr(welcome, "load_login", lambda _root: "camille")
+
+
+def test_top_branch_is_read_on_the_first_line() -> None:
+    assert sg.top_branch(ON_TOP) == "docs/haut"
+    assert (
+        sg.top_branch("Hauts de la pile (plusieurs piles) : PR #1 (a), PR #2 (b)")
+        is None
+    )
+    assert sg.top_branch("Haut de la pile : PR #3 (a b)") is None
+
+
+def test_the_unread_news_follow_the_stack_report(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    publish_welcome(project)
+    connect_github(monkeypatch)
+    output = project.start()
+    assert human(output).startswith("Version vérifiée au démarrage.")
+    assert "à lire : #8" in human(output)
+    assert "une nouveauté de Dominique" in model(output)
+    assert "une nouveauté de Camille" not in model(output)
+    # Même jour, aucune nouvelle PR : plus de résumé.
+    assert "à lire" not in human(project.start())
+
+
+def test_the_digest_is_skipped_when_the_stack_was_not_checked(
+    project: Project, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    publish_welcome(project)
+    connect_github(monkeypatch)
+    project.disconnect()
+    output = project.start()
+    assert "non vérifiée" in human(output)
+    assert "à lire" not in human(output)
+    assert not (tmp_path / "etat.json").exists()
+
+
+def test_a_failing_digest_keeps_the_stack_warning(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(welcome, "session_digest", broken)
+    project.status(BEHIND, 1)
+    assert "Attention" in human(project.start())
+
+
+def test_the_top_line_is_the_one_stack_status_prints(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """La ligne du haut de la pile est écrite par stack_status.py (« Haut de la
+    pile : » suivi de `label_of`) : si son format change, le résumé de
+    bienvenue.md ne trouverait plus la branche."""
+    monkeypatch.syspath_prepend(str(sg.STATUS_SCRIPT.parent))
+    stack_check = importlib.import_module("stack_check")
+    stack_status = importlib.import_module("stack_status")
+    top = stack_check.OpenPullRequest(
+        number=144,
+        branch="boost/chaine/synthese",
+        base="boost/chaine/produits",
+        head="0" * 40,
+        reserved=True,
+        parallel=False,
+    )
+    label = stack_status.PullStack([top]).label_of(top)
+    assert sg.top_branch(f"Haut de la pile : {label}") == "boost/chaine/synthese"
+    assert "Haut de la pile" in sg.STATUS_SCRIPT.read_text(encoding="utf-8")
+
+
+def test_a_slow_git_show_keeps_the_stack_warning(
+    project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Relecture structurelle : un délai dépassé pendant la
+    lecture de bienvenue.md faisait perdre tout le message."""
+
+    def slow(*_args: object, **_kwargs: object) -> None:
+        raise subprocess.TimeoutExpired("git show", 5)
+
+    monkeypatch.setattr(sg, "run_git", slow)
+    project.status(BEHIND, 1)
+    assert "Attention" in human(project.start())

@@ -165,6 +165,10 @@ def claim_call(directory: Path, hook: str, payload: dict[str, Any]) -> bool:
     return True
 
 
+# Dépôt GitHub de l'équipe, tel que nommé dans chaque copie de travail.
+REMOTE = "origin"
+
+
 # Sans terminal, Git ou le gestionnaire d'identifiants de Windows attendraient
 # une saisie qui ne viendra jamais : ils échouent tout de suite à la place.
 NO_PROMPT = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}

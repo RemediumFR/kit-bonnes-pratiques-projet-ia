@@ -72,6 +72,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Imports placés après l'ajout du dossier au chemin : seule façon de trouver les
 # modules voisins sous `python -I` (ruff les accepte après `sys.path.insert`).
 from hook_support import (
+    REMOTE,
     claim_call,
     prompt_output,
     repository_root,
@@ -94,6 +95,7 @@ from push_guard_commands import (
     push_target,
     read_command,
     read_pr_edit,
+    sources,
 )
 from push_guard_plan import (
     BOOST_PREFIX,
@@ -110,9 +112,6 @@ from push_guard_plan import (
 from push_guard_shell import Dialect
 
 MAIN_BRANCH = "main"
-
-
-REMOTE = "origin"
 
 
 LABEL = "mode boosté"  # <à adapter : étiquette et phrases du mode boosté, si besoin>
@@ -337,12 +336,13 @@ def check_push_followup(
 ) -> Decision:
     """Dans tous les modes : refus de l'envoi d'une branche dont la suite de
     l'ouverture de la PR n'est pas finie (pr_followup.py). Une suite finie est
-    notée dans la décision, pour être retirée de l'état par `run`."""
+    notée dans la décision, pour être retirée de l'état par `run`. Chaque
+    branche est jugée sur le commit envoyé vers elle (`sources`)."""
     decision = Decision()
-    for target in targets:
+    for target, source in zip(targets, sources(push), strict=True):
         if target is None:
             continue  # branche illisible : déjà refusée par check_push_always
-        verdict = check_followup(followups, target, push.directory)
+        verdict = check_followup(followups, target, push.directory, source)
         if verdict.refusal is not None:
             decision.deny.append(_stopping(verdict.refusal, state))
         if verdict.finished:
@@ -775,7 +775,7 @@ def main() -> int:
     raw = sys.stdin.read()
     try:
         run(io.StringIO(raw), sys.stdout, default_state_dir(), default_followup_path())
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         # Un garde-fou en panne ne laisse rien passer : pour une commande, refus
         # expliqué ; pour un message, sortie muette (jamais de message bloqué).
         # Règle ruff BLE001 (« exception trop large ») levée pour cette raison.

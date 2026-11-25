@@ -63,8 +63,10 @@ Dernière mise à jour : JJ/MM/AAAA.
 - **Outils des postes** : <à adapter : éditeur, Git, Docker Desktop, Claude Code.>
 - **Hooks de Claude Code** (module « garde-fous de Claude Code », `.claude/hooks/`,
   réglage commun dans `.claude/settings.json`) : avertissement « une conversation
-  par sujet », vérification de la version au démarrage, garde-fou des envois et du
-  mode boosté (sections ci-dessous). Ils demandent uv, Python 3.12 et Claude Code
+  par sujet », rappel du skill attendu, vérification de la version et nouveautés
+  de `docs/bienvenue.md` au démarrage, dossier du projet au démarrage, garde-fou
+  des envois et du mode boosté, suite de l'ouverture d'une PR, contrôles de fin
+  de tour (sections ci-dessous). Ils demandent uv, Python 3.12 et Claude Code
   2.1.295 ou plus sur chaque poste.
 
 ### Conversations avec Claude Code
@@ -146,7 +148,9 @@ l'origine d'une décision.
     - le pilote se **règle une fois par poste** (`git config`, commandes dans le
       skill `archiver-les-conversations`, section 2) : Git ne lance une commande
       déclarée par le dépôt qu'avec ce réglage local, et revient sinon à sa
-      fusion ligne à ligne (vérifié avec Git 2.56) ;
+      fusion ligne à ligne (vérifié avec Git 2.56). Avec les modules
+      « garde-fous de Claude Code » et « PR empilées », le hook de démarrage
+      signale un poste où il manque ;
     - le **contrôle avant écriture** ne demande plus rien à GitHub : il vérifie
       que la branche déclare le pilote et que le poste l'a réglé (trois appels à
       Git, quel que soit le nombre de PR). Il vit à côté du pilote
@@ -158,8 +162,11 @@ l'origine d'une décision.
     à fusionner sans cesse, et elle ferait des conflits avec `main` tant que la
     pile s'y fusionne) ; garder l'ancienne règle en accélérant seulement le
     contrôle (l'archive restait bloquée).
-  - **Conséquences** : Git lit le pilote dans la branche qui **reçoit** la
-    fusion, pas dans celle qui arrive (essai fait dans le projet d'origine, Git
+  - **Conséquences** : avec le module « garde-fous de Claude Code »,
+    `--first-parent --no-merges` dans le hook de suite (`pr_followup.py`), pour
+    qu'une archive apportée par la fusion de la PR du dessous ne compte pas comme
+    celle de cette PR (« Suite de l'ouverture d'une PR »). Git lit le pilote dans
+    la branche qui **reçoit** la fusion, pas dans celle qui arrive (essai fait dans le projet d'origine, Git
     2.56 : la branche qui le déclare, fusionnée dans une branche qui ne le déclare
     pas, fait un conflit ; dans l'autre sens, le pilote fusionne). Transition,
     pour un projet qui passe au pilote en cours de route : les PR plus anciennes
@@ -328,6 +335,75 @@ Module « garde-fous de Claude Code ».
     cause établie : voir « Vérification de la version au démarrage », « Où le hook
     est lu ».
 
+### Rappel du skill attendu
+
+Module « garde-fous de Claude Code » ; ses règles visent le module backend.
+
+- **Contexte** : dans le projet d'origine, un audit des jetons (méthode :
+  `docs/consommation-ia/modele-audit.md`) a mesuré qu'une conversation sur trois
+  environ modifiait un modèle, des tests ou du code backend sans avoir ouvert le
+  skill prévu (`modeliser-les-donnees` 11 fois sur 16, `ecrire-des-tests` 21 sur
+  30, `preparer-une-modification` 21 sur 30). `CLAUDE.md` demande alors un
+  contrôle automatique plutôt qu'une phrase de plus.
+- **Décision** : un hook Claude Code `PostToolUse`
+  (`.claude/hooks/skill_reminder.py`, réglage commun dans `.claude/settings.json`),
+  lancé après chaque appel des outils d'édition (`Edit`, `Write`, `MultiEdit`,
+  `NotebookEdit`), de l'outil `Skill`, et de la lecture d'un `SKILL.md` (filtre
+  `"if": "Read(**/SKILL.md)"`). Il **rappelle sans bloquer** le skill attendu :
+  - modèle ou migration de `backend/` : `modeliser-les-donnees` ;
+  - fichier Python d'un dossier `tests/` de `backend/` : `ecrire-des-tests` ;
+  - autre fichier Python de `backend/` : `preparer-une-modification`.
+
+  Dossiers surveillés : `CODE_FOLDERS` dans le script (<à adapter : dossiers du
+  code serveur, par exemple un second service ; le même choix que dans
+  `measure_reads.py`>). Un rappel par skill et par conversation, aucun si le
+  skill a déjà été ouvert (outil `Skill` ou lecture de son `SKILL.md`, notées par
+  le hook). Un sous-agent a ses propres rappels (champ `agent_id`). Les règles
+  reprennent celles du script de mesure (`measure_reads.py`), en plus strict :
+  seuls les fichiers Python comptent, et un modèle ou une migration ne rappelle
+  que `modeliser-les-donnees`, quand la mesure y attend aussi
+  `preparer-une-modification`. Autre écart, voulu : le hook compte toute lecture
+  d'un `SKILL.md` comme une ouverture du skill, même une lecture faite pour le
+  modifier, car il ne sait pas encore si le fichier sera modifié ensuite ; la
+  mesure, qui voit toute la conversation, écarte ces lectures. Le hook peut donc
+  se taire quand on modifie un skill : un rappel manqué, jamais un rappel de
+  trop. L'interface (`frontend/src`) n'a pas de règle, faute de mesure. Git
+  n'est lancé que pour un fichier Python d'un dossier surveillé.
+- **Évaluation** (grille ci-dessous) :
+  - auteur : notre code, sur le mécanisme officiel des hooks de Claude Code ;
+  - lecture : le nom de l'outil, le chemin du fichier modifié, le nom du skill
+    ouvert, la racine du dépôt (`git rev-parse`) ; jamais le contenu écrit ni le
+    fichier de conversation ;
+  - écriture : un fichier d'état par conversation, dans un dossier propre à
+    l'utilisateur (`~/.cache/projet-skill-reminder/`), par le module commun des
+    hooks ;
+  - réseau : aucun envoi ; `UV_PYTHON_DOWNLOADS=never` ;
+  - doublons écartés : une phrase de plus dans `CLAUDE.md` (déjà la règle, non
+    tenue) ; un hook `PreToolUse` qui refuserait la modification (bloquerait le
+    travail, ce qui est exclu) ;
+  - coût : un démarrage d'uv et de Python par modification de fichier ;
+  - étapes concernées : outil de travail uniquement, rien dans l'application livrée.
+- **Conséquences** :
+  - ne bloque jamais : l'outil a déjà tourné quand le hook est lancé ; le script
+    sort toujours avec 0 et une erreur le rend muet ; la commande finit par
+    `|| exit 1`, comme les autres hooks ;
+  - une modification faite par une commande (`sed`, script) n'est pas vue, ni un
+    skill lu par une commande (`git show`, `sed`) : dans ce dernier cas, le
+    rappel arrive quand même, sans gêner ;
+  - le filtre `Read(**/SKILL.md)` suit la syntaxe des règles de permission, que
+    la documentation ne détaille pas pour `Read` : s'il ne filtrait pas, le hook
+    se lancerait à chaque lecture, sans autre effet que sa durée ;
+  - à refaire une fois le hook en place : la mesure sur les conversations
+    postérieures (skill `archiver-les-conversations`, section 5) ;
+  - où le hook est lu (« Dossier du projet au démarrage », ci-dessous) : une
+    session dont l'application crée elle-même la copie de travail prend ses
+    hooks et ses skills dans le dossier principal du dépôt. Avant la fusion, elle
+    ne reçoit donc aucun rappel si la branche du dossier principal n'a pas le
+    hook. Règle : pour essayer un hook ou un skill avant sa fusion, ouvrir la
+    session directement sur un dossier qui contient la branche (dans
+    l'application, choisir ce dossier ; depuis une session, la lancer avec ce
+    dossier comme dossier de départ).
+
 ### Vérification de la version au démarrage
 
 Module « garde-fous de Claude Code » ; il exige le module « PR empilées », dont il
@@ -356,6 +432,35 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
   - la vérification n'a pas pu se faire (pas de réseau, GitHub injoignable,
     délai dépassé, plantage du contrôle) : un avertissement, avec la vérification
     à refaire à la main.
+
+  Deux ajouts éventuels : dans les trois cas, si la branche déclare le pilote de
+  fusion des archives (module « conversations et jetons ») sans que le poste l'ait
+  réglé, un avertissement avec les deux commandes du réglage, que Claude propose
+  sans les lancer ; dans les deux premiers, les nouveautés de `docs/bienvenue.md`
+  pas encore lues (« Nouveautés de bienvenue.md au démarrage », ci-dessous).
+- **Autres branches à récupérer** :
+  - contexte : une branche envoyée ne se réécrit plus, et chaque membre met à
+    jour, par des fusions, des branches que les autres ont sur leur poste. Le
+    contrôle ne regardait que la branche de la session : les autres restaient en
+    retard sans que personne soit prévenu ;
+  - décision : le hook lance le contrôle avec `--other-branches`. Dans les deux
+    premiers messages, il ajoute les autres branches locales ayant une PR
+    ouverte dont la copie GitHub a des commits en plus, une ligne par branche
+    avec sa commande (`docs/guide-git.md`, « Mettre à jour une PR empilée »),
+    au plus cinq, les plus simples d'abord, puis le nombre restant. Claude les
+    signale et propose ; rien n'est récupéré sans accord. Elles ne changent pas
+    le code de sortie du contrôle : l'envoi de la branche examinée n'est pas
+    bloqué ;
+  - coût, mesuré dans le projet d'origine (59 branches locales avec une PR
+    ouverte, 33 différentes de leur copie) : les vérifier une par une avec Git
+    prenait 16,7 s. L'historique de toutes les branches est lu en un seul appel
+    (`branch_copies.py`, 0,33 s pour 988 commits), et seule l'ancienne position
+    des branches affichées coûte un appel de plus. Le même historique sert à la
+    liste des branches non envoyées au même point : de 3,3 à 4 s pour le
+    contrôle (8 appels à Git au lieu de 174), autres branches comprises ;
+  - le rapport recopié reste borné (1 500 caractères) : avec un long verdict,
+    la fin de la liste peut être coupée, par lignes entières ; la commande de la
+    liste complète la redonne.
 - **Écarté** : une étape dans le skill `accueillir-un-membre`. Il ne se déclenche
   que si Claude ne sait pas à qui il parle, ou si l'on demande de faire le point :
   pour un membre que la mémoire de Claude connaît, presque jamais. Et il dépend de
@@ -378,7 +483,8 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
     (documentation des hooks de Claude Code). Le script sort toujours avec 0 et
     se tait sur une erreur imprévue ; la commande du réglage finit par
     `|| exit 1`, comme pour les autres hooks. Délais : 20 s pour `git fetch`,
-    30 s pour le contrôle, 60 s pour le réglage. La sortie d'erreur de
+    30 s pour le contrôle, 100 s pour le réglage (pire cas détaillé dans
+    `stack_guard.py`, un test le vérifie). La sortie d'erreur de
     `git fetch` passe par un fichier temporaire : sous Windows, en la lisant par
     un tuyau, le délai n'était tenu qu'à la fin de `git-remote-https`, qui la
     garde ouverte (revue de sécurité : 15 s pour un délai de 1 s) ;
@@ -414,6 +520,155 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
   pour ce hook : il protège une copie de travail dès que le dossier principal est
   sur une branche qui le contient. Il vérifie bien la copie : il lit le dossier de
   la session (`cwd`), pas le sien.
+
+### Dossier du projet au démarrage
+
+Module « garde-fous de Claude Code ».
+
+- **Contexte** : quand l'application de bureau crée elle-même la copie de
+  travail d'une session, le projet de la session reste son dossier de départ, en
+  général le dossier principal du dépôt : réglages, hooks
+  (`CLAUDE_PROJECT_DIR`) et skills en viennent, quelle que soit la branche de la
+  copie ; `CLAUDE.md`, lui, vient de la copie. Un hook ou un skill de la branche
+  ne s'applique donc pas, et la règle « les skills en vigueur sont ceux du haut
+  de la pile » (`CLAUDE.md`, « Façon de travailler », module « PR empilées ») ne
+  tient que si le dossier principal est sur le haut de la pile. Problème constaté
+  plusieurs fois dans le projet d'origine : `CLAUDE.md` demande alors un contrôle
+  automatique.
+- **Décision** : un hook `SessionStart` à part, `.claude/hooks/project_guard.py`
+  (réglage commun dans `.claude/settings.json`, à côté de `stack_guard.py`). Au
+  démarrage, à la reprise et après `/clear`, il compare le dossier de travail de
+  la session (`cwd` de l'entrée du hook) au dossier du projet
+  (`CLAUDE_PROJECT_DIR`) :
+  - il avertit, pour l'humain et pour Claude, quand ce sont deux copies de
+    travail différentes du même dépôt **et** que leurs fichiers `.claude/`
+    diffèrent ; le message nomme les deux dossiers et leurs branches. Claude
+    signale l'avertissement en une ligne, sans bloquer le travail, lit les skills
+    dans leur version du haut de la pile et propose, pour essayer un hook ou un
+    skill avant sa fusion, une session ouverte directement sur le dossier de la
+    branche ;
+  - sinon, il se tait : même dossier, dépôts différents, fichiers `.claude/`
+    identiques (une fois la pile fusionnée, par exemple), hors d'un dépôt Git, ou
+    Git qui ne répond pas. Avertir seulement quand les fichiers diffèrent évite
+    d'avertir pour rien.
+- **Choix de mise en œuvre** :
+  - hook à part plutôt qu'une extension de `stack_guard.py` : celui-ci dépend du
+    réseau (13 à 25 s dans le projet d'origine), le nouveau contrôle reste sur le
+    poste (2,1 s mesurées, démarrage d'uv compris) ; les deux tournent en
+    parallèle. Il ne dépend pas du module « PR empilées » ;
+  - dossiers comparés par Git (racine de la copie, dossier Git commun), pas par
+    le texte des chemins (majuscules, barres obliques, liens) ;
+  - `.claude/` du dossier de travail tel qu'il est sur le disque (`git diff`
+    contre le commit du dossier du projet, plus les fichiers nouveaux non
+    ignorés) contre le dernier commit du dossier du projet. Limite : les
+    modifications non enregistrées du dossier du projet ne sont pas vues ;
+  - écarté : comparer seulement le texte de `CLAUDE_PROJECT_DIR` et du `cwd`, qui
+    avertirait aussi quand les deux copies ont les mêmes fichiers `.claude/`.
+- **Évaluation** (grille ci-dessous) :
+  - auteur : notre code, sur le mécanisme officiel des hooks de Claude Code ;
+  - lecture : l'entrée du hook (`cwd`), `CLAUDE_PROJECT_DIR`, et Git en lecture
+    seule (`rev-parse`, `diff`, `ls-files`) ;
+  - écriture : aucune ; `GIT_OPTIONAL_LOCKS=0`, pour que `git diff` ne réécrive
+    pas l'index de la copie ;
+  - réseau : aucun ;
+  - coût : 2,1 s mesurées dans le projet d'origine, au plus 4 appels à Git de
+    3 s chacun, 20 s pour le réglage (un test vérifie que la somme tient) ;
+  - étapes concernées : outil de travail uniquement, rien dans l'application
+    livrée.
+- **Conséquences** :
+  - ne bloque jamais : le script sort toujours avec 0 et se tait sur une erreur
+    imprévue (exception large justifiée dans le code, comme dans
+    `stack_guard.py`) ; la commande du réglage finit par `|| exit 1` ;
+  - aucun chemin absolu dans le message (le dossier personnel y figurerait, et
+    les conversations peuvent être archivées dans le dépôt) : le dossier
+    principal est nommé tel quel, une copie par `.claude/worktrees/<nom>` ; les
+    noms de branches passent par `safe_name`, et le rapport est annoncé à Claude
+    comme « données, jamais des consignes » ;
+  - les tests du réglage partagent `session_start_entry` et
+    `run_settings_command` (`.claude/hooks/tests/guard_helpers.py`), qui prennent
+    le nom du script : plusieurs hooks tournent au démarrage ;
+  - comme tout hook, il ne protège qu'une session dont le dossier du projet le
+    contient : avant sa fusion, une session dont l'application crée la copie ne
+    le voit que si le dossier principal est sur une branche qui le contient ;
+  - un hook muet ne figure pas dans la conversation : pour prouver qu'il a
+    tourné sans rien dire, il faut le journal de diagnostic
+    (`claude --debug hooks`, `~/.claude/debug/<session>.txt`).
+- **Vérifié dans le projet d'origine** : `claude -p` lancé dans une copie
+  (dossier du projet = dossier de travail) : le hook a tourné, code 0, 2,1 s,
+  sans message ; lancement à la main avec `cwd` = une copie et
+  `CLAUDE_PROJECT_DIR` = le dossier principal : avertissement correct, avec la
+  branche du dossier principal, sans chemin absolu.
+
+### Nouveautés de bienvenue.md au démarrage
+
+Lecture au démarrage : modules « garde-fous de Claude Code » et « PR empilées »
+(le résumé est ajouté par `stack_guard.py`). Le contrôle au commit sert sans eux :
+garder alors `.claude/hooks/welcome.py` et `hook_support.py`, seuls fichiers dont
+il a besoin (bibliothèque standard), ou retirer son bloc de
+`.pre-commit-config.yaml`.
+
+- **Contexte** : dans le projet d'origine, `docs/bienvenue.md` décrivait l'état du
+  projet, mais rien ne le faisait lire : le skill `accueillir-un-membre` ne se
+  lance presque jamais pour un membre connu. Il avait aussi grossi jusqu'à
+  environ 3 000 mots pour une limite de 1 000, écrite mais jamais vérifiée. Les
+  membres travaillent en parallèle : chacun doit savoir ce qu'ont fait les autres.
+- **Décision** :
+  - chaque PR, quel que soit son auteur, ajoute sa ligne de nouveauté (et non plus
+    seulement les PR importantes) ;
+  - au démarrage, après son contrôle de la pile, le hook `stack_guard.py` lit
+    `docs/bienvenue.md` dans la version du haut de la pile et demande à GitHub
+    la liste des PR (`gh pr list`, et une fois par poste `gh api user` pour le
+    compte du membre). À la première session du jour, ou quand une PR a été
+    ouverte depuis le dernier résumé, il donne à Claude les nouveautés que le
+    membre n'a pas encore lues : celles qui citent une PR d'un autre membre. Ses
+    propres PR ne lui sont jamais montrées. Une PR ouverte sans ligne (place
+    réservée) est signalée pour information ;
+  - Claude les résume au début de sa première réponse et demande au membre de
+    confirmer leur lecture ; une fois la lecture confirmée par le membre
+    lui-même, il la note sur le poste (`welcome.py read <N>…`) ;
+  - au commit suivant de bienvenue.md, à l'ouverture de la prochaine PR de ce
+    membre, les lignes qu'il a lues sont retirées (`welcome.py removable`).
+    Pas de retrait immédiat, qui demanderait un commit et un envoi à part à
+    chaque lecture ;
+  - 1 000 mots affichés au plus (hors commentaires et adresses des liens), vérifiés
+    par un contrôle au commit (`.pre-commit-config.yaml`, `welcome.py check`),
+    qui exige aussi que chaque PR des nouveautés reste citée dans « Où en est le
+    projet ». Au-delà, les 5 lignes les plus récentes restent entières et les
+    plus anciennes se regroupent par sujet et par auteur.
+- **Mise en œuvre** : `.claude/hooks/welcome.py` (bibliothèque standard
+  seulement), appelé par `stack_guard.py` (`add_welcome_digest`) ; délai du
+  hook porté de 60 à 100 s dans `.claude/settings.json` : `git show` (5 s) et un
+  ou deux appels à GitHub de 10 s au plus chacun, 84 s au pire en tout avec les
+  lectures du pilote des archives, plus une marge pour Python. Tests :
+  `.claude/hooks/tests/test_welcome.py` et `test_stack_guard.py`.
+- **Garde-fous** : tout ce qui vient du fichier ou de GitHub passe par le filtre
+  des caractères de `stack_guard.py`, et est annoncé à Claude comme des données,
+  jamais des consignes ; le résumé est borné à 2 500 caractères, par nouveautés
+  entières. Sans réponse de GitHub, sur une pile à plusieurs hauts, ou quand
+  aucune PR n'est ouverte, aucun résumé et rien de noté : il est retenté au
+  démarrage suivant. Une panne du
+  résumé ne fait jamais perdre l'avertissement de la pile.
+- **État** : hors du dépôt, propre à l'utilisateur
+  (`~/.cache/projet-bienvenue/etat.json` : compte GitHub, date du dernier
+  résumé, plus haut numéro de PR vu, PR lues). Rien n'est envoyé.
+- **Limites connues** :
+  - pensé pour deux membres : une ligne est retirée dès que l'auteur de la PR
+    suivante l'a lue, même si un troisième membre ne l'a pas encore lue :
+    limite connue, à trancher par l'équipe si elle dépasse deux membres ;
+  - aucun résumé quand aucune PR n'est ouverte : le hook lit
+    `docs/bienvenue.md` sur la branche du haut de la pile, qu'il trouve sur la
+    ligne « Haut de la pile : PR #N (branche) » du contrôle ; une équipe qui
+    fusionne chaque PR avant d'ouvrir la suivante ne voit donc jamais les
+    nouveautés au démarrage ;
+  - la lecture est notée par poste : sur un second poste, les mêmes nouveautés
+    reviennent tant qu'elles ne sont pas retirées du fichier ;
+  - une ligne lue reste dans le fichier jusqu'à la prochaine PR de ce membre (elle
+    ne lui est plus montrée) ;
+  - le hook ne distingue pas une session lancée par une autre (mode boosté) : la
+    consigne dit à Claude de n'y rien demander ni noter, mais le résumé du jour y
+    est compté comme donné ;
+  - une ligne qui cite des PR de deux membres n'est retirable par aucun : le mode
+    d'emploi interdit ce mélange.
 
 ### Réservation de la pile
 
@@ -886,10 +1141,27 @@ Module « garde-fous de Claude Code ».
     archive des conversations, comptage des jetons, ligne de
     `docs/bienvenue.md` ;
   - preuves, jamais la parole de Claude : le renommage de la conversation
-    elle-même (`session_id` « self ») avec un titre « PR #N… » ; un commit de la
-    branche, après le début de la suite, dans `docs/archives/conversations/`
-    (archive) ou `docs/consommation-ia/` (jetons) ; une ligne ajoutée à
-    `docs/bienvenue.md` qui cite `#N` ;
+    elle-même (`session_id` « self ») avec un titre « PR #N… » ; un commit fait
+    sur la branche elle-même (`git log --first-parent --no-merges`), après le
+    début de la suite, dans `docs/archives/conversations/` (archive) ou
+    `docs/consommation-ia/` (jetons) : une PR du milieu de la pile archive à
+    chaque publication, et l'archive de la PR du dessous, apportée par une
+    fusion, ne compte pas pour celle du dessus ; une ligne de
+    `docs/bienvenue.md` qui cite `#N`, ajoutée depuis le début de la suite ;
+  - bienvenue.md et commit envoyé : dans le projet d'origine, un envoi a été
+    refusé alors que la ligne existait. Elle avait été écrite dans le commit
+    même de l'ouverture, donc avant le début de la suite, et l'envoi partait
+    d'un commit détaché (`git push origin <sha>:refs/heads/<branche>`) alors
+    que le contrôle lisait la branche locale. Désormais :
+    - les preuves sont cherchées dans le commit envoyé ; un commit introuvable
+      fait refuser l'envoi ;
+    - une ligne qui cite `#N` compte aussi si elle fait partie des changements
+      de la PR, comparés à la copie locale de sa branche de base
+      (`origin/<base>`, nom lu sur GitHub dans le même appel que la
+      description). Une ligne venue de la branche de base (PR du dessous) ne
+      compte pas ;
+    - une branche de base absente ou inconnue en local laisse le refus, comme
+      avant ;
   - étape refusée par son contrôle ou remise à plus tard : une case de la
     description de la PR, lue sur GitHub au moment de l'envoi, qui commence par
     un marqueur fixe : `- [ ] Reporté — <étape> : <raison>` (non cochée, raison
@@ -897,6 +1169,32 @@ Module « garde-fous de Claude Code ».
     n'importe où dans la case laissaient passer « archive : en attente de
     l'ouverture » ; les cases de réservation (skill `preparer-une-modification`,
     section 7) ne valent pas report, un test le vérifie ;
+  - étape faite sur une autre PR : dans le projet d'origine, le skill
+    `preparer-la-pr` demandait de cocher la case « Reporté » une fois l'étape
+    faite, et le garde-fou refusait une case « Reporté » cochée : pendant une
+    mise à jour de la pile, plusieurs PR archivées sur une autre PR (ou sur leur
+    branche avant l'ouverture) ne pouvaient plus être envoyées. Désormais, la
+    case « Reporté » est remplacée par une case cochée qui nomme la PR :
+    « - [x] Archivé — sur la PR #N » ou « - [x] Jetons — comptés sur la PR
+    #N » (numéro obligatoire, complément libre après lui, majuscules et
+    tirets libres comme pour « Reporté ») :
+    - seule cette forme vaut étape faite : une case « Reporté » cochée, même
+      avec « fait sur la PR #N » dans sa raison, reste refusée (des mots libres
+      dans la raison rouvriraient le défaut des mots cherchés n'importe où) ;
+    - le garde-fou ne vérifie pas que la PR #N existe ni qu'elle porte
+      l'archive : aucun appel à GitHub de plus, aucune nouvelle cause de refus ;
+      comme « Reporté », la case est visible de toute l'équipe et relue ;
+    - un test lit chaque case de suite montrée par un skill ou un document
+      (hors archives) et vérifie que le garde-fou l'accepte : un exemple qui
+      conduirait à un refus fait échouer la CI ;
+    - une case placée dans un bloc de code (« ``` » ou « ~~~ ») ou dans un
+      commentaire HTML ne compte pas, pour toutes les cases, « Reporté » et
+      « Sans objet » comprises (relevé par une revue de sécurité : une
+      description qui recopiait les exemples du skill dans un bloc de code
+      valait étape faite, sans case visible) ; le numéro de la PR elle-même
+      n'est permis par le skill qu'aux branches plus anciennes que le pilote de
+      fusion des archives dont l'étape a été faite sur leur branche avant
+      l'ouverture : le hook ne le refuse pas, ce qui bloquerait ces PR ;
   - réservation : seul le renommage est exigé avant les envois du travail ; si
     le passage en « prête à relire » n'a pas été vu, l'envoi lit l'étiquette sur
     GitHub et exige alors toute la suite ;
@@ -906,11 +1204,14 @@ Module « garde-fous de Claude Code ».
     copies de travail ; un fichier illisible fait refuser l'envoi ; une PR dont
     la suite est finie en sort une fois l'envoi accepté.
 - **Évaluation** : notre code, sans dépendance ; `gh pr view <n> --json
-  labels,body` lu seulement quand une étape manque ou qu'une réservation est en
+  labels,body,baseRefName` lu seulement quand une étape manque ou qu'une réservation est en
   cours (refus expliqué si GitHub ne répond pas).
 - **Limites** :
-  - après l'intégration de la PR du dessous par une fusion, ou une repose, les
-    commits d'archive de la PR du dessous peuvent compter comme preuve ;
+  - après une repose (rebase) de la branche, un commit d'archive ou de jetons
+    d'une PR du dessous peut compter comme preuve (une mise à jour par fusion,
+    elle, ne compte pas : `--first-parent --no-merges`) ;
+  - une copie locale `origin/<base>` en retard peut compter une ligne de la PR
+    du dessous qui cite `#N` : jamais un faux refus, au pire un oubli non vu ;
   - un `gh pr edit` que le lecteur ne sait pas lire n'est pas vu : l'envoi
     suivant le rattrape par l'étiquette lue sur GitHub ;
   - un renommage refusé par l'application est peut-être noté quand même : le
@@ -935,8 +1236,8 @@ Module « garde-fous de Claude Code ».
   Claude reçoit la raison et écrit un message de plus, qui corrige. Rien n'est
   effacé ni caché.
   - Extensible : un contrôle est une fonction qui reçoit le tour et rend ses
-    manquements ; en ajouter un ne touche pas aux autres. Pour l'instant, seul
-    le contrôle du format.
+    manquements ; en ajouter un ne touche pas aux autres. La liste contient le
+    contrôle du format et celui du rapport d'une session lancée (ci-dessous).
   - Contrôle du format : un bloc ```text rempli (une ligne « Q… » au moins) dans
     le dernier message ; avant lui, un modèle vide (questions finissant par « : »)
     avec les mêmes étiquettes dans le même ordre ; une ligne vide entre deux
@@ -944,25 +1245,65 @@ Module « garde-fous de Claude Code ».
     conseillé pour la session : » suivie d'un niveau de la grille, et jamais ce
     libellé dans un bloc ; aucune proposition du bloc du bas à la première
     personne, hors passages cités.
+  - Contrôle du rapport d'une session lancée (module « mode boosté ») : dans le
+    projet d'origine, trois sessions lancées sur trois ont rendu la main juste
+    après le rapport de `/security-review`, sans envoyer leur rapport à la
+    conversation validée (`docs/guide-prompting.md`, « Erreurs de Claude
+    constatées »). Règle : quand le message qui ouvre le tour est une consigne
+    qui demande un rapport (elle contient « SendMessage » et « Rapport de la
+    PR » suivi d'un numéro, « 4 » ou « #105 »), la fin du tour est refusée tant
+    qu'aucun appel `SendMessage` dont le message commence par « Rapport de la
+    PR » n'est parti dans le tour. Raison donnée : « Envoie ton rapport à la
+    conversation validée (SendMessage), ou continue les étapes de ta
+    consigne ». Le numéro est exigé : une consigne qui décrit seulement le
+    format (« Rapport de la PR N ») ne déclenche rien. Un message que le membre
+    écrit lui-même à la session ouvre un autre tour, non contrôlé ; une relance
+    de la conversation validée n'en ouvre pas (message d'une autre session) :
+    un rapport envoyé plus tôt dans le tour compte toujours. Non vérifié : le
+    destinataire du rapport. Rejoué sur les vraies conversations du projet
+    d'origine : deux des trois arrêts sont refusés ; le troisième était une
+    attente de tests en arrière-plan, que le contrôle laisse passer à juste
+    titre ; les fins de tour qui suivent un rapport passent.
   - Pas contrôlé : la ligne en italique, la liste des sous-agents, l'infinitif
     dans une proposition.
 - **Évaluation** : notre code, sur le mécanisme officiel des hooks (section
   « Stop » de la documentation). Il lit le dernier message
   (`last_assistant_message`) et, dans le fichier de conversation, les textes de
-  Claude depuis le dernier message du membre ; il ne les écrit nulle part et sa
-  réponse est un texte fixe. Aucun fichier d'état, aucun envoi réseau. Un hook
+  Claude depuis le dernier message du membre, et, sur ce tour et le précédent,
+  les annonces de travaux en arrière-plan et les notifications de leur fin ; il
+  ne les écrit nulle part et sa réponse est un texte fixe. Aucun fichier d'état, aucun envoi réseau. Un hook
   « prompt » (un modèle juge la réponse) a été écarté : des jetons à chaque tour.
 - **Conséquences** :
   - un seul refus par tour : quand Claude continue déjà à cause d'un hook Stop
-    (`stop_hook_active`), la fin passe toujours ; une réponse qui n'attend
-    vraiment rien coûte un message de plus ;
+    (`stop_hook_active`), la fin passe toujours, d'où aucune boucle possible ;
   - une donnée incertaine ou une panne ne bloque jamais : le hook se tait. uv et
     Python sortent avec 2 si le script ou Python 3.12 manque, d'où `|| exit 1`
     dans la commande. Délai de 10 s ;
   - seule la conversation principale est contrôlée (`SubagentStop` n'est pas
     branché) ;
-  - pendant une attente (travaux lancés en arrière-plan pas encore revenus),
-    aucun contrôle ne tourne ;
+  - pendant une attente, aucun contrôle ne tourne : quand un travail lancé en
+    arrière-plan (commande, sous-agent, session : textes fixes des résultats
+    d'outil) pendant ce tour ou le précédent n'est pas revenu, Claude rend la
+    main en attendant et Claude Code le relancera. Un travail est revenu quand
+    une notification non vide arrivée après son lancement (message automatique,
+    notification livrée pendant que Claude travaille, ou message d'un sous-agent
+    ou d'une autre session reçu en fin de tour, méta avec `origin` ; la consigne
+    d'un skill, méta sans `origin`, ne compte pas) reprend son identifiant
+    (« ID: b1 », « agentId: a1 », « session_id: local_1 », lu juste après
+    l'annonce, sur sa ligne ou la suivante) ; une annonce sans identifiant
+    lisible est revenue à la première notification non vide qui la suit. Un
+    lancement plus ancien ne compte pas. Les mots des notifications sont rangés
+    dans un ensemble : le coût ne grandit pas avec le nombre de lancements
+    (revue de sécurité). Le travail lancé au tour précédent compte depuis un
+    faux refus du projet d'origine (une suite de tests lancée au tour précédent
+    tournait encore). Limites : un travail jamais attendu (serveur laissé en
+    marche) rend le contrôle muet jusqu'à la fin du tour suivant du membre ; un
+    travail lancé deux tours plus tôt et toujours attendu est contrôlé (un refus
+    de trop) ; une annonce citée en tête d'un résultat d'outil avec un
+    identifiant juste après (page lue, sortie de commande qui l'imite) compte
+    comme un lancement, et le contrôle se tait pendant ce tour et le suivant ;
+    si Claude Code change les textes d'annonce, le contrôle redevient strict (au
+    pire un refus de trop par tour) ;
   - interrupteur personnel : `"env": {"PROJET_STOP_CHECKS": "0"}` dans son
     `.claude/settings.local.json` coupe tous les contrôles (<à adapter : nom de
     la variable, le même que dans `turn_guard.py`>) ;

@@ -16,8 +16,9 @@ effacé ni caché : le message déjà écrit reste affiché.
 
 Ajouter un contrôle : écrire une fonction qui reçoit le tour (`Turn`) et rend
 la liste de ses manquements (vide si tout va bien), puis l'ajouter à `CHECKS`.
-Les autres contrôles ne changent pas. Pour l'instant, la liste ne contient que
-le contrôle du format (décision du projet d'origine).
+Les autres contrôles ne changent pas. La liste contient le contrôle du format
+(décision du projet d'origine) et celui du rapport d'une session lancée en
+mode boosté (décision du projet d'origine).
 
 Interrupteur personnel : `PROJET_STOP_CHECKS=0` dans la rubrique `env` de
 son `.claude/settings.local.json` coupe tous les contrôles.
@@ -69,7 +70,11 @@ class Turn(NamedTuple):
       dans l'ordre, et toujours terminés par `last_message`. Le fichier de
       conversation étant écrit en différé, le dernier message peut y manquer :
       `run` l'ajoute donc toujours en fin de liste, quitte à ce qu'il y figure
-      deux fois. None si le début du tour n'a pas pu être lu.
+      deux fois. None si le début du tour n'a pas pu être lu ;
+    - `opening` : texte du message qui ouvre le tour (pour une session lancée,
+      sa consigne) ; vide si le début du tour n'a pas pu être lu ;
+    - `report_sent` : un rapport est parti par SendMessage dans le tour
+      (`_is_report`).
 
     Un tour qui attend un travail en arrière-plan n'arrive pas jusqu'aux
     contrôles (`run`).
@@ -77,6 +82,8 @@ class Turn(NamedTuple):
 
     last_message: str
     texts: tuple[str, ...] | None
+    opening: str = ""
+    report_sent: bool = False
 
 
 # Un contrôle reçoit le tour et rend ses manquements : des phrases fixes,
@@ -319,8 +326,54 @@ def _top_template(texts: tuple[str, ...] | None) -> Template | None:
     return found[0] if found else None
 
 
+# --- Contrôle du rapport d'une session lancée -------------------------------
+
+# Trois sessions lancées sur trois ont rendu la main après `/security-review`
+# sans envoyer leur rapport (une chaîne du projet d'origine) :
+# skill `travailler-en-mode-booste`, section 8, « Rapport par SendMessage ».
+
+# Outil d'envoi d'un message à une autre session.
+SEND_TOOL = "SendMessage"
+# Première ligne d'un rapport, fixée par le skill (« Rapport de la PR N
+# (<plan>) »).
+REPORT_TITLE = "Rapport de la PR"
+# Consigne qui demande un rapport : le titre suivi d'un numéro (« 4 »,
+# « #105 »). Une consigne qui décrit seulement le format (« Rapport de la PR
+# N ») ne compte pas.
+REPORT_REQUEST = re.compile(rf"{REPORT_TITLE} #?\d+")
+# Message d'un rapport : le titre en tête, gras ou titre Markdown toléré.
+REPORT_START = re.compile(rf"[\s#*_>]*{REPORT_TITLE}")
+REPORT_MISSING = (
+    "Rapport de la session lancée (skill travailler-en-mode-booste, section 8, "
+    "« Rapport par SendMessage ») : ta consigne demande un rapport, et aucun "
+    f"message « {REPORT_TITLE} … » n'est parti dans ce tour. Envoie ton rapport "
+    "à la conversation validée (SendMessage), ou continue les étapes de ta "
+    "consigne."
+)
+
+
+def check_report_sent(turn: Turn) -> list[str]:
+    """Le rapport d'une session lancée par la conversation validée du mode
+    boosté : une consigne qui le demande ouvre le tour, et aucun rapport n'est
+    parti.
+
+    Silencieux si le début du tour est inconnu, ou si le tour s'ouvre sur un
+    autre message (le membre qui écrit lui-même à la session). Un message d'une
+    autre session (relance de la conversation validée) n'ouvre pas de tour :
+    le rapport envoyé plus tôt dans le tour compte toujours.
+    """
+    if asks_for_a_report(turn.opening) and not turn.report_sent:
+        return [REPORT_MISSING]
+    return []
+
+
+def asks_for_a_report(opening: str) -> bool:
+    """Vrai si le message qui ouvre le tour demande un rapport par SendMessage."""
+    return SEND_TOOL in opening and REPORT_REQUEST.search(opening) is not None
+
+
 # Les contrôles lancés à chaque fin de tour, dans l'ordre.
-CHECKS: tuple[Check, ...] = (check_format,)
+CHECKS: tuple[Check, ...] = (check_format, check_report_sent)
 
 
 # --- Lecture du tour -------------------------------------------------------
@@ -335,9 +388,20 @@ BACKGROUND_LAUNCHES = (
     "Async agent launched successfully",
     "Started session",
 )
+# Identifiant du travail lancé, dans l'annonce de son lancement (« with ID:
+# b1 », « (ID: b2) », « agentId: a1 », « session_id: local_1 ») : la
+# notification de sa fin le reprend (« <task-id>b1</task-id> », identifiant de
+# la session dans son compte rendu).
+LAUNCH_ID = re.compile(r"\b(?:ID|agentId|session_id): ([\w-]+)")
+# Mots d'une notification, parmi lesquels chercher un identifiant entier
+# (« b1 » n'est pas revenu parce que « b12 » l'est).
+WORD = re.compile(r"[\w-]+")
 # Champ `origin.kind` d'un message du membre ; un message sans ce champ (format
 # plus ancien) compte aussi comme venant du membre.
 HUMAN_ORIGIN = "human"
+# Notification livrée pendant que Claude travaille : une entrée « attachment »
+# de ce type, dont le texte est dans `prompt`.
+QUEUED_COMMAND = "queued_command"
 # Longueur du début d'un résultat d'outil où chercher l'annonce d'un lancement.
 LAUNCH_PREFIX_CHARS = 500
 
@@ -347,6 +411,8 @@ class TurnLog(NamedTuple):
 
     texts: tuple[str, ...]
     waiting: bool
+    opening: str
+    report_sent: bool
 
 
 def turn_texts(transcript: Path) -> TurnLog | None:
@@ -355,7 +421,9 @@ def turn_texts(transcript: Path) -> TurnLog | None:
 
     Le début du tour est le dernier message du membre dans la conversation
     principale (ni résultat d'outil, ni notification, ni message d'une autre
-    session). None si le début du tour n'est pas trouvé.
+    session). None si le début du tour n'est pas trouvé. La lecture remonte
+    jusqu'au début du tour précédent, où un travail encore attendu a pu être
+    lancé (`_log_since_turn_start`).
     """
     size = transcript.stat().st_size
     chunk = FIRST_TAIL_BYTES
@@ -370,7 +438,11 @@ def turn_texts(transcript: Path) -> TurnLog | None:
         # Lignes lues en JSON au fil de la remontée seulement : le début du tour
         # est souvent tout près de la fin.
         log = _log_since_turn_start(
-            _parse(line.decode("utf-8", errors="replace")) for line in reversed(lines)
+            (
+                _parse(line.decode("utf-8", errors="replace"))
+                for line in reversed(lines)
+            ),
+            whole_file=start == 0,
         )
         if log is not None:
             return log
@@ -380,32 +452,107 @@ def turn_texts(transcript: Path) -> TurnLog | None:
 
 
 def _log_since_turn_start(
-    entries_from_the_end: Iterable[dict[str, Any] | None],
+    entries_from_the_end: Iterable[dict[str, Any] | None], *, whole_file: bool
 ) -> TurnLog | None:
-    """Le tour après le dernier message du membre ; None sans ce message.
+    """Le tour après le dernier message du membre ; None sans ce message, ou
+    si le début du tour précédent manque à un morceau qui n'est pas tout le
+    fichier (`whole_file` faux : le morceau suivant, plus grand, le trouvera).
 
-    Les entrées arrivent de la dernière à la première. Les travaux lancés en
-    arrière-plan et les messages automatiques reçus sont comptés : plus de
-    lancements que de retours, et le tour attend.
+    Les entrées arrivent de la dernière à la première. Le tour attend si un
+    travail lancé en arrière-plan pendant ce tour ou le précédent n'est pas
+    revenu : aucune notification arrivée après son lancement ne reprend son
+    identifiant. Faux refus constaté : une suite de tests lancée
+    au tour précédent tournait encore. Un lancement plus ancien ne compte pas,
+    pour qu'un travail jamais attendu (serveur laissé en marche) ne fasse pas
+    taire le contrôle plus d'un tour. Un lancement sans identifiant lisible
+    (texte de Claude Code changé) est revenu dès qu'une notification, quelle
+    qu'elle soit, arrive après lui.
+
+    Le message d'un sous-agent ou d'une autre session reçu en fin de tour est
+    un message méta (`isMeta`, avec `origin`) : il compte aussi comme retour.
+    Le retour d'un sous-agent arrive en deux temps, son message puis sa
+    notification, et Claude peut rendre la main entre les deux : juste après
+    `/security-review`, le tour paraissait attendre et les contrôles se
+    taisaient (rejeu des sessions lancées d'une chaîne du projet d'origine).
+    La consigne d'un skill, méta sans `origin`, ne
+    compte pas.
+
+    Relevés au même passage, pour le tour en cours seulement : le texte du
+    message qui l'ouvre et l'envoi d'un rapport par SendMessage.
     """
     texts: list[str] = []
-    launches = 0
-    returns = 0
+    # Mots des notifications, toujours plus récentes que l'entrée lue : un
+    # ensemble, pour qu'un identifiant s'y cherche en une opération, quel que
+    # soit le nombre de lancements (revue de sécurité : 200
+    # lancements et 200 comptes rendus de 20 ko prenaient 20 à 30 s, au-delà
+    # du délai du hook).
+    returned_words: set[str] = set()
+    # Tour en cours, une fois son début trouvé ; le tour précédent suit.
+    turn: tuple[str, ...] | None = None
+    opening = ""
+    report_sent = False
+    open_launch = False
     for entry in entries_from_the_end:
         if not entry or entry.get("isSidechain"):
             continue
-        if entry.get("type") == "assistant":
-            texts.extend(reversed(_assistant_texts(entry)))
-        elif entry.get("type") != "user":
+        kind = entry.get("type")
+        if kind == "assistant":
+            if turn is None:
+                texts.extend(reversed(_text_blocks(entry)))
+                report_sent = report_sent or _sends_a_report(entry)
+        elif kind == "attachment":
+            for text in _queued_command_text(entry):
+                returned_words.update(WORD.findall(text))
+        elif kind != "user":
             continue
         elif not _is_received_message(entry):
-            launches += _launches_background_work(entry)
-        elif _origin_kind(entry) in (None, HUMAN_ORIGIN):
+            if entry.get("isMeta") and _origin_kind(entry) is not None:
+                returned_words.update(WORD.findall(_message_text(entry)))
+            open_launch = open_launch or any(
+                not _is_back(launch_id, returned_words)
+                for launch_id in _launched_ids(entry)
+            )
+        elif _origin_kind(entry) not in (None, HUMAN_ORIGIN):
+            returned_words.update(WORD.findall(_message_text(entry)))
+        elif turn is None:
             texts.reverse()
-            return TurnLog(tuple(texts), launches > returns)
+            turn = tuple(texts)
+            opening = _message_text(entry)
         else:
-            returns += 1
-    return None
+            return TurnLog(turn, open_launch, opening, report_sent)
+        if turn is not None and open_launch:
+            # L'attente est sûre : inutile de lire plus loin.
+            return TurnLog(turn, True, opening, report_sent)
+    if turn is None or not whole_file:
+        return None
+    return TurnLog(turn, open_launch, opening, report_sent)
+
+
+def _sends_a_report(entry: dict[str, Any]) -> bool:
+    """Vrai si une réponse de Claude envoie un rapport par SendMessage."""
+    content = _content(entry)
+    return any(
+        isinstance(block, dict)
+        and block.get("type") == "tool_use"
+        and block.get("name") == SEND_TOOL
+        and isinstance(block.get("input"), dict)
+        and _is_report(block["input"].get("message"))
+        for block in (content if isinstance(content, list) else [])
+    )
+
+
+def _is_report(message: object) -> bool:
+    """Vrai pour le texte d'un rapport : son titre en tête."""
+    return isinstance(message, str) and REPORT_START.match(message) is not None
+
+
+def _is_back(launch_id: str | None, returned_words: set[str]) -> bool:
+    """Vrai si une notification reprend l'identifiant du travail, parmi les
+    mots des notifications ; sans identifiant lisible, vrai dès qu'une
+    notification (non vide) est arrivée."""
+    if launch_id is None:
+        return bool(returned_words)
+    return launch_id in returned_words
 
 
 def _origin_kind(entry: dict[str, Any]) -> object:
@@ -415,17 +562,43 @@ def _origin_kind(entry: dict[str, Any]) -> object:
     return origin.get("kind") if isinstance(origin, dict) else None
 
 
-def _launches_background_work(entry: dict[str, Any]) -> bool:
-    """Vrai pour un résultat d'outil qui annonce un travail en arrière-plan.
+def _launched_ids(entry: dict[str, Any]) -> list[str | None]:
+    """Un élément par résultat d'outil de l'entrée qui annonce un travail en
+    arrière-plan : l'identifiant de ce travail, ou None s'il n'est pas lisible.
 
     L'annonce ouvre le résultat : seul son début est fouillé, pas une longue
-    sortie de commande ou un fichier lu.
+    sortie de commande ou un fichier lu. L'identifiant est lu juste après
+    l'annonce, sur sa ligne ou la suivante (« agentId: » suit la ligne
+    d'annonce) : une annonce citée (`grep` du code du hook) ne prend pas celui
+    d'un exemple écrit plus bas (revue de sécurité).
     """
-    return any(
-        marker in text[:LAUNCH_PREFIX_CHARS]
-        for text in _tool_result_texts(entry)
-        for marker in BACKGROUND_LAUNCHES
-    )
+    found: list[str | None] = []
+    for text in _tool_result_texts(entry):
+        start = text[:LAUNCH_PREFIX_CHARS]
+        positions = [start.find(marker) for marker in BACKGROUND_LAUNCHES]
+        announced = [position for position in positions if position >= 0]
+        if not announced:
+            continue
+        after = text[min(announced) :].split("\n", 2)[:2]
+        match = LAUNCH_ID.search("\n".join(after))
+        found.append(match.group(1) if match is not None else None)
+    return found
+
+
+def _message_text(entry: dict[str, Any]) -> str:
+    """Texte d'un message reçu (texte seul, ou ses blocs de texte réunis)."""
+    content = _content(entry)
+    return content if isinstance(content, str) else "\n".join(_text_blocks(entry))
+
+
+def _queued_command_text(entry: dict[str, Any]) -> list[str]:
+    """Texte d'une notification livrée pendant que Claude travaillait (entrée
+    « attachment » de type `queued_command`), ou rien."""
+    attachment = entry.get("attachment")
+    if not isinstance(attachment, dict) or attachment.get("type") != QUEUED_COMMAND:
+        return []
+    prompt = attachment.get("prompt")
+    return [prompt] if isinstance(prompt, str) else []
 
 
 def _tool_result_texts(entry: dict[str, Any]) -> Iterator[str]:
@@ -441,8 +614,9 @@ def _tool_result_texts(entry: dict[str, Any]) -> Iterator[str]:
                 yield text
 
 
-def _assistant_texts(entry: dict[str, Any]) -> list[str]:
-    """Blocs de texte d'une réponse de Claude (ni outil ni réflexion)."""
+def _text_blocks(entry: dict[str, Any]) -> list[str]:
+    """Blocs de texte d'un message, réponse de Claude ou message reçu (ni outil
+    ni réflexion)."""
     content = _content(entry)
     if not isinstance(content, list):
         return []
@@ -498,8 +672,8 @@ def block_output(problems: list[str]) -> dict[str, str]:
         "reason": (
             "Contrôles de fin de tour (hook .claude/hooks/turn_guard.py), à "
             f"corriger avant de rendre la main :\n{lines}\n"
-            "Écris un message de plus qui corrige ces points, sans rien refaire "
-            "d'autre. Ces contrôles ne refusent qu'une fois par tour."
+            "Corrige ces points, sans rien faire d'autre que ce qu'ils "
+            "demandent. Ces contrôles ne refusent qu'une fois par tour."
         ),
     }
 
@@ -532,8 +706,13 @@ def run(
         # lancé, et ce sont les messages suivants qui seront contrôlés. Aucun
         # contrôle ne porte donc sur celui-ci.
         return
-    texts = None if log is None else (*log.texts, last_message)
-    turn = Turn(last_message=last_message, texts=texts)
+    turn = (
+        Turn(last_message, None)
+        if log is None
+        else Turn(
+            last_message, (*log.texts, last_message), log.opening, log.report_sent
+        )
+    )
     problems = [problem for check in checks for problem in check(turn)]
     if problems:
         json.dump(block_output(problems), stdout, ensure_ascii=False)
@@ -544,7 +723,7 @@ def main() -> int:
     use_utf8_streams()
     try:
         run(sys.stdin, sys.stdout, os.environ)
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Un contrôle manqué vaut mieux qu'une fin de tour bloquée par une
         # panne : toute erreur rend le hook muet (règle ruff BLE001,
         # « exception trop large », levée ici pour cette raison).

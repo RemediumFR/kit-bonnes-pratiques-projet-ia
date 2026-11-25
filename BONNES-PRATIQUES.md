@@ -212,12 +212,22 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
 - **Un contrôle automatique plutôt qu'une phrase de plus** : des hooks de Claude
   Code (`.claude/hooks/`, réglage commun dans `.claude/settings.json`) avertissent
   quand la conversation change de branche ou franchit un palier de contexte,
-  vérifient au démarrage que le dossier est sur le haut de la pile, et refusent à
-  Claude les envois vers `main` et les fusions, et en mode boosté les envois
-  forcés.
+  vérifient au démarrage que le dossier est sur le haut de la pile (et listent
+  les autres branches à récupérer), avertissent quand la session prend ses hooks
+  et skills dans une autre copie du dépôt dont `.claude/` diffère, rappellent le
+  skill attendu quand Claude modifie un modèle, un test ou du code backend sans
+  l'avoir ouvert, et refusent à Claude les envois vers `main` et les fusions, et
+  en mode boosté les envois forcés.
 - **La suite de l'ouverture d'une PR contrôlée** : un hook rappelle les étapes
   (renommage, archive, jetons, `docs/bienvenue.md`) et refuse le second envoi tant
-  qu'une étape n'est ni faite ni reportée dans la description.
+  qu'une étape n'est ni faite ni reportée dans la description. Il juge le commit
+  envoyé, ne compte que les commits de la branche elle-même, et ne lit que les
+  cases visibles ; un test vérifie que chaque case montrée par un skill est
+  acceptée.
+- **Une session lancée rend son rapport** : un hook de fin de tour refuse une
+  fois la fin du tour d'une session dont la consigne demande un rapport tant
+  qu'il n'est pas parti ; un travail lancé au tour précédent et pas encore revenu
+  vaut attente, sans contrôle.
 - **Un hook de message avertit sans jamais bloquer ; un hook de garde bloque, y
   compris quand il est en panne** : le premier ne doit jamais empêcher de
   travailler, le second ne doit jamais laisser passer ce qu'il ne sait pas lire.
@@ -233,8 +243,11 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
 - **Le mode boosté, à l'essai** : un plan écrit dans `docs/plans-boost/`, validé par
   une phrase envoyée seule dans son message ; des branches réservées (`boost/`) ;
   des causes d'arrêt écrites ; une pause fixée par le plan (5 PR par défaut) ; un plan figé par son
-  empreinte ; une session par PR, qui prépare sans envoyer. Le hook de garde en est
-  la condition : sans lui, pas de mode boosté. (skill `travailler-en-mode-booste`)
+  empreinte ; une session par PR, qui prépare sans envoyer, relancée une fois
+  d'office si elle s'arrête sans rapport ; la série complète des tests une seule
+  fois, sur le dernier commit, pas relancée si la branche n'a pas changé. Le hook
+  de garde en est la condition : sans lui, pas de mode boosté. (skill
+  `travailler-en-mode-booste`)
 - **L'avancée express, à l'essai** : sur un plan validé, Claude décide seul ce
   qu'une grille lui laisse, consigne chaque décision dans un journal, réversible,
   et présente tout le reste dans un seul message de fin. Aucun envoi n'est relâché.
@@ -274,9 +287,13 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   lues. 1 000 mots au plus : la règle « cinq minutes de lecture » n'était pas tenue
   dans le projet d'origine tant qu'elle n'était pas chiffrée. Au-delà, les plus
   anciennes lignes se regroupent par sujet et par auteur, les 5 plus récentes
-  restant entières. La clôture d'une étape résume ses PR en une ligne et vide la
-  liste « Depuis la dernière étape close ». Son mode d'emploi est en commentaire,
-  en tête du fichier.
+  restant entières, et un contrôle au commit (`pre-commit`) refuse un fichier trop
+  long. La clôture d'une étape résume ses PR en une ligne et vide la liste
+  « Depuis la dernière étape close ». Son mode d'emploi est en commentaire, en
+  tête du fichier. Avec les modules « garde-fous » et « PR empilées », le hook de
+  démarrage donne à chaque membre les nouveautés qu'il n'a pas encore lues, une
+  fois par jour ou par nouvelle PR ; Claude note sa lecture une fois que le
+  membre l'a confirmée.
 - **La ligne de la page d'accueil s'écrit à l'ouverture de la PR**, avec son vrai
   numéro : écrite plus tôt, elle n'a pas de numéro, et fait un conflit dès qu'une
   branche est mise à jour.

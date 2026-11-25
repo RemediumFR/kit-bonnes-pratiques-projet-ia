@@ -575,14 +575,28 @@ def join_directory(directory: Path | None, raw: str) -> Path | None:
     return None if directory is None else directory / raw
 
 
+def _split_refspec(refspec: str) -> tuple[str | None, str]:
+    """Un refspec découpé une seule fois, pour `destination` et `source` :
+    (commit envoyé tel qu'écrit, ou None pour la branche locale du même nom ;
+    destination telle qu'écrite). `src:dst` → (src, dst) ; `dst`, `+dst`,
+    `:dst` → (None, dst) ; `src:` → (None, src)."""
+    src, colon, target = refspec.removeprefix("+").partition(":")
+    if not colon or not target:
+        return None, src
+    return (src or None), target
+
+
+def _is_head(name: str) -> bool:
+    """`HEAD` ou `@`, sans casse : sous Windows et macOS, Git lit `head`
+    comme `HEAD`."""
+    return name.upper() in {"HEAD", "@"}
+
+
 def destination(refspec: str, directory: Path | None) -> str | None:
     """Branche visée par un refspec (`src:dst`, `+dst`, `:dst`, `HEAD`), ou None
     si elle dépend de la branche active et que celle-ci est illisible."""
-    source, colon, target = refspec.removeprefix("+").partition(":")
-    if not colon or not target:
-        target = source
-    # Sans casse : sous Windows et macOS, Git lit `head` comme `HEAD`.
-    if target.upper() in {"HEAD", "@"}:
+    _, target = _split_refspec(refspec)
+    if _is_head(target):
         return active_branch(directory)
     # Git complète `heads/main` en `refs/heads/main`.
     return target.removeprefix("refs/").removeprefix("heads/")
@@ -595,3 +609,22 @@ def destinations(push: Push) -> list[str | None]:
     if not push.refspecs:
         return [active_branch(push.directory)]
     return [destination(refspec, push.directory) for refspec in push.refspecs]
+
+
+def source(refspec: str) -> str | None:
+    """Commit envoyé par un refspec, tel qu'écrit : `src` de `src:dst`, `HEAD`
+    pour `HEAD:dst` ou `@:dst` ; None quand c'est la branche locale du même
+    nom que la destination (`dst` seul, `:dst`)."""
+    src, _ = _split_refspec(refspec)
+    if src is None:
+        return None
+    # `HEAD` écrit en entier : il apparaît tel quel dans un message de refus.
+    return "HEAD" if _is_head(src) else src
+
+
+def sources(push: Push) -> list[str | None]:
+    """Commits envoyés, dans l'ordre de `destinations` (même longueur, même
+    découpage par `_split_refspec`)."""
+    if not push.refspecs:
+        return [None]
+    return [source(refspec) for refspec in push.refspecs]

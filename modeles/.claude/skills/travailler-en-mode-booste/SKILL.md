@@ -141,7 +141,12 @@ la liste « Arrêts » attendent l'utilisateur (section 5).
      "[WIP] <titre>" --body-file <fichier>`, avec la description de réservation
      (skill `preparer-une-modification`, section 7) et la ligne « Chaîne du mode
      boosté `<nom>`, PR k sur N ».
-  3. Le hook ne compte pas ces ouvertures pour la pause : il compte le passage
+  3. Une fois toute la chaîne réservée, libérer la dernière branche :
+     `git switch --detach` dans la copie de travail de la conversation validée.
+     Git refuse d'ouvrir une branche déjà ouverte dans une autre copie de
+     travail : sans cela, la session de la dernière PR ne peut pas ouvrir la
+     sienne (section 8). Piège constaté dans le projet d'origine.
+  4. Le hook ne compte pas ces ouvertures pour la pause : il compte le passage
      en « prête à relire » (section 4, étape 6).
 - Arrêt : `mode boosté : stop`. Une nouvelle conversation repart en mode normal,
   y compris une session lancée par la conversation validée (section 8) : elle
@@ -361,7 +366,9 @@ dans une seule conversation finit compactée, et le détail des skills lus s'y p
   PR, sa branche et sa base, sa fiche « Pratiques à suivre », « prépare sans
   envoyer », et ce qu'elle rend (branche, commits, revues faites, résultats du
   lint, des types et des tests avec leurs extraits, son journal des décisions
-  prises seul, ce qui n'a pas été vérifié).
+  prises seul, ce qui n'a pas été vérifié). La série complète des tests tourne
+  une seule fois, sur le dernier commit de la session, et le rapport donne le
+  hash de ce commit (puce « La conversation validée vérifie avant de publier »).
   Ni donnée personnelle ni secret. Elle contient aussi ces consignes : « Ne pose
   aucune question pour les étapes que la consigne prévoit » ; « Ton dernier
   message dit « Rapport envoyé » ; ton modèle de réponse n'a qu'une question,
@@ -374,11 +381,30 @@ dans une seule conversation finit compactée, et le détail des skills lus s'y p
   la vraie suite, sans rien demander à l'utilisateur. Sans cela, une session qui
   finit par une question passe « en attente » et réveille la conversation
   validée (constaté dans le projet d'origine).
-- **Rapport par message, exigé dans chaque consigne** : à la fin, et aussi en
+- **Rapport par SendMessage, exigé dans chaque consigne** : à la fin, et aussi en
   cas d'arrêt, la session envoie son rapport à la conversation validée par
   SendMessage (son identifiant, écrit dans la consigne), première ligne
   « Rapport de la PR N (<plan>) ». Constaté dans le projet d'origine : sans ce
   message, la conversation validée n'était pas relancée.
+  **Relance d'office après `/security-review`** : la consigne ajoute
+  « `/security-review` n'est pas la fin : après son rapport, continue les étapes
+  de ta consigne ». Une session qui finit son tour sans avoir envoyé « Rapport
+  de la PR N » est relancée une fois, d'office, par SendMessage (« continue
+  l'étape suivante de ta consigne »), sans attendre l'utilisateur ; si elle
+  s'arrête de nouveau, c'est l'arrêt de la puce « Arrêts » ci-dessous. Piège
+  constaté dans le projet d'origine : les trois sessions d'une chaîne ont rendu
+  la main juste après le rapport de `/security-review`, sans envoyer leur
+  rapport, l'une malgré une consigne qui l'interdisait ; il a fallu les relancer
+  à chaque fois. **Contrôle automatique** : le hook de fin de tour
+  `turn_guard.py` refuse une fois la fin du tour d'une session dont la consigne
+  demande un rapport tant qu'aucun SendMessage « Rapport de la PR … » n'est
+  parti (`docs/outils.md`, « Contrôles de fin de tour »). Pour qu'il la
+  reconnaisse, la consigne cite « SendMessage » et le titre du rapport avec son
+  numéro (« Rapport de la PR 4 (<plan>) »), et le rapport part par l'outil
+  SendMessage, sa première ligne commençant par « Rapport de la PR ». Il ne
+  tourne pas tant qu'un travail lancé en arrière-plan n'est pas revenu (tests en
+  cours) : la session attend, Claude Code la relancera. La relance d'office
+  reste, pour le cas où la session s'arrête de nouveau après ce refus.
 - **Chaque session part de la branche réservée de sa PR**, posée sur le haut de
   la pile, qui contient les derniers skills et hooks : jamais `main` ni une
   ancienne copie, dont les règles seraient périmées. La consigne nomme ce dossier
@@ -401,7 +427,13 @@ dans une seule conversation finit compactée, et le détail des skills lus s'y p
   la branche a intégré la précédente, puis suit la section 4, étapes 4 à 7. Avant
   chaque publication, elle refait aussi les contrôles de la CI (<à adapter :
   fichier de la CI et contrôles des fichiers générés>), sur la branche telle
-  qu'elle sera envoyée.
+  qu'elle sera envoyée. **Les tests ne tournent pas en double** : la série
+  complète des tests passée par la session sur le hash de son rapport n'est
+  relancée que si la branche a changé depuis ce hash (intégration de la
+  précédente, commit ajouté) ou si un test a échoué ; les autres contrôles de la
+  CI se refont. Piège constaté dans le projet d'origine : une session a lancé la
+  série complète des tests (près de 15 minutes) sur un commit, puis la
+  conversation validée l'a relancée sur le même commit.
 - **Arrêts**, en plus de ceux de la section 5 : une session lancée qui s'arrête,
   attend une autorisation ou ne répond plus, après une relance ; une branche
   rendue qui touche un fichier hors du plan sans ligne « à valider » au journal

@@ -103,10 +103,11 @@ mieux qu'une protection crue complète.
   IA » (`CLAUDE.md`) protège aussi les archives de conversations.
 - **Hooks de Claude Code et environnement Python d'un dossier parent** (module
   « garde-fous de Claude Code », risque accepté dans le projet d'origine). Les
-  hooks `conversation_guard.py`, `stack_guard.py`, `turn_guard.py`,
-  `push_guard.py` et `pr_followup_guard.py` (`docs/outils.md`) sont lancés par
-  `uv run --no-project`, avant chaque message, au démarrage de chaque session, à
-  chaque fin de tour ou avant les commandes d'envoi. Cette commande prend un
+  hooks `conversation_guard.py`, `stack_guard.py`, `project_guard.py`,
+  `turn_guard.py`, `push_guard.py`, `pr_followup_guard.py` et
+  `skill_reminder.py` (`docs/outils.md`) sont lancés par `uv run --no-project`,
+  avant chaque message, au démarrage de chaque session, à chaque fin de tour,
+  avant les commandes d'envoi ou après chaque modification de fichier. Cette commande prend un
   environnement Python (`.venv`) trouvé dans le
   dossier courant ou dans un dossier parent, et l'option `-I` de Python n'empêche
   pas ses fichiers `.pth` de s'exécuter. Sous Windows, tout compte du poste peut
