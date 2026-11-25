@@ -696,9 +696,9 @@ ou rendus en « projet d'origine ». Aucun nouveau repère : 111 lignes dans
 | Agent `lecteur-web` | `.claude/agents/lecteur-web.md` (le mot du métier d'origine, dans la liste des noms interdits en recherche, remplacé par « client ») ; `docs/guide-prompting.md`, « Sous-agents » ; structure du dépôt de `CLAUDE.md` ; catalogue, section 1 ; tronc commun du mode d'emploi. Son emploi par le skill `revue-des-ressources` est au lot 4C (veille) |
 | Vérifier « … into main » | `docs/guide-git.md`, « 8. Fusionner », et « PR empilées », « Relire et fusionner dans l'ordre » ; catalogue, section 3 |
 | Branche envoyée jamais réécrite | `docs/guide-git.md` : règle d'or, « 5. Publier », « Lire `git status` », « Corriger un commit », « En cas de problème », aide-mémoire ; catalogue, section 3 |
-| CI indisponible | `docs/guide-git.md`, « 8. Fusionner » : règle générale (panne, quota, facturation), et non plus provisoire ; la cause va dans « Limites connues de la CI ». Dans la source, sa PR #122 est encore « en préparation » : règle relue au commit lu, inchangée depuis |
+| CI indisponible | `docs/guide-git.md`, « 8. Fusionner » : règle générale (panne, quota, facturation), et non plus provisoire ; la cause va dans « Limites connues de la CI ». Dans la source, sa PR #122 est encore « en préparation » : règle relue au commit lu, inchangée depuis ; *25/11/2026 : remise en règle provisoire, comme dans la source (section 8)* |
 | Case « Reporté — » / « Sans objet — » | `preparer-la-pr`, section 6 ; catalogue, section 3. La lecture de ces cases par un hook est au lot 4B |
-| Appelants et choix sensibles | `preparer-une-modification`, section 3 (dans la source, ces leçons sont dans le skill du mode boosté ; ici, pour toute modification, comme décidé au tri) ; catalogue, section 1 |
+| Appelants et choix sensibles | `preparer-une-modification`, section 3 (dans la source, ces leçons sont dans le skill du mode boosté ; ici, pour toute modification, comme décidé au tri) ; catalogue, section 1 ; *25/11/2026 : retirées de `preparer-une-modification`, reprises dans le mode boosté comme dans la source (section 8)* |
 
 #### Lot 4A : PR empilées
 
