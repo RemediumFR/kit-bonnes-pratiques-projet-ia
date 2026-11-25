@@ -37,7 +37,12 @@ signalés comme tels.
   tout ce qui est à revoir. Une fois la réponse reportée dans le code, les marqueurs
   sont retirés et la colonne « Tranché le » du tableau est remplie ; la ligne reste.
 - Une nouvelle question va dans la section qui convient, avec le numéro suivant, le
-  constat et une proposition.
+  constat et une proposition. Avec le module « reprise d'un logiciel existant » :
+  les constats sur l'original viennent de la lecture de sa copie dans `legacy/`,
+  sans l'avoir lancé ; leur détail technique est dans l'inventaire du logiciel
+  repris (`CLAUDE.md`, « Reprise d'un logiciel existant »). Si la version en
+  service chez son utilisateur a été modifiée depuis, le responsable métier le
+  signale.
 - **Le relecteur des PR fait un premier filtre métier** (`docs/guide-git.md`,
   « Faire relire ») : un doute qu'il ne peut pas trancher devient une nouvelle
   question, avec « (signalé par <prénom> le JJ/MM/AAAA) » dans la colonne « Sujet ».

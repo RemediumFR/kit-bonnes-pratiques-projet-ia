@@ -351,6 +351,14 @@ d'origine :
 | Nouveautés de `docs/bienvenue.md` au démarrage : aucun résumé quand aucune PR n'est ouverte (`stack_status.py` écrit alors « Haut de la pile : main (aucune PR ouverte) », que `stack_guard.TOP_LINE` ne reconnaît pas) ; aucun test ne couvre ce cas | comportement du code de la source, repris tel quel ; le kit le dit dans les limites de `docs/outils.md`. Une équipe qui fusionne chaque PR avant d'ouvrir la suivante ne voit jamais les nouveautés : à corriger d'abord dans la source (lire `docs/bienvenue.md` sur `main` dans ce cas, par exemple) |
 | `docs/securite.md`, risque « environnement Python d'un dossier parent » : la source n'énumère que cinq hooks, alors que `project_guard.py` et `skill_reminder.py` sont lancés de la même façon | le kit nomme les sept hooks (description du fonctionnement réel, sans règle nouvelle) ; à compléter dans la source |
 
+Repéré en écrivant le lot 5D (26/11/2026), à trancher d'abord dans le projet
+d'origine :
+
+| Point | État au 26/11/2026 |
+|---|---|
+| Règle « jamais de date ni d'heure calculée dans un paramètre de `parametrize` ou au niveau du module » | écrite seulement dans une entrée du journal des problèmes de la source (« Règle : … »), pas dans son skill `ecrire-des-tests`. Le kit la donne dans les leçons du catalogue (section 11), comme le journal de la source, sans l'ajouter au skill. À reporter d'abord dans le skill de la source |
+| Section « Prouver que les tests détectent une erreur » du skill `ecrire-des-tests` du kit (casser le code un point à la fois, constater les échecs, restaurer) | absente de la source depuis toujours ; gardée au lot 2 (« garder la section du kit »), avant la règle « rien de neuf dans le kit avant le projet d'origine », et pas relevée le 25/11/2026 avec les cinq ajouts retirés. Laissée dans le kit : la retirer reviendrait sur une décision écrite. À essayer dans la source, ou à retirer du kit, sur décision humaine |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1196,6 +1204,118 @@ gitleaks, ruff et mypy strict sur les hooks, tests des hooks et des scripts du
 skill, `settings.json` valide et identique à la source (bloc `hooks`), contrôle
 au commit de `docs/bienvenue.md` sur le modèle, repères recomptés, comparaison du
 code avec la source, relecture indépendante.
+
+### Lot 5D : backend, pont, données personnelles (26/11/2026)
+
+État lu : le commit `08c8731` du projet d'origine, toujours le haut de sa pile au
+moment d'écrire (après `git fetch`, sa PR #150), lu par `git show` et
+`git diff 41e5cc5 08c8731`, sans changer de branche dans sa copie de travail.
+Écrit sur `maj/lot-5d-backend-pont-donnees`, posée sur le lot 5C (`aaefffb`).
+Reprend l'ancien lot 4C (section 11) pour le backend, le pont, les données
+personnelles et la reprise ; l'interface et la veille vont au lot 5E. Le kit ne
+fournit pas le code d'application de la source (réglages, API, erreurs,
+services) : ses décisions de mise en œuvre entrent dans `docs/architecture.md`
+comme décisions du projet d'origine, à reprendre quand le projet construit la
+même chose. Repères : 141 lignes dans 61 fichiers (132 dans 60 avant ce lot).
+
+| Ligne de la section 12 | Ce qui a été fait |
+|---|---|
+| Une base de test par dossier ; base créée et supprimée par le compte propriétaire | `backend/tests/database_names.py` et `test_database_names.py` (nouveaux, repris de la source : la variable du nom de la base devient `APP_DB_NAME`, et le nom de base des tests « projet ») ; nom appliqué aux deux comptes dans `tests/conftest.py` ; `docs/outils.md`, « Une base de test par dossier » ; catalogue (tests, leçons). Base créée et supprimée par le propriétaire : déjà dans le kit (lot 2) |
+| Données Faker identiques sur le poste et en CI ; recherche sur données Faker | fixture `same_fake_data_everywhere` et `_rand_seconds_as_on_linux` dans `tests/conftest.py`, test `test_a_seed_gives_the_same_fake_dates_as_in_the_ci` dans `test_fake_tenant.py` (code identique à la source, docstrings sans date) ; rubrique « Recherche ou filtre sur des données Faker » de `ecrire-des-tests` ; catalogue (tests, leçons). Entrée du journal de la source : non reprise (histoire propre), sa leçon est dans le catalogue |
+| Jamais de date ni d'heure calculée dans les paramètres d'un test (à recomparer) | retrouvée dans le journal des problèmes de la source (19/11, « Règle : … »), pas dans son skill : leçon du catalogue (section 11) ; écart inscrit en section 8 |
+| Aucune saisie ne produit d'erreur 500 | `docs/architecture.md`, « Saisies refusées sans erreur 500 » (400 champ par champ, « null » d'un texte, pagination commune bornée, caractère nul) ; catalogue (règles générales) |
+| Délai par type d'appel extérieur | `docs/architecture.md`, « Appels à un service extérieur » ; catalogue (lien entre deux services) |
+| Parent lu sous verrou ; `FOR NO KEY UPDATE` ; ordre fixe des verrous | `docs/architecture.md`, « Écritures simultanées : verrous et contrôles communs » ; catalogue (section 8) |
+| Contrôles communs avant une écriture | même section de `docs/architecture.md` ; catalogue (section 8) |
+| Réponse à choix, totaux calculés, champ en trop, une seule fonction de règles | `docs/architecture.md`, « Réponses à choix et calculs » ; catalogue (section 8) |
+| Lecture inscrite au journal dans la transaction ; refus qui nomme le champ ; aucune réponse au journal | `docs/architecture.md`, « Journal d'audit : lectures et refus » (module données personnelles) et « Réponses à choix et calculs » ; catalogue (journal d'audit) |
+| Jeu de données fictif : refus de toute base non locale | `docs/architecture.md`, « Données fictives de démonstration » ; case de l'étape 1 de `docs/listes-de-controle.md` ; skill `lancer-la-demo` ; catalogue (section 9) |
+| Revue de sécurité complète avant le MVP (méthode) | `docs/securite.md`, « Revue de sécurité de tout le code (avant le MVP) » ; section du même nom dans `docs/listes-de-controle.md` (trois cases et un repère pour les corrections) ; catalogue (section 10). Constats de la source : N |
+| Connexion : compteurs en base, limites, changement de mot de passe limité et tracé | catalogue (« Connexion et API ») ; case de l'étape 1 de `docs/listes-de-controle.md` |
+| Neuf pratiques du lot 4C en cases non cochées (8) | rien : déjà en section 8 |
+| Schéma exact de l'API (deux points à recomparer) | les deux retrouvés : « aucun schéma ne sert à la fois à une saisie et à une réponse » dans l'architecture de la source, « schéma produit une seule fois » dans son `tests/test_openapi.py` (`functools.cache`). Ligne « Schéma exact » de `docs/architecture.md`, « Schéma OpenAPI » ; repère de `export_openapi.py` complété (quatre écarts) ; `tests/test_openapi.py` produit le schéma une seule fois, comme la source ; catalogue (tests) |
+| Contrat entre deux services par exemples JSON, jamais sauté | `docs/architecture.md`, « Appels à un service extérieur » ; catalogue (« jamais sautés ») |
+| Donnée envoyée au service distant contrôlée deux fois | ligne « Données envoyées à un service extérieur » des mesures de `docs/securite.md` ; catalogue |
+| Refus tracés sans le texte, limités par utilisateur | `docs/architecture.md`, « Journal d'audit : lectures et refus » ; catalogue |
+| Consultation d'une fiche tracée, une liste n'en est pas une | même section ; catalogue (journal d'audit) |
+| Texte placé dans une adresse | risque « Texte cherché placé dans l'adresse » de `docs/securite.md` (renvoi à la case « avant le pilote » déjà présente) ; catalogue (règles générales) |
+| Skill de lancement de la démo, en squelette | `lancer-la-demo` (nouveau, description « À suivre quand… ») ; ligne du tableau « Procédures » de `modeles/CLAUDE.md` ; ligne « Pont backend et interface » et tableau des repères de `README.md` ; catalogue (section 9, leçons) |
+| Points à valider : tableau « en attendant » | forme comparée : mode d'emploi et colonnes identiques à la source ; ajouté la phrase de la source sur les constats tirés de `legacy/` (marquée module « reprise ») |
+| Reprise : défauts datés, avec fichier, fonction et case ; constat erroné corrigé et daté | rubrique « Reprise d'un logiciel existant » de `modeles/CLAUDE.md` ; catalogue (section 5) |
+| Décisions de produit, transposition des écrans, contenu des points à valider (N) | rien |
+| Cases de l'arriéré interne (N) | rien |
+
+Points laissés par le lot 5C : description de `lancer-la-demo` au format « À
+suivre quand… » (faite, vérifiée par `test_skill_descriptions.py`) ; second
+service : aucun dossier de code serveur ajouté au kit (les appels à un service
+extérieur sont décrits, sans code), donc rien à changer pour un second service
+dans `CODE_FOLDERS` de `skill_reminder.py`, `_backend` de `measure_reads.py` ni
+la section « Rappel du skill attendu » de `docs/outils.md` ; changements de
+`docs/securite.md` de la source : la donnée envoyée contrôlée deux fois est
+reprise ici, le risque des onglets va au lot 5E.
+
+#### Décisions prises seul
+
+L'utilisateur a autorisé ce lot à aller jusqu'au bout sans attendre ses réponses :
+chaque question a été tranchée par l'option la plus prudente et la plus fidèle à la
+source.
+
+| Question | Décision et résolution appliquée |
+|---|---|
+| Reprendre le code de la source qui porte les pratiques (`config/openapi.py`, `config/pagination.py`, `config/errors.py`, services) ? | non : il dépend de l'API, des erreurs et des réglages que le projet écrit lui-même (« Ce que le projet crée lui-même », `README.md`), et le lot 2 avait décidé de décrire les corrections du schéma par un repère. Les pratiques entrent dans `docs/architecture.md` et le catalogue ; seul le code de test générique est repris (noms de base, données Faker, schéma produit une fois) |
+| Forme des décisions de la source dans `docs/architecture.md` | six sections « décisions du projet d'origine », titrées comme les autres (`JJ/MM/AAAA, <étape>`), sans repère `<à adapter>` : elles se gardent ou se retirent en bloc, ce que dit le paragraphe d'introduction |
+| Règle sur les dates des tests, absente du skill de la source | leçon du catalogue, comme le journal de la source ; pas dans le skill du kit ; section 8 |
+| `lancer-la-demo` : noms propres à la source (commande des données, maquette, clé du second service, conteneurs, ports) | commande, adresses, services, ports et requête de comptage en repères ; la section sur la clé du second service devient « Variable ou secret manquant » ; la maquette disparaît du tableau des adresses ; mémoire mesurée gardée comme constat du projet d'origine dans un repère (décision 3 de la section 11) ; commande de la pile écrite comme dans les autres skills du kit (`uv run --no-project`), avec le module « PR empilées » |
+| Module de `lancer-la-demo` | ligne « Pont backend et interface » de `README.md` : le skill lance les deux ensemble (décision 3 : « pour les modules backend et interface ») ; le tableau « Procédures » nomme les deux modules |
+| Second service (point du lot 5C) | aucun ajouté : rien à changer pour lui dans `CODE_FOLDERS`, `_backend` ni la section « Rappel du skill attendu » de `docs/outils.md` |
+| Points à valider : « forme à comparer » | forme identique à la source ; seule la phrase sur les constats tirés de `legacy/` manquait, ajoutée avec la mention du module |
+| Reprise : document d'inventaire modèle à créer ? | non : celui de la source est propre à son métier ; la règle des défauts datés va dans la rubrique de `CLAUDE.md` qui décrit déjà l'inventaire |
+| Pratiques de connexion | catalogue et case de l'étape 1, pas de ligne de mesure dans `docs/securite.md` : le kit ne fournit pas le code de connexion, et la première ligne du tableau des mesures laisse déjà le projet décrire la sienne |
+| `modeliser-les-donnees` et `docs/conformite.md` | inchangés : leur corps n'a pas changé dans la source depuis `41e5cc5` ; les verrous et les réponses à choix sont dans l'architecture de la source, pas dans son skill |
+| Section « Prouver que les tests détectent une erreur » du kit, absente de la source | laissée ; inscrite en section 8 pour une décision humaine |
+| Entrées du journal des problèmes de la source (Faker, bases de test, dates, démo) | non reprises (histoire propre, section 12) ; leurs leçons vont au catalogue (section 11) |
+| Commentaires de la source qui citent des dates, des documents ou des prénoms | remplacés par « dans le projet d'origine » (`database_names.py`, fixture Faker, `_schema_text`) ; le code ne change pas |
+
+#### Relecture indépendante
+
+Un sous-agent (effort élevé, lecture seule) a relu tout le diff contre la source
+au `08c8731` : code des tests comparé fichier par fichier (seuls les noms et les
+commentaires diffèrent, aucun test retiré ni affaibli), valeurs vérifiées une à
+une (borne de l'`offset`, caractère nul, seuil et 429 des refus, hôtes locaux,
+`FOR NO KEY UPDATE`, délais, contrat, limites de connexion), renvois et repères
+contrôlés. Douze remarques, six à corriger et six suggestions, toutes traitées :
+
+- un mot du métier d'origine (le préfixe de la variable de la source) écrit dans
+  cette entrée : retiré ;
+- renvoi à une note de passage hors du dépôt : retiré ;
+- repère de `export_openapi.py` : l'API refuse `null`, pas le texte vide ;
+- contrôles communs : c'est l'enregistrement pas encore créé qui fait passer une
+  saisie sans version ; un enregistrement archivé est refusé par 400, la version
+  par 409 (aussi dans le catalogue) ;
+- origine des décisions « Saisies refusées sans erreur 500 » : l'API et plusieurs
+  revues, pas seulement la revue complète ;
+- `npm audit` retiré de la méthode de la revue complète (la source n'a lancé que
+  `pip-audit`) ; « avant le MVP » vient du tri de la section 12, dit tel quel ;
+- raison de l'ordre des verrous remplacée par celle de la source (le parent lu ne
+  change pas avant l'écriture) ;
+- « `docs/outils.md` inchangé » précisé (section du rappel du skill attendu) ;
+  catalogue : fixture et test cités chacun dans son fichier ; `ecrire-des-tests` :
+  « l'email compris, car la recherche porte aussi sur lui » ;
+- repère « Démarrer l'application » de `modeles/README.md` : la procédure pour une
+  base créée avant le compte à droits limités, que cite `lancer-la-demo`.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff et mypy strict, tests des hooks (dont les descriptions des
+skills), code de test du backend essayé hors projet avec contre-épreuve, repères
+recomptés, relecture indépendante. Les tests du backend du kit ne tournent pas
+dans le kit (pas de projet Django) : essayés dans un dossier jeté pour ce qui
+n'exige pas Django.
+
+Laissé au lot 5E : le risque « plusieurs onglets » de `docs/securite.md` ;
+`npm audit` dans la case « Sécurité » du MVP stress-testé (la source l'a, le kit
+non) ; statut de l'en-tête du catalogue, resté au 17/11/2026.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

@@ -44,6 +44,16 @@ Dernière mise à jour : JJ/MM/AAAA.
       utilisateurs.
 - [ ] Connexion, sessions et API fermée par défaut (seules quelques adresses
       publiques, sans donnée, vérifiées par un test).
+- [ ] Limitation des essais de connexion : compteurs en base (un cache peut être
+      vidé par un flot d'essais), limite stricte par couple email et poste,
+      plafond plus haut par email seul et par poste, un essai refusé compté nulle
+      part ; changement de son mot de passe limité en échecs, chaque échec inscrit
+      au journal d'audit, même réponse que le mot de passe actuel soit bon ou non
+      quand le nouveau est refusé.
+- [ ] Données fictives de démonstration par une commande qui passe par les vrais
+      services, refusée hors développement et sur toute base qui n'est pas locale
+      (`docs/architecture.md`, « Données fictives de démonstration » ; skill
+      `lancer-la-demo`, modules backend et interface).
 - [ ] (Plusieurs locataires) Isolation : accès filtré qui échoue sans locataire
       courant, écritures vérifiées, Row-Level Security sur chaque table métier, un
       test qui échoue si une table l'oublie.
@@ -97,6 +107,22 @@ Dernière mise à jour : JJ/MM/AAAA.
       avec alerte.
 - [ ] Mention « Contenu généré par IA », avec date, modèle et sources.
 - [ ] Test : aucune donnée nominative dans les demandes envoyées à l'IA.
+
+## Revue de sécurité de tout le code (avant le MVP)
+
+Méthode : `docs/securite.md`, « Revue de sécurité de tout le code ».
+
+- [ ] Relectures indépendantes, une par domaine, sur tout le code du haut de la
+      pile ; chaque constat important reproduit par un test, avec des données
+      fictives, sur la base locale ; `pip-audit` sans faille connue.
+- [ ] Constats inscrits dans `docs/securite.md` ; une case par correction ci-dessous,
+      dans l'ordre décidé, chacune avec sa preuve (PR, tests qui reproduisaient la
+      faille).
+- [ ] Corrections : une PR `fix/` par sujet, chacune commençant par le test qui
+      reproduit la faille (skill `corriger-un-bug`), avec `/security-review` avant
+      la PR.
+
+<à adapter : une case par correction décidée, une fois la revue faite.>
 
 ## MVP stress-testé
 

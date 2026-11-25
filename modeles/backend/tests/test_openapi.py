@@ -9,6 +9,7 @@ appels, si le schéma est corrigé avant d'être écrit (voir
 config/management/commands/export_openapi.py).>
 """
 
+import functools
 import json
 from pathlib import Path
 from typing import Any
@@ -18,9 +19,19 @@ from django.core.management import call_command
 from config.api import api
 
 
+@functools.cache
+def _schema_text() -> str:
+    """Le schéma, produit une seule fois pour ces tests : dans le projet
+    d'origine, chaque production prenait environ 0,2 s, et les tests en
+    demandaient des dizaines."""
+    return json.dumps(api.get_openapi_schema())
+
+
 def schema() -> dict[str, Any]:
-    """Le schéma tel que l'écrit la commande `export_openapi` (codes en texte)."""
-    result: dict[str, Any] = json.loads(json.dumps(api.get_openapi_schema()))
+    """Le schéma tel que l'écrit la commande `export_openapi` (codes en texte).
+    Une copie neuve à chaque appel : un test qui la modifie ne gêne pas les
+    autres."""
+    result: dict[str, Any] = json.loads(_schema_text())
     return result
 
 

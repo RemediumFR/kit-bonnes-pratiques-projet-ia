@@ -10,13 +10,17 @@ du compte de l'application (tests/database_roles.py).
 """
 
 from collections.abc import Iterator
+from pathlib import Path
+from random import Random
 
 import pytest
 from django.db import DEFAULT_DB_ALIAS, connections
 from django.db.backends.signals import connection_created
 from faker import Faker
+from faker.providers.date_time import Provider as DateTimeProvider
 from pytest_django import Settings
 
+from tests.database_names import folder_test_database_name
 from tests.database_roles import take_app_role_on_connect
 from tests.fake_tenant import FakeTenant, MakeTenant, build_fake_tenant
 
@@ -37,6 +41,14 @@ def django_db_modify_db_settings(django_db_modify_db_settings: None) -> None:
     connection.close()
     connection.settings_dict["USER"] = owner["USER"]
     connection.settings_dict["PASSWORD"] = owner["PASSWORD"]
+    # Une base de test par dossier (tests/database_names.py). Même nom pour
+    # les deux comptes : ils désignent la même base, que Django ne crée
+    # qu'une fois ; deux noms différents en créeraient deux.
+    name = folder_test_database_name(
+        owner["NAME"], Path(__file__).resolve().parent.parent
+    )
+    for alias in (DEFAULT_DB_ALIAS, "owner"):
+        connections[alias].settings_dict.setdefault("TEST", {})["NAME"] = name
 
 
 @pytest.fixture(scope="session")
@@ -89,6 +101,43 @@ def faker_session_locale() -> list[str]:
     <à adapter : langue des données fictives, par exemple fr_FR.>
     """
     return ["fr_FR"]
+
+
+def _rand_seconds_as_on_linux(
+    self: DateTimeProvider, start_datetime: int, end_datetime: int
+) -> float:
+    """Tirage des secondes d'une date fictive tel que Faker le fait sous Linux
+    (faker/providers/date_time/__init__.py, `_rand_seconds`), refus d'un
+    intervalle vide compris."""
+    if start_datetime > end_datetime:
+        raise ValueError(
+            "empty range for _rand_seconds: start datetime must be before than "
+            "end datetime"
+        )
+    # Le générateur de Faker n'est pas typé : on nomme le type de son tirage.
+    draws: Random = self.generator.random
+    return draws.uniform(start_datetime, end_datetime)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def same_fake_data_everywhere() -> Iterator[None]:
+    """Mêmes données fictives sur le poste (Windows) qu'en CI (Linux).
+
+    Faker tire les secondes d'une date avec `random.randint` sous Windows et
+    `random.uniform` ailleurs : les deux ne consomment pas le même nombre de
+    tirages, si bien qu'à graine égale toutes les valeurs suivantes (noms,
+    emails...) diffèrent. Dans le projet d'origine, un test de recherche
+    passait sur le poste et échouait en CI. La fixture impose partout le tirage
+    de Linux, celui de la CI.
+
+    `_rand_seconds` est une méthode privée de Faker : si une version la
+    renomme, `setattr` échoue et tous les tests le signalent ;
+    tests/test_fake_tenant.py vérifie qu'une même graine donne la même date
+    qu'en CI.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(DateTimeProvider, "_rand_seconds", _rand_seconds_as_on_linux)
+        yield
 
 
 @pytest.fixture

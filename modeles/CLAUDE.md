@@ -241,6 +241,11 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Un inventaire du logiciel repris (`docs/inventaire-<logiciel>.md`) dit où se
   trouve chaque chose, le nom de chaque champ dans l'original, ce qui est repris,
   ce qui ne l'est pas (remplacé par le nouveau socle) et les défauts relevés.
+  Chaque défaut est daté, avec sa preuve dans `legacy/` (fichier, fonction) et ce
+  qui le traite ici (étape, point à valider, case d'une liste de contrôle) ; un
+  constat déduit de la lecture du code, sans avoir lancé l'original, le dit. Un
+  constat qui se révèle faux est corrigé sur place et daté (« constat corrigé le
+  JJ/MM/AAAA »), jamais effacé sans trace.
 - Sa logique est réécrite dans les `services/` des modules concernés, validée par des
   tests de caractérisation : un même dossier fictif produit le même résultat que
   l'original, aux écarts voulus près (défauts de l'original, inscrits dans
@@ -392,6 +397,7 @@ se propager une fois le plan validé.
 | Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |
 | Écrire du TypeScript ou du React (module interface) | `ecrire-du-typescript` |
 | Vérifier un écran dans un vrai navigateur, avant la PR (module interface) | `verifier-dans-l-application` |
+| Utiliser l'application sur son poste en mode démo (données fictives), ou tout arrêter (modules backend et interface) | `lancer-la-demo` |
 | Revoir des ressources repérées en veille, ou un outil vu en ligne (module veille) | `revue-des-ressources` |
 | Enchaîner les PR d'un plan validé, sans accord à chaque PR (module mode boosté, branches `boost/`) | `travailler-en-mode-booste` |
 | Avancer seul sur un plan validé en avancée express, décisions consignées au journal (module mode boosté ; d'office en mode boosté) | `avancer-en-express` |

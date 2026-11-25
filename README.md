@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 25/11/2026.
+Dernière mise à jour : 26/11/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -23,9 +23,9 @@ avait appris jusqu'au 21/11/2026 (`INVENTAIRE.md`, section 11) : lots 4A (tronc
 commun et PR empilées) et 4B (garde-fous, mode boosté, conversations et jetons) ;
 son lot 4C, jamais écrit, est absorbé par la mise à jour 5. Celle-ci reprend ce
 que le projet d'origine a appris jusqu'au 25/11/2026, en cinq lots (section 12) :
-les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons) et 5C
-(garde-fous et mode boosté) sont faits ; les lots 5D (backend, pont, données
-personnelles) et 5E (interface et veille) restent à écrire. La plupart de ces pratiques
+les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
+(garde-fous et mode boosté) et 5D (backend, pont, données personnelles) sont
+faits ; le lot 5E (interface et veille) reste à écrire. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée.
 
@@ -41,13 +41,13 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
 | **Tronc commun** | `CLAUDE.md`, `README.md`, `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
-| Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, jeu de données fictif en squelette) | à jour (lot 2) |
+| Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, une base de test par dossier, mêmes données Faker sur le poste et en CI, jeu de données fictif en squelette) ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (saisies sans erreur 500, verrous, réponses à choix, service extérieur, données de démonstration) et méthode de la revue de sécurité complète (`docs/securite.md`, `docs/listes-de-controle.md`) | à jour (lot 5D) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API, captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` | à jour (lot 2) |
-| Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` | à jour (lot 2) ; seulement si les deux modules sont présents |
+| Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` ; règles du schéma exact (`docs/architecture.md`, « Schéma OpenAPI ») ; skill `lancer-la-demo` (démo sur le poste, en squelette) | à jour (lot 5D) ; seulement si les deux modules sont présents |
 | Plusieurs entreprises clientes (exige le backend) | rubrique « Isolation des données » de `CLAUDE.md` ; dans `backend/` : `tenants/` (locataire, modèle de base et manager filtrés, locataire courant et son middleware, Row-Level Security et ses migrations, création d'un locataire, service de visibilité à adapter) et `tests/tenants/` (tests à adapter : contexte, écritures vérifiées, Row-Level Security, visibilité) ; `accounts` et `records` dans `known-first-party` de `ruff.toml` ; section « Isolation entre locataires » de `docs/architecture.md`, lignes du module dans `docs/securite.md` | à jour (lot 3B) |
-| Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes) | à jour (lot 3B) ; `check_personal_data.py` est dans le module « conversations et jetons » |
+| Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes), section « Journal d'audit : lectures et refus » de `docs/architecture.md` | à jour (lot 5D) ; `check_personal_data.py` est dans le module « conversations et jetons » |
 | Conversations et jetons | skill `archiver-les-conversations` (export à nom stable, nettoyage, recherche de données personnelles, comptage des jetons par branche et chaque semaine, pilote de fusion des archives `merge_archives.py` et son contrôle avant écriture, mesure des lectures `measure_reads.py`, tests), bloc du pilote de `.gitattributes`, `.claude/settings.json` (permissions), `.rgignore`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` et `modele-audit.md`, `.github/workflows/ci-skills.yml` | à jour (lot 5B) ; exige le pilote de fusion réglé sur chaque poste, et GitHub et `gh` pour le coût par PR |
-| Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
+| Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md` (inventaire, défauts datés), vérification ciblée du skill `preparer-une-modification`, phrase du module dans le mode d'emploi de `docs/points-a-valider.md`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 5D) |
 | Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
 | PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py` et liste des autres branches à récupérer `branch_copies.py`, rangés dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) ; réglage GitHub « Automatically delete head branches » (`docs/guide-git.md`, « 8. Fusionner ») | à jour (lot 5B) ; exige le dossier du skill `archiver-les-conversations` |
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
@@ -202,7 +202,7 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
 ## Les repères à adapter
 
-132 lignes à repère dans 60 fichiers de `modeles/`. Pour les compter :
+141 lignes à repère dans 61 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -228,9 +228,10 @@ git grep -c "<à adapter" -- modeles
 | `docker-compose.yml` | 2 | Préfixe des variables ; variables transmises au backend. |
 | `backend/pyproject.toml` | 2 | Nom, description et versions minimales ; date `exclude-newer`. |
 | `backend/tests/fake_tenant.py` | 2 | Modèles, rôles et données du jeu fictif ; nom « tenant ». |
-| `docs/listes-de-controle.md` | 2 | Étapes fonctionnelles ; le second repère est une case qui rappelle de traiter tous les autres. |
+| `docs/listes-de-controle.md` | 3 | Étapes fonctionnelles ; une case par correction de la revue de sécurité complète, une fois faite ; le dernier repère est une case qui rappelle de traiter tous les autres. |
 | `docs/questions-ouvertes.md` | 2 | Avec qui trancher les deux premières questions. |
 | `.claude/skills/verifier-dans-l-application/SKILL.md` | 1 | Commande qui crée les données fictives de démonstration. |
+| `.claude/skills/lancer-la-demo/SKILL.md` | 8 | Adresses de la démo, services de `docker-compose.yml`, requête qui compte les comptes fictifs, commande des données de démonstration, adresse de connexion, ports, mémoire constatée sur les postes, services à arrêter sans les bases (pont backend et interface). |
 | `.github/workflows/ci-socle.yml` | 1 | Listes de règles de Semgrep, selon les langages du dépôt. |
 | `.github/workflows/ci-backend.yml` | 1 | Variables du job, alignées sur les réglages ; étape du schéma de l'API (pont). |
 | `.github/workflows/ci-frontend.yml` | 1 | Étape des types de l'API (pont). |
