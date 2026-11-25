@@ -82,10 +82,7 @@ Dernière mise à jour : 21/11/2026.
 - **Lire avant de proposer** : le code concerné et le code voisin (pour en suivre les
   conventions), puis lister tout ce qui sera touché : appelants, tests, données de
   test, configuration, migrations, documentation. C'est le vrai périmètre de la
-  tâche. Avant de changer une visibilité ou des droits, noter la réponse actuelle
-  de chaque appelant (liste vide, 400, 404) ; un choix sensible (verrou, filtre,
-  droit, réponse d'erreur) s'écrit dans le plan tel que le code l'écrira.
-  (skill `preparer-une-modification`)
+  tâche. (skill `preparer-une-modification`)
 - **Prouver ce qu'on affirme** : la commande réellement lancée et un extrait du
   résultat ; distinguer ce qui est vérifié, déduit ou supposé ; lancer soi-même les
   vérifications possibles au lieu de les demander. (`CLAUDE.md`)
@@ -338,7 +335,8 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   sujet) ; une fois le code dans `main`, une nouvelle PR `fix/`.
 - **Une PR pas prête porte « [WIP] »** ; la CI est verte avant de demander la
   relecture.
-- **CI indisponible** (panne, quota, facturation) : une PR ne se fusionne qu'avec
+- **CI indisponible** (panne, quota, facturation ; règle provisoire du projet
+  d'origine, à valider) : une PR ne se fusionne qu'avec
   une preuve écrite dans la PR, soit un arbre identique à celui d'une version qui
   avait la CI verte, soit les vérifications du poste avec la commande et un
   extrait ; ce qu'un poste ne refait pas (gitleaks sur tout l'historique,

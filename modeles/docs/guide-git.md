@@ -199,11 +199,12 @@ problème :
 ## 8. Fusionner
 
 **Qui fusionne** : <à adapter : par exemple le relecteur, juste après avoir
-approuvé>. Dans tous les cas, la CI doit être verte, sauf si elle est
-indisponible (ci-dessous).
+approuvé>. Dans tous les cas, la CI doit être verte.
 
-**Si la CI est indisponible** (panne de GitHub, quota ou facturation épuisés : les
-jobs sont refusés avant de tourner), une PR ne se fusionne que si l'une de ces deux
+**Règle provisoire tant que la CI est indisponible** (panne de GitHub, quota ou
+facturation épuisés : les jobs sont refusés avant de tourner ; cause dans
+`docs/outils.md`, « Limites connues de la CI » ; à valider par l'équipe). Une PR ne
+se fusionne que si l'une de ces deux
 preuves est écrite dans la PR (description ou relecture) :
 
 - **Contenu déjà vérifié** : son arbre (`git rev-parse <branche>^{tree}`) est
