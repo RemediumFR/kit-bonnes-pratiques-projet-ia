@@ -1,8 +1,8 @@
 # Modèle d'audit de la consommation de jetons
 
 Squelette d'un audit ponctuel : comment l'équipe utilise ses jetons Claude Code, ce
-qui coûte le plus, et comment réduire. Copier ce fichier en
-`audit-AAAA-MM-JJ.md` dans ce dossier, puis remplir chaque rubrique. Un audit n'est
+qui coûte le plus, ce que Claude lit et à quel moment, et comment réduire. Copier
+ce fichier en `audit-AAAA-MM-JJ.md` dans ce dossier, puis remplir chaque rubrique. Un audit n'est
 pas tenu à jour : le comptage courant reste dans les fichiers `<prénom>.csv` de ce
 dossier (skill `archiver-les-conversations`, section 5).
 
@@ -78,6 +78,47 @@ d'outils (lecture de fichier, recherche, commande de lecture, autres commandes,
 sous-agents, web). Mesurer d'abord le nombre de caractères par jeton sur ses
 propres conversations, plutôt que de le supposer, et dire la sensibilité du
 résultat à ce ratio.
+
+## Ce que Claude lit, et à quel moment (facultatif)
+
+Question : Claude lit-il les documents et les skills au bon moment, et charge-t-il
+trop de choses au début de chaque conversation ? Mesure par
+`.claude/skills/archiver-les-conversations/measure_reads.py` (skill
+`archiver-les-conversations`, section 5), qui n'affiche que des chemins du dépôt,
+des noms d'outils et des tailles, jamais le texte d'une conversation.
+
+- **Méthode** : conversations mesurées (poste, dossiers, période, nombre de
+  conversations principales, de sous-agents et de réponses). « Jetons relus » :
+  la taille de ce qui est lu, multipliée par le nombre de réponses qui suivent
+  dans la conversation, jusqu'au prochain résumé automatique ; « part du relu » :
+  rapportée à tout le contexte relu, mesuré par le bloc `usage` de chaque
+  réponse. Taille des documents estimée (octets divisés par 4), taille du
+  contexte mesurée. Skill ouvert : appelé par l'outil Skill, ou son `SKILL.md` lu
+  sans être modifié ensuite dans la conversation.
+- **Ce qui est chargé avant la première réponse** (rapport `contexte`) : taille
+  (médiane, minimum, maximum), poids dans tout le relu, et part de chaque élément
+  (`CLAUDE.md` et ce qu'il importe, mémoire, liste des skills, consignes des
+  connecteurs).
+- **Documents et skills lus en cours de conversation** (rapports `lectures` et
+  `contexte`) : part du relu pour s'informer et pour modifier, façon de lire
+  (lecture entière, partielle, par commande), les plus relus, les skills lus comme
+  des fichiers plutôt qu'ouverts.
+- **Le skill attendu est-il ouvert ?** (rapport `skills`) : tableau « la
+  conversation modifie… / skill attendu / ouvert (n sur N) ».
+- **Une consigne « toujours lire »** : dans les conversations qui suivent
+  `preparer-une-modification`, combien ont lu chaque document avant leur première
+  modification ; une consigne que personne ne tient se remplace (dans le projet
+  d'origine : une recherche ciblée, skill `preparer-une-modification`, section 2).
+- **Pistes et suite donnée** : tableau « piste / effet attendu / suite donnée »,
+  gains en ordres de grandeur, pas en mesures ; la décision et sa date.
+- **Refaire la mesure** : après la fusion de la PR qui applique les pistes, sur
+  les conversations postérieures (`--since <date de fusion>`, case dans
+  `docs/listes-de-controle.md`) ; comparer le skill attendu ouvert (rapport
+  `skills`) et la taille du chargement de départ (rapport `contexte`).
+- **Limites** : jetons des documents estimés ; prix réduit de la lecture du cache
+  non compté ; règles changées pendant la période ; skill lu dans une autre
+  conversation non vu ; modification faite par une commande (et non par l'outil
+  d'édition) non comptée ; membres dont les conversations ne sont pas sur le poste.
 
 ## Comment réduire
 

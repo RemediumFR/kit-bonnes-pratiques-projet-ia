@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from pathlib import Path
 
 import export_conversations as ec
@@ -15,6 +17,7 @@ from conftest import (
     SIGNED_S3,
     write_jsonl,
 )
+from faker import Faker
 
 # Dossier personnel vide pour chaque test de ce fichier (`empty_home`,
 # conftest.py).
@@ -178,3 +181,25 @@ def test_longer_expression_is_masked_before_shorter_word() -> None:
 
     assert text == "Rendez-vous avec [retiré], puis [retiré]."
     assert masked == 2
+
+
+def test_a_masked_name_is_also_masked_in_its_file_name_form() -> None:
+    """Relecture des corrections d'une revue de sécurité : un
+    ancien nom de fichier contient le titre sous la forme « jean-dupont ». Le
+    refus de l'export fait renommer ce fichier avec `git mv`, commande que
+    l'export suivant archive : le mot de la liste masque aussi cette forme."""
+    fake = Faker("fr_FR")
+    fake.seed_instance(140)
+    name = str(fake.name())
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore")
+    form = re.sub(r"[^a-z0-9]+", "-", ascii_name.decode("ascii").lower()).strip("-")
+    assert form != name.lower()
+
+    text, _, masked = redacted(
+        f"git mv docs/archives/conversations/2026-10-20_rdv-{form}_abcd1234.md x",
+        [name],
+    )
+
+    assert form not in text.lower()
+    assert "2026-10-20_rdv-[retiré]_abcd1234.md" in text
+    assert masked == 1

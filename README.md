@@ -23,8 +23,8 @@ avait appris jusqu'au 21/11/2026 (`INVENTAIRE.md`, section 11) : lots 4A (tronc
 commun et PR empilées) et 4B (garde-fous, mode boosté, conversations et jetons) ;
 son lot 4C, jamais écrit, est absorbé par la mise à jour 5. Celle-ci reprend ce
 que le projet d'origine a appris jusqu'au 25/11/2026, en cinq lots (section 12) :
-le lot 5A (tronc commun) est fait ; les lots 5B (PR empilées, conversations et
-jetons), 5C (garde-fous et mode boosté), 5D (backend, pont, données
+les lots 5A (tronc commun) et 5B (PR empilées, conversations et jetons) sont
+faits ; les lots 5C (garde-fous et mode boosté), 5D (backend, pont, données
 personnelles) et 5E (interface et veille) restent à écrire. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée.
@@ -46,10 +46,10 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` | à jour (lot 2) ; seulement si les deux modules sont présents |
 | Plusieurs entreprises clientes (exige le backend) | rubrique « Isolation des données » de `CLAUDE.md` ; dans `backend/` : `tenants/` (locataire, modèle de base et manager filtrés, locataire courant et son middleware, Row-Level Security et ses migrations, création d'un locataire, service de visibilité à adapter) et `tests/tenants/` (tests à adapter : contexte, écritures vérifiées, Row-Level Security, visibilité) ; `accounts` et `records` dans `known-first-party` de `ruff.toml` ; section « Isolation entre locataires » de `docs/architecture.md`, lignes du module dans `docs/securite.md` | à jour (lot 3B) |
 | Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes) | à jour (lot 3B) ; `check_personal_data.py` est dans le module « conversations et jetons » |
-| Conversations et jetons | skill `archiver-les-conversations` (export, nettoyage, recherche de données personnelles, comptage des jetons par branche et chaque semaine, contrôle des autres PR, tests), `.claude/settings.json` (permissions), `.rgignore`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` et `modele-audit.md`, `.github/workflows/ci-skills.yml` | à jour (lot 4B) ; exige GitHub et `gh` |
+| Conversations et jetons | skill `archiver-les-conversations` (export à nom stable, nettoyage, recherche de données personnelles, comptage des jetons par branche et chaque semaine, pilote de fusion des archives `merge_archives.py` et son contrôle avant écriture, mesure des lectures `measure_reads.py`, tests), bloc du pilote de `.gitattributes`, `.claude/settings.json` (permissions), `.rgignore`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` et `modele-audit.md`, `.github/workflows/ci-skills.yml` | à jour (lot 5B) ; exige le pilote de fusion réglé sur chaque poste, et GitHub et `gh` pour le coût par PR |
 | Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md`, vérification ciblée du skill `preparer-une-modification`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 3B) |
 | Veille | skill `revue-des-ressources` ; s'appuie sur la grille de `docs/outils.md` | à jour (lot 3B) |
-| PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py`, rangé dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) | à jour (lot 4A) ; exige le dossier du skill `archiver-les-conversations` |
+| PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py` et liste des autres branches à récupérer `branch_copies.py`, rangés dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) ; réglage GitHub « Automatically delete head branches » (`docs/guide-git.md`, « 8. Fusionner ») | à jour (lot 5B) ; exige le dossier du skill `archiver-les-conversations` |
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 4B) ; `stack_guard.py` exige le module « PR empilées » |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` | nouveau (lot 3D), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 
@@ -93,10 +93,12 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
    **Modules liés.** Les scripts des modules « conversations et jetons » et « PR
    empilées » partagent le dossier `.claude/skills/archiver-les-conversations/` :
-   l'export et le comptage importent `stack_check.py`, que le contrôle de la pile
-   (`stack_status.py`) réutilise, et leurs tests sont communs. Sans le module « PR
-   empilées » : retirer le skill `completer-une-pr-empilee`, `stack_status.py` et
-   `tests/test_stack_status.py`, la rubrique « PR empilées » de
+   le pilote de fusion des archives (`merge_archives.py`), que l'export et le
+   comptage appellent avant d'écrire, lit le dépôt avec `stack_check.py`, que le
+   contrôle de la pile (`stack_status.py`) réutilise, et leurs tests sont communs.
+   Sans le module « PR empilées » : retirer le skill `completer-une-pr-empilee`,
+   `stack_status.py`, `branch_copies.py` et `tests/test_stack_status.py`, la
+   rubrique « PR empilées » de
    `docs/guide-git.md`, la section « Réservation de la pile » de `docs/outils.md`
    et les étapes marquées « PR empilées » des skills et de `CLAUDE.md`. Le module
    « PR empilées » ne se garde pas sans ce dossier ; garder
@@ -170,9 +172,11 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    soit par `docker compose up`, pas les deux : ils prendraient le même port.
 10. **Première conversation avec Claude Code**, ouverte dans le dossier du dépôt : il
    suivra le skill `accueillir-un-membre` (prénom, niveau, préférences).
-11. **Si le module « conversations et jetons » est gardé** : `gh` installé et
-   connecté sur chaque poste (les scripts refusent d'écrire sans réponse de
-   GitHub) ; réglages personnels de chaque membre, hors du dépôt
+11. **Si le module « conversations et jetons » est gardé** : pilote de fusion des
+   archives réglé sur chaque poste, après accord du membre (deux commandes
+   `git config`, skill `archiver-les-conversations`, section 2 : sans lui, les
+   scripts refusent d'écrire) ; `gh` installé et connecté (coût par PR,
+   `--by-branch`) ; réglages personnels de chaque membre, hors du dépôt
    (`"cleanupPeriodDays": 3650` dans `~/.claude/settings.json` ; liste de mots à
    masquer, skill `archiver-les-conversations`, section 3) ; essai de `.rgignore`
    (`docs/outils.md`, « Conversations avec Claude Code ») ; et tarifs de
@@ -186,7 +190,7 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
 ## Les repères à adapter
 
-123 lignes à repère dans 54 fichiers de `modeles/`. Pour les compter :
+127 lignes à repère dans 57 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -206,7 +210,7 @@ git grep -c "<à adapter" -- modeles
 | `docs/consommation-ia/modele-audit.md` | 3 | Résumé, leviers et limites d'un audit des jetons, une fois fait. |
 | `docs/bienvenue.md` | 3 | Nom du projet, le projet en trois phrases, les lignes des étapes. |
 | `docs/decisions-produit.md` | 3 | Rôles, connexion et comptes, fonctionnalités. |
-| `docs/guide-git.md` | 3 | Qui relit quoi, qui fusionne, si l'équipe retient les PR empilées. |
+| `docs/guide-git.md` | 4 | Qui relit quoi, qui fusionne, réglage « Automatically delete head branches » à activer, si l'équipe retient les PR empilées. |
 | `.claude/skills/ecrire-des-tests/SKILL.md` | 2 | Services extérieurs à simuler, règles de visibilité à tester. |
 | `.env.example` | 2 | Préfixe et liste des variables ; garder ou retirer les variables de connexion et de sessions. |
 | `docker-compose.yml` | 2 | Préfixe des variables ; variables transmises au backend. |
@@ -235,7 +239,10 @@ git grep -c "<à adapter" -- modeles
 | `.claude/skills/archiver-les-conversations/redaction.py` | 1 | Nom du fichier personnel de mots à masquer. |
 | `.claude/skills/archiver-les-conversations/count_tokens.py` | 2 | Nom de la liste personnelle des dossiers de conversations ; dossier du repère du dernier comptage (même nom dans `conversation_guard.py`). |
 | `.claude/skills/archiver-les-conversations/SKILL.md` | 1 | Abonnement Claude de l'équipe (coût des jetons hypothétique). |
-| `.github/workflows/ci-skills.yml` | 1 | Versions de pytest et de mypy, identiques à celles du skill d'archivage. |
+| `.claude/skills/archiver-les-conversations/merge_archives.py` | 1 | Nom du pilote de fusion des archives (`DRIVER_NAME`), le même que dans `.gitattributes` et les deux commandes `git config` du skill (section 2). |
+| `.claude/skills/archiver-les-conversations/measure_reads.py` | 1 | Dossiers du code serveur pour le rapport « skill attendu ouvert ». |
+| `.gitattributes` | 1 | Nom du pilote de fusion des archives, le même que `DRIVER_NAME` (module « conversations et jetons »). |
+| `.github/workflows/ci-skills.yml` | 1 | Versions de pytest, de mypy et de Faker, identiques à celles du skill d'archivage. |
 | `backend/tenants/services/visibility.py` | 1 | Modèles, rôles et règle de visibilité ; emplacement du service. |
 | `backend/tests/tenants/test_tenant_scoped_models.py` | 1 | Modèles d'exemple et leurs champs, attributs du jeu fictif. |
 | `backend/tests/tenants/test_row_level_security.py` | 1 | Tables attendues, tables où l'on ne fait qu'ajouter, table des deux tests en SQL brut. |

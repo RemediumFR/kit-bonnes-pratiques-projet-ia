@@ -247,7 +247,14 @@ lieu de `main` (constaté dans le projet d'origine).
    L'historique de `main` reste lisible.
    **Attention** : GitHub coche par défaut « Create a merge commit ». Ouvrir le menu
    du bouton vert, choisir **« Squash and merge »**, puis valider.
-4. Cliquer sur **Delete branch** sur GitHub.
+4. Supprimer la branche fusionnée sur GitHub : bouton **Delete branch**, ou d'office
+   avec le réglage du dépôt **« Automatically delete head branches »** (*Settings*,
+   *General*, rubrique *Pull Requests*), actif dans le projet d'origine : GitHub
+   supprime alors lui-même la branche d'une PR fusionnée. Avec des PR empilées,
+   c'est cette suppression qui fait passer la PR suivante sur la base de la PR
+   fusionnée (`main`) ; si la branche reste, la PR suivante vise encore la branche
+   fusionnée, et sa propre fusion n'arriverait pas dans `main`. <à adapter :
+   activer ce réglage une fois, avec les droits d'administration du dépôt.>
 5. **Prévenir l'équipe** si la fusion demande une action de leur part :
     - nouvelle variable dans `.env` → la reporter dans son `.env` ;
     - nouvelle bibliothèque → réinstaller les dépendances ;
@@ -284,8 +291,10 @@ repose pour une branche jamais envoyée, une fusion pour une branche déjà sur
 GitHub), si la branche locale a pris du retard sur sa copie GitHub ou si cette
 copie a été réécrite (avec la commande sûre pour la récupérer), si une PR qui vise
 `main` doit l'intégrer, et quelles autres branches locales non envoyées partent du
-même point. Codes de sortie : 0 rien à faire, 1 branche à mettre à jour ou à
-compléter, 2 GitHub ou Git n'a pas permis de vérifier.
+même point ; avec `--other-branches`, les autres branches de PR à récupérer
+(« Récupérer les branches mises à jour par un autre membre », ci-dessous). Codes
+de sortie : 0 rien à faire, 1 branche à mettre à jour ou à compléter, 2 GitHub ou
+Git n'a pas permis de vérifier.
 
 - **Créer** : `git switch -c chore/suite chore/precedente`. La PR vise la branche
   précédente (champ *base*), pas `main` ; sa description le signale et donne l'ordre
@@ -327,14 +336,29 @@ compléter, 2 GitHub ou Git n'a pas permis de vérifier.
     non compris.
   - **Conflits** : dans les documents communs (`bienvenue.md`, listes de contrôle,
     dates), garder les deux apports, sans doublon ; fichiers de jetons ou de
-    conversations : ne pas résoudre à la main, relancer le comptage ou l'export
-    (skill `archiver-les-conversations`) ; dans le code : résoudre, relancer les
-    tests, ou `git merge --abort` et demander.
+    conversations (module « conversations et jetons ») : fusionnés seuls par le
+    pilote de fusion des archives (réglé une fois par poste, skill
+    `archiver-les-conversations`, section 2) ; un conflit sur ces fichiers veut
+    dire que le pilote n'est pas réglé : jamais de résolution à la main ; dans le
+    code : résoudre, relancer les tests, ou `git merge --abort` et demander.
   - **Exception : une réécriture obligatoire**, par exemple pour retirer un secret
     de l'historique (`docs/securite.md`, « En cas d'incident »). Elle se décide avec
     chaque membre concerné, qui récupère ensuite avec la commande que le contrôle
     affiche pour une copie réécrite (elle ne rejoue que les commits non envoyés) ;
     jamais `git pull` dans ce cas.
+  - **Récupérer les branches mises à jour par un autre membre.** Chacun met à jour
+    des branches que les autres ont sur leur poste : `stack_status.py
+    --other-branches`, lancé après un `git fetch`, liste les autres branches locales ayant une PR ouverte dont
+    la copie GitHub a des commits en plus, une ligne par branche avec sa commande :
+    `git merge --ff-only` si la branche est seulement en retard, une fusion s'il y
+    a aussi du travail non envoyé, `git rebase --onto` qui ne rejoue que les
+    commits non envoyés si la copie a été réécrite. Au plus cinq branches
+    (`--limit`, `0` pour toutes), les plus simples d'abord, puis le nombre restant
+    et la commande de la liste complète. Rien n'est récupéré seul : Claude propose,
+    l'humain valide. La commande se lance dans la copie de travail où la branche
+    est ouverte (`git worktree list`) ; `git switch`, en tête, échoue sans rien
+    changer ailleurs. Toutes les branches sont lues en un seul appel à Git, pour
+    que la liste reste rapide avec beaucoup de branches.
 - **Réserver sa place dans la pile.** Deux membres qui préparent chacun une PR sur
   le même haut, sans se voir, créent deux hauts de pile, à remettre en une ligne
   (cas constaté dans le projet d'origine). Le contrôle avant l'envoi arrive trop
@@ -369,11 +393,12 @@ compléter, 2 GitHub ou Git n'a pas permis de vérifier.
     de base ; plus les PR du bas restent longtemps en préparation, plus une
     correction déclenche de fusions en cascade (skill `completer-une-pr-empilee`).
 - **Partir du haut de la pile.** Une nouvelle branche part du haut de la pile, pas
-  d'une PR plus basse. Sinon l'archive des conversations est refusée après
-  l'ouverture (module « conversations et jetons ») et il faut mettre la PR à jour et
+  d'une PR plus basse. Sinon il faut mettre la PR à jour après l'ouverture et
   résoudre un conflit dans `docs/bienvenue.md` (constaté plusieurs fois dans le
-  projet d'origine). Claude Code le vérifie de lui-même avant de demander l'accord
-  d'envoyer (skill `preparer-la-pr`, section 6, qui donne aussi l'ordre complet de
+  projet d'origine, quand l'archive des conversations était refusée hors du haut
+  de la pile ; avec le pilote de fusion des archives, module « conversations et
+  jetons », l'archive se fait sur toute PR de la pile). Claude Code le vérifie de
+  lui-même avant de demander l'accord d'envoyer (skill `preparer-la-pr`, section 6, qui donne aussi l'ordre complet de
   la publication).
 - **Remettre en une seule ligne une pile à deux hauts.** Deux PR ouvertes depuis la
   même PR (B et C posées sur A) donnent deux hauts ; le contrôle l'annonce par
@@ -439,8 +464,10 @@ compléter, 2 GitHub ou Git n'a pas permis de vérifier.
 - **Relire et fusionner dans l'ordre**, de la plus ancienne à la plus récente ; jamais
   une PR avant celle qu'elle vise, et chaque fois après avoir vérifié qu'elle vise
   `main` (« 8. Fusionner »).
-- **Après chaque fusion** (Squash and merge, puis *Delete branch*) : GitHub redirige
-  la PR suivante vers `main`, mais elle contient encore les commits d'origine de la
+- **Après chaque fusion** (Squash and merge, puis suppression de la branche :
+  *Delete branch*, ou d'office par le réglage « Automatically delete head
+  branches », « 8. Fusionner ») : GitHub redirige la PR suivante vers `main`, mais
+  elle contient encore les commits d'origine de la
   branche fusionnée, que le squash a remplacés par un seul. Elle intègre donc
   `main`, et elle seule : les PR du dessus restent justes sans y toucher.
   1. `git fetch`, puis, sur la branche de la PR suivante, le contrôle ci-dessus.

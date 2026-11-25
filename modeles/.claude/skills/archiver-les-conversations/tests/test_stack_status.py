@@ -5,11 +5,14 @@ GitHub simulé par le faux `gh` de conftest.py."""
 from __future__ import annotations
 
 import stat
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import branch_copies
 import pytest
+import stack_check
 import stack_status as ss
 from conftest import FakeGitHub, commit_file, git, pull
 from stack_check import PARALLEL_LABEL, RESERVED_LABEL
@@ -422,31 +425,64 @@ def test_a_reserved_pull_request_is_the_top_and_is_shown_as_such(
     assert "posée sur la PR #61 (reservee), le haut de la pile." in above_output
 
 
-def test_another_top_with_archives_missing_here_is_flagged(
+def archive_tops(repo: Repo, count: int) -> list[dict[str, object]]:
+    """La pile, plus `count` PR d'une seconde pile voulue qui portent toutes une
+    archive absente de la branche examinée."""
+    if "independante" not in git(repo.path, "branch", "--list", "independante"):
+        repo.branch("independante", "main", ARCHIVES / "conversation.md")
+        repo.push("independante")
+    head = repo.head("independante")
+    extra = [
+        pull(61 + n, f"independante-{n}", head, base="main", labels=(PARALLEL_LABEL,))
+        for n in range(count)
+    ]
+    return [*stack_pulls(repo), *extra]
+
+
+def test_archives_missing_here_no_longer_block(
     repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """L'archive serait refusée après l'ouverture : on le dit avant. La
-    seconde pile est voulue, pour que seul le contrôle des archives refuse."""
-    repo.branch("independante", "main", ARCHIVES / "conversation.md")
-    repo.push("independante")
-    pulls = [
-        *stack_pulls(repo),
-        pull(
-            61,
-            "independante",
-            repo.head("independante"),
-            base="main",
-            labels=(PARALLEL_LABEL,),
-        ),
-    ]
-    fake_gh.open_pulls(pulls)
+    """Une archive d'une autre PR absente de la
+    branche ne bloque plus l'envoi : sa fusion se règle seule (pilote de
+    fusion, merge_archives.py). Avant, ce même cas donnait le code 1 et le mot
+    « archive » ; la seconde pile est voulue, pour qu'aucune autre règle ne
+    refuse."""
+    fake_gh.open_pulls(archive_tops(repo, 1))
     repo.branch("nouvelle", "c")
 
     code, output = run(capsys, "--branch", "nouvelle")
 
-    assert code == ss.EXIT_RESTACK
-    assert "#61 (independante)" in output
-    assert "archive" in output
+    assert code == ss.EXIT_OK
+    assert "archive" not in output.lower()
+
+
+def test_git_calls_do_not_depend_on_the_number_of_pull_requests(
+    repo: Repo,
+    fake_gh: FakeGitHub,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Le contrôle des archives lançait Git une fois par PR ouverte (environ 75
+    appels et de 15 à 21 s avec 70 PR, dans le projet d'origine)."""
+    calls: list[list[str]] = []
+    original = stack_check.run_command
+
+    def counted(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        if Path(command[0]).stem.lower() == "git":
+            calls.append(command)
+        return original(command, cwd)
+
+    monkeypatch.setattr(stack_check, "run_command", counted)
+    repo.branch("nouvelle", "c")
+    counts: list[int] = []
+    for extra in (1, 40):
+        fake_gh.open_pulls(archive_tops(repo, extra))
+        calls.clear()
+        code, _ = run(capsys, "--branch", "nouvelle")
+        assert code == ss.EXIT_OK
+        counts.append(len(calls))
+
+    assert counts[0] == counts[1], counts
 
 
 # --- Branche envoyée : intégrer, ne pas reposer ---
@@ -602,6 +638,234 @@ def test_after_a_squash_with_other_content_in_main_the_merge_is_a_normal_one(
     assert code == ss.EXIT_RESTACK
     assert "git merge --no-edit origin/main" in output
     assert "-s ours" not in output
+
+
+# --- Autres branches de PR à récupérer (--other-branches) ---
+
+
+def pulls_from_github(repo: Repo) -> list[dict[str, object]]:
+    """Les trois PR de la pile, au dernier commit de leur copie GitHub (celui
+    que GitHub connaît, envoyé depuis un autre poste)."""
+    return [
+        pull(
+            number,
+            name,
+            git(repo.path, "rev-parse", f"refs/remotes/origin/{name}"),
+            base=base,
+        )
+        for number, name, base in ((58, "a", "main"), (59, "b", "a"), (60, "c", "b"))
+    ]
+
+
+def sent_from_elsewhere(repo: Repo, name: str) -> None:
+    """Un autre poste envoie un commit sur `name` : la copie GitHub avance, la
+    branche locale reste où elle était."""
+    git(repo.path, "switch", "--quiet", name)
+    repo.commit()
+    repo.push(name)
+    git(repo.path, "reset", "--quiet", "--hard", "HEAD~1")
+    git(repo.path, "switch", "--quiet", "main")
+
+
+def both_sides(repo: Repo, name: str) -> None:
+    """Un autre poste envoie un commit sur `name`, pendant qu'un commit local
+    n'est pas encore envoyé."""
+    git(repo.path, "switch", "--quiet", name)
+    shared = repo.head(name)
+    repo.commit()
+    repo.push(name)
+    git(repo.path, "reset", "--quiet", "--hard", shared)
+    repo.commit()
+    git(repo.path, "switch", "--quiet", "main")
+
+
+def section(output: str) -> list[str]:
+    """Les lignes de la section des autres branches (vide sans elle)."""
+    lines = output.splitlines()
+    header = branch_copies.OTHER_BRANCHES_HEADER
+    starts = [i for i, line in enumerate(lines) if line.startswith(header)]
+    return lines[starts[0] :] if starts else []
+
+
+def test_other_branches_to_retrieve_are_listed_with_their_command(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Un membre a envoyé un commit sur la #58 et sur la #59, où un autre a aussi un
+    commit non envoyé : la plus simple d'abord, chacune avec sa commande. La
+    branche examinée reste bien placée : le code de sortie ne change pas."""
+    both_sides(repo, "a")
+    sent_from_elsewhere(repo, "b")
+    fake_gh.open_pulls(pulls_from_github(repo))
+    repo.branch("nouvelle", "c")
+
+    code, output = run(capsys, "--branch", "nouvelle", "--other-branches")
+    _, without = run(capsys, "--branch", "nouvelle")
+
+    assert code == ss.EXIT_OK
+    assert section(output) == [
+        section(output)[0],
+        "- b (en retard) : git switch b, puis git merge --ff-only origin/b",
+        (
+            "- a (commits des deux côtés) : git switch a, puis git merge "
+            "--no-edit origin/a, puis relancer les tests"
+        ),
+    ]
+    assert "git worktree list" in section(output)[0]
+    assert section(without) == []
+
+
+@pytest.mark.parametrize("reflog", ["garde", "vide"])
+def test_another_branch_with_a_rewritten_copy_replays_only_its_own_commits(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str], reflog: str
+) -> None:
+    """La #60 a été reposée et renvoyée en force ailleurs : jamais `git pull`.
+    Sans trace de l'ancienne position, aucune commande n'est devinée."""
+    git(repo.path, "switch", "--quiet", "c")
+    old_copy = repo.head("c")
+    repo.commit()  # travail local pas encore envoyé
+    git(repo.path, "switch", "--quiet", "-c", "reecrite", "b")
+    rewritten = repo.commit()
+    git(
+        repo.path, "update-ref", "-m", "envoi forcé", "refs/remotes/origin/c", rewritten
+    )
+    if reflog == "vide":
+        git(repo.path, "reflog", "expire", "--expire=all", "refs/remotes/origin/c")
+    fake_gh.open_pulls(pulls_from_github(repo))
+
+    _, output = run(capsys, "--branch", "main", "--other-branches")
+
+    assert len(section(output)) == 2
+    if reflog == "garde":
+        assert section(output)[1] == (
+            "- c (copie GitHub réécrite, jamais git pull) : "
+            f"git rebase --onto origin/c {old_copy} c"
+        )
+    else:
+        assert "ancienne position introuvable" in section(output)[1]
+        assert "git rebase" not in section(output)[1]
+
+
+def test_nothing_is_listed_when_no_other_branch_is_to_retrieve(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Rien à récupérer : une branche avec seulement du travail non envoyé, une
+    branche sans PR, et la branche examinée elle-même, déjà dite par son
+    verdict."""
+    git(repo.path, "switch", "--quiet", "a")
+    repo.commit()  # non envoyé : rien à récupérer
+    repo.branch("sans-pr", "main")
+    repo.push("sans-pr")
+    sent_from_elsewhere(repo, "sans-pr")
+    sent_from_elsewhere(repo, "b")
+    fake_gh.open_pulls(pulls_from_github(repo))
+
+    code, output = run(capsys, "--branch", "b", "--other-branches")
+
+    assert code == ss.EXIT_RESTACK
+    assert "en retard sur sa copie GitHub" in output
+    assert section(output) == []
+
+
+def test_the_list_is_cut_after_the_limit_simplest_first(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Au-delà de la limite, le nombre restant et la commande de la liste
+    complète. Les branches en retard passent avant, même plus loin par leur
+    nom."""
+    both_sides(repo, "a")
+    sent_from_elsewhere(repo, "b")
+    sent_from_elsewhere(repo, "c")
+    fake_gh.open_pulls(pulls_from_github(repo))
+
+    _, cut = run(capsys, "--branch", "main", "--other-branches", "--limit", "2")
+    _, full = run(capsys, "--branch", "main", "--other-branches", "--limit", "0")
+
+    assert [line.split(" ")[1] for line in section(cut)[1:3]] == ["b", "c"]
+    assert section(cut)[3] == (
+        "- et 1 autres : python .claude/skills/archiver-les-conversations/"
+        "stack_status.py --other-branches --limit 0"
+    )
+    assert len(section(full)) == 4
+    assert "- a (commits des deux côtés)" in section(full)[3]
+
+
+def test_no_command_is_printed_for_another_branch_with_shell_characters(
+    repo: Repo, fake_gh: FakeGitHub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trapped = "piege;echo$HOME"
+    repo.branch(trapped, "c")
+    repo.push(trapped)
+    sent_from_elsewhere(repo, trapped)
+    remote = git(repo.path, "rev-parse", f"refs/remotes/origin/{trapped}")
+    fake_gh.open_pulls([*pulls_from_github(repo), pull(61, trapped, remote, base="c")])
+
+    _, output = run(capsys, "--branch", "main", "--other-branches")
+
+    assert len(section(output)) == 2
+    assert "à la main" in section(output)[1]
+    assert "git merge" not in section(output)[1]
+
+
+def test_git_calls_do_not_grow_with_the_number_of_branches(
+    repo: Repo,
+    fake_gh: FakeGitHub,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Chaque appel à Git coûte environ 0,17 s sous Windows : le contrôle lancé
+    au démarrage lit l'historique de toutes les branches d'un coup (16,5 s
+    branche par branche, avec 96 branches, dans le projet d'origine)."""
+    calls: list[list[str]] = []
+    original = stack_check.run_command
+
+    def counting(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return original(command, cwd)
+
+    monkeypatch.setattr(stack_check, "run_command", counting)
+    fake_gh.open_pulls(stack_pulls(repo))
+    repo.branch("nouvelle", "c")
+
+    def git_calls() -> int:
+        calls.clear()
+        run(capsys, "--branch", "nouvelle", "--other-branches")
+        return sum(1 for command in calls if Path(command[0]).stem.lower() == "git")
+
+    few = git_calls()
+    for index in range(6):
+        repo.branch(f"autre-{index}", "a")
+    assert git_calls() == few
+
+
+def test_a_branch_name_with_a_line_separator_does_not_hide_another_copy(
+    repo: Repo,
+) -> None:
+    """Git accepte le séparateur de ligne Unicode (U+2028) dans un nom de
+    branche, et `str.splitlines()` coupe dessus : une copie GitHub nommée
+    `main<U+2028>x` prenait la place de celle de `main` (relevé par une revue
+    de sécurité). Seul le retour à la ligne sépare les lignes de Git."""
+    git(repo.path, "switch", "--quiet", "-c", "piege", "main")
+    trap = repo.commit()
+    git(repo.path, "update-ref", "refs/remotes/origin/main x", trap)
+
+    local, copies = ss.LocalRepository(repo.path).branch_tips()
+
+    assert copies["main"] == repo.head("main")
+    assert copies["main x"] == trap
+    assert local["main"] == repo.head("main")
+
+
+def test_the_commit_graph_holds_the_same_history_as_git(repo: Repo) -> None:
+    """L'historique lu en un appel donne, pour chaque branche, exactement les
+    commits que rend `git rev-list`, fusions comprises."""
+    git(repo.path, "switch", "--quiet", "-c", "fusion", "a")
+    repo.commit()
+    git(repo.path, "merge", "--quiet", "--no-edit", "--no-ff", "c")
+    graph = branch_copies.CommitGraph.read(stack_check.Repository(repo.path))
+
+    for name in ("main", "a", "b", "c", "fusion"):
+        expected = set(git(repo.path, "rev-list", f"refs/heads/{name}").splitlines())
+        assert graph.ancestors(repo.head(name)) == expected
 
 
 # --- Refus ---

@@ -5,3 +5,16 @@
 *.sh text eol=lf
 
 # Fichiers de l'interface : frontend/.gitattributes (module interface).
+
+# Archives des conversations et comptages des jetons (module « conversations et
+# jetons ») : en cas de fusion, Git garde la version la plus complète au lieu de
+# signaler un conflit (pilote
+# `.claude/skills/archiver-les-conversations/merge_archives.py`, docs/outils.md,
+# « Branche d'archivage et moment »). Le pilote se règle une fois par poste
+# (skill archiver-les-conversations, section 2) ; sans ce réglage, Git signale un
+# conflit comme avant. La table des tarifs, écrite à la main, garde la fusion
+# normale. Bloc à retirer avec le module.
+# <à adapter : nom du pilote, le même que DRIVER_NAME dans merge_archives.py>
+docs/archives/conversations/*.md merge=projet-archives
+docs/consommation-ia/*.csv merge=projet-archives
+docs/consommation-ia/tarifs.csv merge=text

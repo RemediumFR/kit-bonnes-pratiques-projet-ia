@@ -34,8 +34,8 @@ Dernière mise à jour : JJ/MM/AAAA.
     construction, Playwright avec axe aux trois tailles, captures jointes ;
   - scripts des skills (`ci-skills.yml`, module « conversations et jetons ») : mypy
     strict et pytest sur `.claude/skills/archiver-les-conversations/`, sans
-    environnement de projet (`uv run --no-project`, pytest et mypy en version
-    figée dans le fichier), donc sans le module backend. Mêmes commandes sur un
+    environnement de projet (`uv run --no-project`, pytest, mypy et Faker en
+    version figée dans le fichier), donc sans le module backend. Mêmes commandes sur un
     poste : skill `archiver-les-conversations`, section 6. Un nouveau skill avec
     des scripts Python s'ajoute en étapes à part (chaque dossier a son
     `conftest.py`, et mypy refuse deux modules du même nom dans un seul passage).
@@ -110,18 +110,73 @@ l'origine d'une décision.
   plus par défaut. Elles restent dans l'explorateur de fichiers. Pour chercher
   dedans : désactiver l'interrupteur « Utiliser les paramètres d'exclusion et les
   fichiers à ignorer », dans le champ « fichiers à exclure » du panneau de recherche.
-- **Branche d'archivage et moment** : l'export et le comptage réécrivent des
-  fichiers partagés par toutes les PR en ne connaissant que la branche ouverte.
-  Avant d'écrire, ils demandent à GitHub (`gh`) les PR ouvertes et refusent si
-  l'une d'elles porte des archives ou des comptages absents de la branche
-  (`stack_check.py`) ; sans réponse de GitHub, ils refusent aussi. Pas de filtre par
-  date de modification des conversations : une copie de dossier la change sans
-  changer le contenu, et le bilan compare le contenu. L'archive et le comptage se
-  font à l'ouverture de la PR, sous l'accord de publier (skill `preparer-la-pr`,
-  section 6) : un seul export par PR, et pas de second échange. Avec le module
-  « PR empilées », le même contrôle se fait aussi avant de demander l'accord
-  d'envoyer (`stack_status.py`, même dossier), pour mettre la branche à jour
-  avant l'ouverture plutôt qu'après.
+- **Branche d'archivage et moment** :
+  - **Contexte** : l'export et le comptage réécrivent des fichiers partagés par
+    toutes les PR. Dans le projet d'origine, ils refusaient d'abord d'écrire sur
+    une branche à laquelle manquaient des archives d'une autre PR ouverte
+    (`stack_check.py`, qui demandait à GitHub les PR ouvertes) : la fusion aurait
+    fait des conflits. Conséquences : l'archive d'une PR du milieu de la pile était
+    reportée sur le haut de la pile, et le même contrôle, refait avant chaque envoi
+    et au démarrage de chaque session, lançait Git une fois par PR ouverte (75 à
+    80 appels, de 15 à 21 s mesurés avec 70 PR ouvertes).
+  - **Cause des conflits** (lecture du code) : une conversation ne fait que
+    grandir, et deux branches l'archivent à deux états ; son nom contenait son
+    titre, qui change à chaque renommage « PR #N : … » (deux fichiers, ou conflit
+    de renommage) ; le passage à deux parties supprimait `X.md` (conflit entre
+    modification et suppression) ; le comptage d'un membre est réécrit en entier.
+  - **Décision** : archive et comptage **à chaque publication, sur la branche de
+    la PR**, même au milieu de la pile (et à chaque complétude d'une PR empilée,
+    sur elle). Les conflits se règlent seuls :
+    - un **pilote de fusion Git** (`merge_archives.py`, déclaré dans
+      `.gitattributes`) garde la version la plus complète : pour une
+      conversation, le dernier horodatage (le résultat est l'une des deux
+      versions, sans texte nouveau). À date égale, la plus longue, sauf si les
+      deux ne comptent pas autant de mots masqués (« [retiré] ») : elles restent
+      alors en conflit, réglé en relançant l'export, car la longueur gardait en
+      clair un nom masqué d'un seul côté (relevé par une revue de sécurité). Un
+      titre changé, repris dans l'en-tête de chaque sous-agent, ne fait pas de
+      conflit (relecture des corrections). Pour un comptage, par conversation, le
+      côté qui a le plus de jetons (même règle que le comptage,
+      `usage_files.merge_usage`). `tarifs.csv`, écrit à la main, garde la fusion
+      normale ;
+    - des **noms stables** : une nouvelle conversation s'appelle
+      `AAAA-MM-JJ_<identifiant>.md` (titre en première ligne), une conversation
+      archivée garde son nom ; la première partie garde le nom du fichier ;
+      l'export n'efface plus rien ;
+    - le pilote se **règle une fois par poste** (`git config`, commandes dans le
+      skill `archiver-les-conversations`, section 2) : Git ne lance une commande
+      déclarée par le dépôt qu'avec ce réglage local, et revient sinon à sa
+      fusion ligne à ligne (vérifié avec Git 2.56) ;
+    - le **contrôle avant écriture** ne demande plus rien à GitHub : il vérifie
+      que la branche déclare le pilote et que le poste l'a réglé (trois appels à
+      Git, quel que soit le nombre de PR). Il vit à côté du pilote
+      (`merge_archives.check_archive_target`), qui lit le dépôt avec
+      `stack_check.py`, jamais l'inverse (relecture structurelle). Le contrôle
+      des archives disparaît de `stack_status.py`.
+  - **Écarté** : une branche d'archives à part, hors de la pile (pas de conflit
+    par construction, mais l'archive sort de la PR, une PR de plus reste ouverte
+    à fusionner sans cesse, et elle ferait des conflits avec `main` tant que la
+    pile s'y fusionne) ; garder l'ancienne règle en accélérant seulement le
+    contrôle (l'archive restait bloquée).
+  - **Conséquences** : Git lit le pilote dans la branche qui **reçoit** la
+    fusion, pas dans celle qui arrive (essai fait dans le projet d'origine, Git
+    2.56 : la branche qui le déclare, fusionnée dans une branche qui ne le déclare
+    pas, fait un conflit ; dans l'autre sens, le pilote fusionne). Transition,
+    pour un projet qui passe au pilote en cours de route : les PR plus anciennes
+    que celle qui l'ajoute n'ont ni le pilote ni les nouveaux scripts ; leur
+    archive reste reportée sur une PR au-dessus de celle-là jusqu'à leur fusion,
+    et elles ne peuvent pas l'intégrer sans conflit sur les jetons. Le bouton
+    « Update branch » de GitHub ne lance pas le pilote : les mises à jour restent
+    faites sur le poste, comme le prévoit déjà la règle de la pile.
+  - **Mesure** : avant, le contrôle des archives seul : 75 à 80 appels à Git, de
+    15 à 21 s (70 PR) ; après : aucun appel pour les archives dans
+    `stack_status.py`, et trois pour le contrôle avant écriture (tests
+    `test_git_calls_do_not_depend_on_the_number_of_pull_requests` et
+    `test_the_check_costs_the_same_number_of_git_calls_whatever_the_pulls`).
+  - Pas de filtre par date de modification des conversations : une copie de
+    dossier la change sans changer le contenu, et le bilan compare le contenu.
+    L'archive et le comptage se font après l'ouverture de la PR, sous l'accord de
+    publier (skill `preparer-la-pr`, section 6).
 - **Pourquoi pas les fichiers bruts** : volumineux (plusieurs dizaines de Mo par
   mois et par personne dans le projet d'origine, des fichiers bien au-delà des
   500 Ko qu'acceptent les hooks), illisibles, et chargés d'instructions internes et
@@ -1095,7 +1150,7 @@ les adopter (licences et versions à confirmer).
 | psycopg 3 | LGPL-3.0, usage commercial permis sans modification | Retenu | Avec le backend | Pilote PostgreSQL recommandé par Django |
 | pytest-django | pytest-dev, BSD-3-Clause | Retenu | Avec le backend | Tester Django avec pytest |
 | django-stubs | typeddjango, MIT | Retenu | Avec le backend | Pour que mypy comprenne Django |
-| Faker | joke2k, MIT | Retenu | Avec le backend | Données de test fictives, générées sur place, sans appel réseau ; outil de test uniquement |
+| Faker | joke2k, MIT | Retenu | Avec le backend ; tests des scripts du module « conversations et jetons » (`ci-skills.yml`, sans le backend) | Données de test fictives, générées sur place, sans appel réseau ; outil de test uniquement |
 | `/code-review`, `/security-review`, `/simplify` | Intégrés à Claude Code | Retenus | Dès le départ | À utiliser avant tout outil extérieur qui ferait la même chose ; moments d'utilisation dans `preparer-la-pr` et `relire-une-pr`. `/simplify` modifie le code : lancé seulement après accord. |
 | Format Agent Skills | Anthropic, Apache-2.0 | Adopté | Dès le départ | Procédures de travail dans `.claude/skills/` |
 | CLI `npx skills` | Vercel Labs, MIT | Écarté | — | Télémétrie activée par défaut ; inutile (copie manuelle) |

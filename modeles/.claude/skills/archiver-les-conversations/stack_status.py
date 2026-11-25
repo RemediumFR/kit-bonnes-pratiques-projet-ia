@@ -23,7 +23,12 @@ Ce script ne fait que lire. Il dit :
 - pour une PR qui vise `main` sans le contenir (la PR du dessous vient d'être
   fusionnée), la commande pour intégrer `main`, sans conflit quand c'est sûr ;
 - quelles autres branches locales non envoyées partent du même point (la
-  seconde ouverte serait à reposer).
+  seconde ouverte serait à reposer) ;
+- avec `--other-branches`, quelles autres branches locales ayant une PR ouverte
+  sont en retard sur leur copie GitHub (mises à jour par un autre membre), avec
+  leur commande, une ligne par branche, au plus `--limit` (module
+  branch_copies.py). Ces branches ne changent pas le code
+  de sortie : elles ne bloquent pas l'envoi de la branche examinée.
 
 Codes de sortie : 0 rien à faire, 1 branche à mettre à jour ou à compléter, 2
 GitHub ou Git n'a pas permis de vérifier. Rangé ici, et non dans le skill
@@ -36,58 +41,48 @@ de démarrage du module « garde-fous » (`.claude/hooks/stack_guard.py`, s'il e
 installé) le lance aussi au début de chaque session, après un `git fetch`.
 
 Usage, depuis le dépôt (branche ouverte par défaut) :
-    uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/stack_status.py [--branch <branche>]
+    uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/stack_status.py [--branch <branche>] [--other-branches [--limit <n>]]
 """
 
 from __future__ import annotations
 
 import argparse
 import io
-import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from branch_copies import (
+    BranchCopies,
+    CommitGraph,
+    other_branches_lines,
+    own_copy_lines,
+)
 from stack_check import (
     PARALLEL_LABEL,
+    REMOTE,
     OpenPullRequest,
     Repository,
     StackCheckError,
-    archives_missing_from,
     check_commits_present,
-    missing_archives_message,
+    manual_line,
     open_pull_requests,
+    safe_names,
 )
 
 EXIT_OK = 0
 EXIT_RESTACK = 1
 EXIT_ERROR = 2
 
-# Nom du dépôt GitHub sur les postes de l'équipe, et branche principale.
-REMOTE = "origin"
+# Branche principale. Le nom du dépôt GitHub (`REMOTE`), les noms sûrs à
+# afficher dans une commande et la phrase qui la remplace sinon sont dans
+# stack_check.py, commun avec branch_copies.py.
 MAIN_BRANCH = "main"
 
-# Noms admis dans la commande de repose affichée. Elle est faite pour être
-# lancée (par Claude, après accord), et Git accepte `;`, `$` ou `&` dans un nom
-# de branche : un nom piégé y ferait exécuter autre chose (relevé par une
-# revue de sécurité). Pas de guillemets à la place : la commande peut être collée dans
-# Git Bash comme dans PowerShell, qui ne les lisent pas de la même façon.
-SAFE_NAME = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._/-]*")
-
-
-def safe_names(*names: str) -> bool:
-    """Tous ces noms peuvent-ils être affichés dans une commande à lancer ?"""
-    return all(SAFE_NAME.fullmatch(name) for name in names)
-
-
-def manual_line(what: str) -> str:
-    """Phrase qui remplace une commande qu'un nom de branche rend dangereuse."""
-    return (
-        f"{what}, à la main : un nom de branche contient des caractères qu'un "
-        "terminal interpréterait, la commande n'est donc pas affichée "
-        "(docs/guide-git.md, « PR empilées »)."
-    )
+# Nombre d'autres branches à récupérer affichées par défaut (`--limit`) : le
+# hook de démarrage les montre une par ligne, et son rapport est borné.
+DEFAULT_LIMIT = 5
 
 
 def restack_lines(onto: str, upstream: str, branch: str, pushed: bool) -> list[str]:
@@ -160,50 +155,30 @@ class LocalRepository(Repository):
             )
         return branch
 
-    def branch_tips(self) -> tuple[dict[str, str], set[str]]:
-        """Dernier commit de chaque branche locale, et noms des branches qui ont
-        une copie sur GitHub (`origin/<nom>`), en une seule commande."""
+    def branch_tips(self) -> tuple[dict[str, str], dict[str, str]]:
+        """Dernier commit de chaque branche locale, et de chaque copie sur
+        GitHub (`origin/<nom>`, rangée sous `<nom>`), en une seule commande."""
         heads, remotes = "refs/heads/", f"refs/remotes/{REMOTE}/"
         output = self.output(
             "for-each-ref", "--format=%(objectname) %(refname)", heads, remotes
         )
         tips: dict[str, str] = {}
-        pushed: set[str] = set()
-        for line in output.splitlines():
+        copies: dict[str, str] = {}
+        # Découpe sur le seul retour à la ligne, que Git interdit dans un nom
+        # de référence : `splitlines()` couperait aussi sur des séparateurs
+        # Unicode (U+2028…) qu'il accepte, et une copie nommée `main<U+2028>x`
+        # prenait la place de celle de `main` (relevé par une revue de sécurité).
+        for line in output.split("\n"):
             commit, _, ref = line.partition(" ")
             if ref.startswith(heads):
                 tips[ref.removeprefix(heads)] = commit
             elif ref.startswith(remotes):
-                pushed.add(ref.removeprefix(remotes))
-        return tips, pushed
-
-    def history(self, branch: str) -> set[str]:
-        """Tous les commits de la branche locale `branch`."""
-        return set(self.output("rev-list", f"refs/heads/{branch}").splitlines())
+                copies[ref.removeprefix(remotes)] = commit
+        return tips, copies
 
     def distance(self, commit: str, branch: str) -> int:
         """Nombre de commits de `branch` au-dessus de `commit`."""
         return int(self.output("rev-list", "--count", f"{commit}..refs/heads/{branch}"))
-
-    def fork_point(self, remote_ref: str, branch: str) -> str | None:
-        """Ancienne position de `remote_ref` d'où part `branch`, d'après les
-        positions successives notées par `git fetch` (reflog). None si aucune :
-        Git le dit en échouant."""
-        return self.optional_output(
-            "merge-base",
-            "--fork-point",
-            f"refs/remotes/{remote_ref}",
-            f"refs/heads/{branch}",
-        )
-
-    def is_ancestor(self, older: str, newer: str) -> bool:
-        """Le commit `older` est-il contenu dans `newer` ? Deux identifiants de
-        commit : Git répond 0 (oui) ou 1 (non) ; tout autre code est une panne."""
-        result = self.run("merge-base", "--is-ancestor", older, newer)
-        if result.returncode not in (0, 1):
-            detail = (result.stderr.strip().splitlines() or ["(aucun message)"])[0]
-            raise StackCheckError(f"Git a échoué (`git merge-base`) : {detail}")
-        return result.returncode == 0
 
     def commit_with_tree(self, tree_of: str, branch: str) -> str | None:
         """Un commit de `branch` dont le contenu est exactement celui du commit
@@ -303,16 +278,30 @@ class StackStatus:
         main_commit = repo.commit_of(f"refs/remotes/{REMOTE}/{MAIN_BRANCH}")
         if main_commit is not None:
             self.points.append(StartPoint(main_commit, 0, None))
-        # Historique et point de départ de chaque branche examinée, calculés
-        # une seule fois (chaque appel à Git coûte environ 0,1 s sous Windows).
-        self._histories: dict[str, set[str]] = {}
+        # Positions des branches, historique de toutes les branches et point
+        # de départ de chacune, lus une seule fois, au premier besoin : chaque
+        # appel à Git coûte environ 0,17 s sous Windows (lire l'historique
+        # branche par branche prenait 16,5 s avec 96 branches, dans le projet d'origine).
+        self._copies: BranchCopies | None = None
         self._starts: dict[str, StartPoint | None] = {}
+
+    @property
+    def copies(self) -> BranchCopies:
+        """Les branches locales et leurs copies GitHub (dernier commit de
+        chacune), avec l'historique de toutes les branches : deux appels à Git,
+        une seule fois."""
+        if self._copies is None:
+            local, remote = self.repo.branch_tips()
+            graph = CommitGraph.read(self.repo)
+            self._copies = BranchCopies(self.repo, graph, local, remote)
+        return self._copies
 
     def contains(self, branch: str, commit: str) -> bool:
         """La branche locale `branch` contient-elle `commit` ?"""
-        if branch not in self._histories:
-            self._histories[branch] = self.repo.history(branch)
-        return commit in self._histories[branch]
+        tip = self.copies.local_tips.get(branch)
+        if tip is None:
+            raise StackCheckError(f"« {branch} » n'est pas une branche locale.")
+        return self.copies.graph.is_ancestor(commit, tip)
 
     def start_point(self, branch: str) -> StartPoint | None:
         """Le point de départ le plus haut contenu dans `branch` (à hauteur
@@ -338,7 +327,7 @@ class StackStatus:
         point = self.start_point(branch)
         if point is None:
             return []
-        tips, pushed = self.repo.branch_tips()
+        tips, pushed = self.copies.local_tips, self.copies.remote_tips
         return sorted(
             other
             for other, tip in tips.items()
@@ -349,14 +338,16 @@ class StackStatus:
         )
 
     def verdict(self, branch: str) -> tuple[int, list[str]]:
-        """Code de sortie et lignes qui disent où est la branche. Deux règles
-        s'ajoutent à sa position, ici seulement :
+        """Code de sortie et lignes qui disent où est la branche. Une règle
+        s'ajoute à sa position, ici seulement : plusieurs hauts sans
+        l'étiquette `PARALLEL_LABEL` refusent tout envoi, sauf d'une branche
+        posée sur une pile parallèle voulue (envoyer ajouterait à l'anomalie, ou
+        la ferait oublier).
 
-        - plusieurs hauts sans l'étiquette `PARALLEL_LABEL` refusent tout envoi,
-          sauf d'une branche posée sur une pile parallèle voulue : envoyer
-          ajouterait à l'anomalie, ou la ferait oublier ;
-        - une branche bien posée passe aussi le contrôle des archives : son
-          refus se voit ainsi avant l'envoi, pas après l'ouverture.
+        Les archives absentes de la branche ne sont plus contrôlées ici : leur
+        fusion se règle seule (merge_archives.py), et ce contrôle coûtait un
+        appel à Git par PR ouverte (de 15 à 21 s avec 70 PR, dans le projet
+        d'origine).
 
         Avant tout cela, une branche en retard sur sa copie GitHub, ou dont la
         copie a été réécrite, est à récupérer d'abord : sa position, lue sur
@@ -374,86 +365,22 @@ class StackStatus:
             if fork:
                 code = EXIT_RESTACK
                 lines += fork
-        if code == EXIT_OK:
-            missing = archives_missing_from(
-                self.repo, self.stack.pulls, f"refs/heads/{branch}"
-            )
-            if missing:
-                code = EXIT_RESTACK
-                lines.append(
-                    f"{missing_archives_message(missing)} L'archive serait refusée "
-                    "après l'ouverture : poser la branche sur une branche qui les "
-                    "contient."
-                )
         return code, lines
 
     def own_copy_lines(self, branch: str) -> list[str]:
         """Lignes à afficher si la branche locale n'est pas à jour de sa propre
-        copie GitHub (`origin/<branche>`), vide sinon. Trois cas :
+        copie GitHub (`origin/<branche>`), vide sinon : en retard, divergente,
+        ou copie réécrite (voir branch_copies.CopyState)."""
+        stale = self.copies.stale_copy(branch)
+        return own_copy_lines(stale) if stale is not None else []
 
-        - en retard : un autre poste a envoyé des commits, la branche locale
-          n'a rien de plus ; une fusion « fast-forward » suffit ;
-        - divergente, copie seulement allongée : des commits de chaque côté ;
-          une fusion les réunit, sans doublon ;
-        - copie réécrite (repose puis envoi forcé, ailleurs) : l'ancienne
-          position notée par `git fetch` n'est plus dans la copie. Jamais `git
-          pull`, qui mêlerait l'ancien et le nouvel historique (commits en
-          double) : on ne rejoue que les commits locaux pas encore envoyés."""
-        local = self.repo.commit_of(f"refs/heads/{branch}")
-        remote = self.repo.commit_of(f"refs/remotes/{REMOTE}/{branch}")
-        if local is None or remote is None or remote == local:
-            return []
-        if self.repo.is_ancestor(remote, local):
-            return []
-        copy = f"{REMOTE}/{branch}"
-        if self.repo.is_ancestor(local, remote):
-            lines = [
-                (
-                    f"Branche {branch} : en retard sur sa copie GitHub (commits "
-                    "envoyés depuis un autre poste). La mettre à jour avant tout "
-                    "travail :"
-                )
-            ]
-            commands = [f"  git switch {branch}", f"  git merge --ff-only {copy}"]
-            return lines + (
-                commands if safe_names(branch) else [manual_line("Mise à jour")]
-            )
-        old = self.repo.fork_point(copy, branch)
-        if old is not None and self.repo.is_ancestor(old, remote):
-            lines = [
-                (
-                    f"Branche {branch} : des commits envoyés depuis un autre poste et "
-                    "des commits locaux pas encore envoyés. Les réunir par une "
-                    "fusion, puis relancer les tests :"
-                )
-            ]
-            commands = [f"  git switch {branch}", f"  git merge --no-edit {copy}"]
-            return lines + (commands if safe_names(branch) else [manual_line("Fusion")])
-        lines = [
-            (
-                f"Branche {branch} : sa copie GitHub a été réécrite (repose et envoi "
-                "forcé) depuis la dernière récupération. Jamais `git pull` (commits "
-                "en double)."
-            )
-        ]
-        if not safe_names(branch):
-            return lines + [manual_line("Récupération")]
-        if old is None:
-            return lines + [
-                (
-                    "Ancienne position introuvable sur ce poste : comparer à la main "
-                    f"`git log --oneline {copy}..{branch}` et rapporter les commits "
-                    "non envoyés un par un (`git cherry-pick`), sur une branche "
-                    f"partie de {copy}."
-                )
-            ]
-        return lines + [
-            (
-                "Rejouer seulement les commits locaux non envoyés sur la nouvelle "
-                "version :"
-            ),
-            f"  git rebase --onto {copy} {old} {branch}",
-        ]
+    def other_branch_lines(self, branch: str, limit: int | None) -> list[str]:
+        """Section des autres branches locales ayant une PR ouverte et en retard
+        sur leur copie GitHub (`branch` exclue : son verdict le dit déjà), au
+        plus `limit` (toutes si None). Vide s'il n'y en a aucune."""
+        names = {pull.branch for pull in self.stack.pulls} - {branch}
+        stales, hidden = self.copies.stale_copies(names, limit)
+        return other_branches_lines(stales, hidden)
 
     def main_merge_lines(self, branch: str) -> list[str]:
         """Pour une PR qui vise `main` sans contenir `origin/main` (souvent :
@@ -610,7 +537,7 @@ class StackStatus:
 
     def pushed(self, branch: str) -> bool:
         """La branche a-t-elle une copie sur GitHub (`origin/<branche>`) ?"""
-        return self.repo.commit_of(f"refs/remotes/{REMOTE}/{branch}") is not None
+        return branch in self.copies.remote_tips
 
     def _top_line(self, top: OpenPullRequest, start: str) -> str:
         """Phrase d'une branche qui est, ou est posée sur, le haut `top`
@@ -630,7 +557,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--branch", help="branche locale à vérifier (par défaut : la branche ouverte)"
     )
+    parser.add_argument(
+        "--other-branches",
+        action="store_true",
+        help=(
+            "lister aussi les autres branches locales ayant une PR ouverte, en "
+            "retard sur leur copie GitHub, avec leur commande"
+        ),
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=DEFAULT_LIMIT,
+        help=(
+            "nombre maximal d'autres branches listées (0 : toutes ; "
+            f"par défaut {DEFAULT_LIMIT})"
+        ),
+    )
     args = parser.parse_args(argv)
+    if args.limit < 0:
+        parser.error("--limit doit être positif ou nul.")
     start = Path.cwd()
     try:
         repo = LocalRepository(start)
@@ -643,6 +589,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         code, lines = status.verdict(branch)
         point = status.start_point(branch)
         neighbours = status.unpushed_neighbours(branch)
+        others = (
+            status.other_branch_lines(branch, args.limit or None)
+            if args.other_branches
+            else []
+        )
     except StackCheckError as error:
         print(error, file=sys.stderr)
         return EXIT_ERROR
@@ -664,6 +615,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"Autres branches locales non envoyées au même point{where} : "
         + (", ".join(neighbours) if neighbours else "aucune")
     )
+    for line in others:
+        print(line)
     return code
 
 
@@ -675,7 +628,7 @@ if __name__ == "__main__":
             stream.reconfigure(encoding="utf-8")
     try:
         code = main()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         # Une panne imprévue n'est pas un verdict : sans cela, Python sortirait
         # avec 1, comme « à reposer » (le hook stack_guard.py s'appuie sur ces
         # codes). Toute exception devient le code 2, avec sa dernière ligne.

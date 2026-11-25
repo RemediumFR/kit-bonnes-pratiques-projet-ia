@@ -330,6 +330,18 @@ d'origine :
 | Page d'accueil, équipe de plus de deux membres : l'auteur d'une PR retire les lignes des autres membres qu'il a lues, alors qu'un troisième membre ne les a peut-être pas encore lues | la source, à deux membres, ne rencontre pas le cas ; le kit garde sa règle et le signale dans les hypothèses du `README.md`. Piste : ne retirer une ligne qu'une fois lue par tous les autres membres |
 | Modèle de réponse : `CLAUDE.md` dit encore « si la réponse attend au moins une réponse », alors que le guide-prompting dit « dans chaque réponse », sans exception | même écart dans la source ; cohérent sur le fond (la question de la suite est toujours posée), mais un débutant peut y lire une dispense. Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
 
+Repéré en écrivant le lot 5B (25/11/2026), à trancher ou à écrire d'abord dans le
+projet d'origine :
+
+| Point | État au 25/11/2026 |
+|---|---|
+| Réglage GitHub « Automatically delete head branches » : c'est la suppression de la branche fusionnée qui fait viser `main` à la PR empilée suivante | actif dans le dépôt de la source (vérifié par `gh api`, `delete_branch_on_merge=true`), mais absent de son guide Git ; décrit dans le guide Git du kit (« 8. Fusionner », « Après chaque fusion »). À écrire dans le guide Git de la source |
+| Guide Git, « Remettre en une seule ligne une pile à deux hauts » : dit encore que l'archive d'une branche posée sur un seul haut « serait refusée », et, en cas de conflit sur les jetons ou les conversations, « relancer le comptage ou l'export » | la rubrique « Conflits » de la source dit désormais « pilote de fusion, jamais de résolution à la main ». Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
+| Case d'exemple « Reporté — archive : refusée par stack_check.py » (`preparer-la-pr`, section 6) | le refus vient désormais de `merge_archives.check_archive_target`, plus de `stack_check.py` ; la source garde ce nom (et son hook le cite aussi). Le kit garde le nom de la source |
+| « Relancer le comptage » en cas de conflit sur un comptage, « pilote non réglé » (skill `archiver-les-conversations`, section 5, « Branches empilées ») et « relancer le comptage ou l'export » (`travailler-en-mode-booste`) | contredisent la section 2 du même skill (pilote non réglé : `git merge --abort`, le régler, relancer la fusion). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
+| « À l'ouverture de chaque PR » pour l'archive et le comptage (`CLAUDE.md`, skill d'archivage section 5, `preparer-la-pr` section 4, `docs/outils.md`) | la source archive et compte désormais à chaque publication d'une PR (skill d'archivage, section 1). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
+| Faux positif connu `\n@pytest.mark.parametrize` : la règle dit « liste inchangée », mais la source a ajouté la valeur à `valeurs-ignorees.txt` quelques minutes après | valeur générique (tout projet qui archive du code pytest la rencontre) ; le kit garde la règle et sa liste vide (tri : valeurs N). À trancher d'abord dans la source |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -947,6 +959,123 @@ au `08c8731`. Corrigés :
 Résultats dans la description de la PR : recherche des noms du projet d'origine,
 gitleaks, ruff, mypy strict, tests des hooks (dont le nouveau test, et son essai
 qui échoue), repères recomptés, relecture indépendante.
+
+### Lot 5B : PR empilées, conversations et jetons (25/11/2026)
+
+État lu : le commit `08c8731` du projet d'origine, toujours le haut de sa pile au
+moment d'écrire (après `git fetch`, sa PR #150), lu par `git show` et
+`git diff 41e5cc5 08c8731`, sans changer de branche dans sa copie de travail. Écrit
+sur `maj/lot-5b-pile-et-jetons`, posée sur le lot 5A (`f41ad9d`). Le code des scripts
+est repris par report du diff de la source (fusion à trois versions : le kit, la
+source au `41e5cc5`, la source au `08c8731`), puis généralisé (dates, prénoms,
+numéros de PR de la source retirés ; noms propres au projet en repères). Comparé
+ensuite fichier par fichier à la source : il n'en diffère que par ces noms, et par
+les généralisations déjà faites aux lots précédents. Repères : 127 lignes dans
+57 fichiers (123 dans 54 avant ce lot).
+
+| Ligne de la section 12 | Ce qui a été fait |
+|---|---|
+| Autres branches de PR à récupérer | `branch_copies.py` (nouveau), `stack_status.py` (`--other-branches`, `--limit`, 5 par défaut), tests ; `docs/guide-git.md`, « Récupérer les branches mises à jour par un autre membre » et présentation du contrôle ; `completer-une-pr-empilee`, section 5 ; catalogue. L'affichage au démarrage par le hook arrive au lot 5C (`stack_guard.py`). Point « recomparer la #131 » du lot 4B : clos |
+| `stack_check.py` allégé (R ; refus « archives absentes » et ses tests : R−) | `stack_check.py` ne garde que la lecture des PR et du dépôt, avec `safe_names`, `manual_line` et `fork_point` ; le refus et ses 11 fonctions de test (12 cas) retirés, `ARCHIVE_PATHS` aussi |
+| Archive et comptage sur la branche de la PR publiée (R ; « un seul export par PR » et « archive sur le haut » : R−) | skill `archiver-les-conversations`, sections 1, 2 et 5 ; `preparer-la-pr`, section 6 ; `completer-une-pr-empilee`, sections 3 et 5 ; `docs/guide-git.md` (« Partir du haut de la pile ») ; `docs/outils.md`, « Branche d'archivage et moment » (contexte, cause, décision, écarté, conséquences, mesure) ; catalogue |
+| Pilote de fusion (R ; « relancer le comptage ou l'export » en cas de conflit : R−) | `merge_archives.py` (nouveau, nom du pilote en repère : `projet-archives`), `usage_files.merge_usage`, `count_tokens.py`, tests ; bloc de `.gitattributes` (repère) ; skill, section 2 (réglage une fois par poste, contrôle avant écriture, trois causes de conflit) ; `docs/guide-git.md`, « Conflits » ; `completer-une-pr-empilee`, étape 4.3. La relance reste là où la source la garde : cas des mots masqués d'un seul côté (skill, section 2), et deux textes restés anciens, identiques à la source (skill, section 5, « Branches empilées » ; `travailler-en-mode-booste`, lot 5C), inscrits en section 8 |
+| Export à nom stable, sans effacement (R ; effacement : R−) | `export_conversations.py`, tests ; skill, sections 2 et 3 |
+| Masquage sous forme « nom de fichier » | `redaction.py`, test ; skill, section 3 |
+| Faux positif connu (R ; valeurs : N) | skill, section 3 ; `valeurs-ignorees.txt` inchangé (en-tête seul) |
+| Mesure des lectures | `measure_reads.py` (nouveau, 880 lignes : au-delà des 800 du découpage, laissé tel quel comme dans la source, qui a prévu le découpage), tests ; skill, section 5, et sa description (« ou pour mesurer les lectures de Claude », laissé par le lot 5A) |
+| Méthode de l'audit | `docs/consommation-ia/modele-audit.md`, rubrique « Ce que Claude lit, et à quel moment » (structure seule ; mesures et conclusions de la source : N) ; ligne `docs/consommation-ia/` de l'index recomparée et alignée sur celle de la source (laissée par le lot 5A), avec en plus le modèle d'audit et « ce que Claude lit » |
+| `completer-une-pr-empilee` | archive et jetons sur la PR complétée (deux commits), trois causes de conflit, rien à refaire en haut de la pile |
+| Cases « Archivé — sur la PR #N », « Jetons — comptés sur la PR #N » | `preparer-la-pr`, section 6 (exemples avec un numéro fictif, `#42`), `completer-une-pr-empilee`, skill d'archivage, section 2 ; catalogue. Leur acceptation par le garde-fou des envois arrive au lot 5C (voir « Décisions prises seul ») |
+
+Hors du tri, décidé pendant la mise à jour 5 (25/11/2026) : le réglage GitHub
+« Automatically delete head branches ». Désactivé sur le dépôt du kit, il a fait
+fusionner deux PR du kit dans leur base au lieu de `main` ; il est actif dans le
+dépôt de la source (vérifié par `gh api`, `delete_branch_on_merge=true`), sans
+être écrit dans son guide Git. Fait : `docs/guide-git.md`, « 8. Fusionner »
+(étape 4, avec repère : activer le réglage) et « Après chaque fusion » ;
+catalogue ; `README.md` du kit ; section 8 (« à écrire dans le guide Git de la
+source »).
+
+Autres fichiers touchés : `README.md` du kit (statut, lignes des modules
+« conversations et jetons » et « PR empilées », modules liés, étape 11 de
+l'installation, tableau et compte des repères) ; `.github/workflows/ci-skills.yml`
+(Faker) ; `stack_status.py` (`# noqa: BLE001` de la source remis).
+
+#### Décisions prises seul
+
+L'utilisateur a autorisé ce lot à aller jusqu'au bout sans attendre ses réponses :
+chaque question a été tranchée par l'option la plus prudente et la plus fidèle à la
+source.
+
+| Question | Décision et résolution appliquée |
+|---|---|
+| Les nouveaux tests de la source utilisent Faker (noms fictifs), fourni par l'environnement du backend ; ceux du kit tournent sans projet | Faker figé à la version de la source (`faker==40.43.0`) dans les deux commandes du skill (section 6) et dans `ci-skills.yml`, comme pytest et mypy (repère de version mis à jour). Écarté : remplacer Faker par un nom écrit en dur, qui aurait fait différer le code des tests de la source. Les scripts eux-mêmes restent en bibliothèque standard |
+| Pièces du lot 5C que la source cite (liste des autres branches au démarrage et avertissement du pilote non réglé par `stack_guard.py` ; cases « Archivé — sur la PR #N » acceptées par `pr_followup.py` ; cases d'un bloc de code ignorées ; test qui lit les cases montrées par les skills ; preuve d'archive cherchée hors des commits de fusion) | jamais présentées comme livrées dans les documents : les règles sont écrites sans elles (la consigne « commit séparé après une fusion » est gardée, sans sa raison tirée du hook ; la rubrique « étape faite sur une autre PR » de « Suite de l'ouverture d'une PR » de `docs/outils.md` attend le lot 5C). Les cases « Archivé — sur la PR #N », demandées par ce lot, sont écrites dans les skills : le garde-fou du kit ne les accepte qu'à partir du lot 5C, les deux PR se fusionnent donc ensemble. Seuls trois commentaires du code, recopiés de la source (`branch_copies.py`, `stack_status.py`), citent déjà le hook de démarrage : vrais une fois le lot 5C fusionné |
+| Numéro des cases d'exemple | `#42` plutôt que `#N` : le hook de la source exige un numéro, et le test du lot 5C lira ces exemples |
+| Nom du pilote de fusion (préfixé du nom du projet d'origine dans la source) | `projet-archives`, avec repère, comme `projet-mots-a-masquer.txt` ; le même nom est à reprendre dans `stack_guard.py` au lot 5C |
+| Transition de la source (PR plus anciennes que sa PR #140, qui a ajouté le pilote) | rendue en « branche plus ancienne que la PR qui a déclaré le pilote » (projet qui passe au pilote en cours de route) ; message de refus de `merge_archives.py` généralisé (« ajouté après le départ de cette branche », « Archiver sur une branche qui le déclare »), et l'assertion de son test (« #140 ») remplacée par ce texte. L'histoire propre à la source (PR laissées sous d'autres, cascade à part) n'est pas reprise |
+| Noms propres dans le code et les tests | prénoms remplacés par « Camille » ou « un membre » ; titres de test « PR #140 : … » rendus en « PR #42 : … » ; graine Faker (140) gardée telle quelle ; `measure_reads.py` : dossier du second service de la source remplacé par un repère (`_backend`), document des points à valider au nom du kit, chemin d'exemple d'un poste rendu en `C:/Users/Prénom Nom/…` |
+| `# noqa: BLE001` retiré au lot 4B de `stack_status.py`, présent dans la source | remis : ruff 0.17.0 avec la configuration du kit signale BLE001 sans lui (déjà vrai au `f41ad9d`). Les hooks ont la même alerte (5 lignes) : laissée au lot 5C, qui reprend les hooks |
+| `ARCHIVE_PATHS`, gardé par la fusion à trois versions alors que la source l'a retiré | retiré, comme dans la source (plus aucun usage) |
+| Textes de la source restés anciens (guide Git, « Remettre en une seule ligne » ; case d'exemple « refusée par stack_check.py » ; « relancer le comptage » du skill, section 5 ; « à l'ouverture de chaque PR » de `docs/outils.md` (« Dans le dépôt »), du skill (section 5), de `preparer-la-pr` (section 4) et de `modeles/CLAUDE.md` (« Documentation du projet », « Procédures ») ; « liste inchangée » du faux positif connu) | laissés identiques à la source ; inscrits en section 8. Le catalogue, propre au kit, dit « à chaque publication d'une PR » |
+| Commande d'usage de `stack_status.py` (`uv run --project backend` dans la source) | préfixe du kit gardé (`--no-project --python 3.12`, module indépendant du backend), options nouvelles ajoutées |
+| Réglage « Automatically delete head branches », actif dans la source mais absent de son guide Git | décrit dans `docs/guide-git.md` comme un réglage de la source, avec un repère (activer une fois, droits d'administration) ; ligne « à écrire dans le guide Git de la source » en section 8 |
+
+#### Laissé au lot 5C
+
+- `stack_guard.py` : liste des autres branches au démarrage (avec
+  `OTHER_BRANCHES_HEADER` et `FULL_LIST_COMMAND` recopiés de `branch_copies.py`),
+  avertissement du pilote de fusion non réglé (nom `projet-archives`) ; puis leur
+  mention dans `completer-une-pr-empilee` (section 5), `docs/guide-git.md`
+  (« Récupérer les branches mises à jour ») et le skill d'archivage (section 2).
+- `pr_followup.py` : cases « Archivé — sur la PR #N » et « Jetons — comptés sur la
+  PR #N », cases d'un bloc de code ignorées, preuve cherchée hors des commits de
+  fusion ; rubrique correspondante de `docs/outils.md` (« Suite de l'ouverture d'une
+  PR ») et phrase « un test du hook vérifie que chaque case montrée par un skill
+  est acceptée » de `preparer-la-pr`.
+- `# noqa: BLE001` des cinq hooks qui l'ont dans la source : sans eux, ruff
+  signale cinq alertes dans `.claude/hooks/` (déjà le cas au `f41ad9d`).
+- `travailler-en-mode-booste` : « relancer le comptage ou l'export » en cas de
+  conflit, resté ancien dans la source (section 8).
+- Trois commentaires recopiés de la source (`branch_copies.py`, `stack_status.py`)
+  qui citent le hook de démarrage : vrais une fois le lot 5C fusionné.
+
+#### Relecture indépendante
+
+Un sous-agent (effort élevé, lecture seule) a relu tout le diff contre la source
+au `08c8731`, dont le code des 22 fichiers Python comparé sans commentaires : il ne
+diffère que par les noms généralisés, aucun test n'est retiré ni affaibli.
+Corrigés :
+
+- le nom du projet d'origine, resté dans une ligne de cette entrée ;
+- une décision citée par un code interne à la conversation d'orchestration,
+  jamais défini dans le kit : décrite en toutes lettres, hors du tableau du tri ;
+- phrase inexacte sur « relancer le comptage ou l'export » : les deux textes
+  restés anciens dans la source sont nommés, et inscrits en section 8 avec les
+  autres textes anciens (« à l'ouverture de chaque PR », faux positif « liste
+  inchangée ») ;
+- `completer-une-pr-empilee` laissait croire à une alerte automatique des autres
+  membres : « ils peuvent aussi le vérifier eux-mêmes » ; le guide Git dit de
+  lancer la liste après un `git fetch` ;
+- Faker ajouté à `docs/outils.md` (intégration continue, tableau des outils) ;
+- catalogue : comptage « à chaque publication d'une PR », comme l'archive ;
+- index : « coût par PR » remis ;
+- message de refus de `merge_archives.py` moins affirmatif (« branche sans doute
+  partie avant son ajout ») ;
+- commentaires recopiés de la source qui citent déjà le hook de démarrage : dits
+  dans « Décisions prises seul » et « Laissé au lot 5C » ;
+- formulations et mise en forme (guide Git, skill d'archivage, docstrings des
+  tests, modèle d'audit, « posée sur le lot 5A »).
+
+Gardé tel quel : les alertes ruff BLE001 des hooks (lot 5C, qui reprend les hooks ;
+déjà présentes avant ce lot), dites dans la description de la PR.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff et mypy strict sur les scripts, tests des scripts du skill et des
+hooks, repères recomptés, comparaison du code avec la source, relecture
+indépendante.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
