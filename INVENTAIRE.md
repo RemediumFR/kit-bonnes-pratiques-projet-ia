@@ -3,9 +3,10 @@
 Ce document dit d'où vient chaque partie du kit, ce qui doit y entrer, ce qui n'y
 entre pas et pourquoi. Il sert de feuille de route à la mise à jour en trois lots,
 puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que le
-projet d'origine a appris après le 17/11/2026, a sa propre section (11).
+projet d'origine a appris après le 17/11/2026, a sa propre section (11) ; la mise
+à jour 5, qui absorbe son lot 4C jamais écrit, aussi (12).
 
-Dernière mise à jour : 21/11/2026.
+Dernière mise à jour : 25/11/2026.
 
 ## 1. Source
 
@@ -304,6 +305,22 @@ d'origine, `CLAUDE.md` du kit) ; à essayer d'abord dans le projet d'origine :
 | Seconde branche partie du même point : par une repose tant qu'elle n'est pas envoyée, par une fusion ensuite | la source dit encore « à reposer », alors que sa règle « une branche envoyée ne se réécrit plus » demande une fusion une fois envoyée : à corriger dans la source |
 | Passage d'une PR réservée en « prête à relire » : la description complète reprend les cases de la réservation | absent de la source (`gh pr edit --body-file` remplace pourtant ces cases) ; retiré du kit |
 | CI indisponible : règle de fusion avec preuve écrite | provisoire et à valider dans la source ; le kit la marque provisoire aussi |
+
+Pratiques triées « reprises » au lot 4C (section 11) qui ne sont, dans la source,
+que des cases non cochées de ses listes de contrôle : passées ici le 25/11/2026
+(section 12, décision 3). Elles entrent dans le kit une fois faites dans la source.
+
+| Point | État au 25/11/2026 |
+|---|---|
+| Adresses IPv6 regroupées par bloc /64 (limites de connexion) | case non cochée dans la source |
+| RLS vérifiée sur toutes les tables par un test qui les énumère (catalogue de PostgreSQL) | case non cochée ; la source a un test sur une liste de tables écrite à la main, qu'elle veut remplacer |
+| Clés étrangères composées (`id`, identifiant d'entreprise) | case non cochée |
+| Démarrage refusé si le compte de la base est trop puissant | case non cochée ; la source le vérifie par un test, pas au démarrage |
+| Règles Semgrep figées | case non cochée ; seule la version de l'outil est figée |
+| Numéros fictifs dans les plages réservées | case non cochée |
+| Même réponse à la création d'un compte, que l'email existe ou non | case non cochée |
+| Durée de validité du mot de passe provisoire | case non cochée |
+| Limite de débit et compte de base limité pour chaque service | cases non cochées |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -878,6 +895,8 @@ fond avec la source (section 9, scénario 7).
    PR empilées), 4B (garde-fous, mode boosté, conversations et jetons), 4C (backend,
    pont, interface, sécurité, données personnelles, veille). Chaque PR est vérifiée
    « … into main » avant sa fusion (section 10, « Rattrapage de `main` »).
+   *25/11/2026 : le lot 4C n'a pas été écrit ; la mise à jour 5 l'absorbe et le
+   retrie sur un état plus récent de la source (section 12).*
 
 ### Tri
 
@@ -1073,3 +1092,189 @@ lot 3D.
   changé sans types régénérés, version de Node du poste.
 - Le point « À vérifier à la repose sur le lot 3C » du lot 3D (section 10) : clos
   au lot 4A.
+
+## 12. Mise à jour 5 (25/11/2026)
+
+### Source
+
+| | |
+|---|---|
+| État lu par la mise à jour 4 | commit `41e5cc5` du projet d'origine (sa PR #125) |
+| État lu pour la mise à jour 5 | commit `08c8731` (haut de sa pile, sa PR #150), figé pour tout le tri |
+| Ce qui a changé | 433 commits (230 hors fusions) ; 75 fichiers de pratiques (`.claude/`, `CLAUDE.md`, `README.md`, `.gitattributes`, `.pre-commit-config.yaml`, `docs/` hors archives et fichiers de jetons), plus le code d'application qui porte des pratiques (tests, composants communs de l'interface, fausse API des tests d'écran) |
+| PR qui apportent ces changements | ses #108, #114 à #117, #128, #129, #131 (sous la #125 dans sa pile, complétées depuis) et #132 à #150 ; ses #122 et #135, en préparation, n'apportent rien |
+| État de ces PR | **aucune n'est fusionnée** : toutes les PR de la source de la #66 à la #150 sont ouvertes (`gh pr list`, 25/11/2026), comme pour la mise à jour 4 |
+| Lecture | par `git diff 41e5cc5 08c8731` et `git show 08c8731:…`, sans changer de branche dans la source ; six lectures confiées à l'agent `lecteur` (hooks ; scripts d'archivage ; skills et règles ; documents de méthode ; documents du projet ; lignes du lot 4C revérifiées), une ligne par pratique, sans avis ; chaque fichier rattaché à ses PR par script (commits de `41e5cc5..08c8731` attribués à la PR qui les apporte) ; tri et contrôles ponctuels faits par la conversation principale |
+
+Le lot 4C (section 11), jamais écrit, est absorbé ici et retrié sur `08c8731`.
+
+### Décisions du 25/11/2026
+
+1. Le tri ci-dessous est validé tel quel, retraits (R−) compris, avec la ligne du
+   lot 4C sur les listes corrigée.
+2. Écriture en cinq lots, dans cet ordre, chacun dans sa conversation et sa PR :
+   5A, 5B, 5C, 5D, 5E (« Découpage en lots d'écriture »).
+3. Les pratiques du lot 4C qui ne sont que des cases non cochées dans la source
+   passent en section 8.
+4. Le kit s'écrit à partir des PR ouvertes de la source, comme à la mise à jour 4 ;
+   chaque lot recompare ses fichiers avec le haut de la pile de la source au moment
+   de l'écrire.
+5. L'inventaire est commité seul, avant le premier lot.
+
+### Tri
+
+Codes : **R** repris, généralisé (noms neutres avec repère `<à adapter>`) ;
+**N** non repris, avec la raison ; **R−** retrait : la source a retiré ou déplacé
+une règle que le kit contient encore (à retirer du kit, sinon il la garderait
+seul) ; **8** attend le projet d'origine (section 8) ; **=** déjà dans le kit,
+inchangé. Toutes les PR citées sont des PR de la source, **ouvertes** ; « ≤ #125 » :
+une PR de la pile sous sa #125, non attribuée une à une.
+
+#### Lot 5A : tronc commun
+
+| Pratique | Source | PR | Code |
+|---|---|---|---|
+| Index des documents : un seul tableau (contenu, quand lire, quand mettre à jour), importé par `CLAUDE.md` ; le plan et les décisions ne gardent que le projet, les modules et la feuille de route | `docs/index-des-documents.md` (nouveau), `CLAUDE.md`, `README.md`, `docs/plan-et-decisions.md` | #139 | R |
+| Tableau « Documents du projet » de `plan-et-decisions.md`, et les renvois vers lui | `docs/plan-et-decisions.md`, skills `preparer-la-pr`, `revue-des-ressources` | #139 | R− (remplacé par l'index) |
+| Descriptions des skills centrées sur l'usage (« À suivre quand… »), sans le nom du projet ; un test vérifie qu'elles disent quand s'en servir | en-têtes des 17 `SKILL.md`, `.claude/hooks/tests/test_skill_descriptions.py` | #139 | R |
+| Questions ouvertes et points à valider : recherche ciblée par mots-clés au lieu de « toujours lire », recherche citée dans le plan | `preparer-une-modification`, section 1 | #139 | R ; « Toujours lire » : R− |
+| Modèle de réponse dans chaque réponse, sans exception (la question de la suite peut proposer de clore) ; message d'attente : travail pas encore revenu, lancé à ce tour ou au précédent | `docs/guide-prompting.md` | #145, #148 | R ; dispense « réponse sans aucune question » : R− |
+| Remote Control d'une session lancée : actif seulement à la fin de son premier tour, réactivé à la première note | `docs/guide-prompting.md`, `travailler-en-mode-booste` | #148 | R |
+| Erreur constatée : session lancée qui rend la main sans rapport | `docs/guide-prompting.md`, « Erreurs de Claude constatées » | #149 | R |
+| Page d'accueil : une ligne par PR (environ 40 mots), quel que soit l'auteur ; lignes déjà lues par l'auteur retirées dans le même commit ; au-delà de 1 000 mots, regroupement des plus anciennes, les 5 dernières entières ; mode d'emploi en tête | `docs/bienvenue.md`, `CLAUDE.md`, `preparer-la-pr` sections 4 et 6 | #137 | R ; règle « deux ajouts » : R− |
+| `corriger-un-bug` couvre aussi un problème d'outil, de poste ou de CI qui résiste | description du skill | #139 | R |
+| CI : panne réseau d'un téléchargement (npm, Go) : relancer seulement le travail en échec (`gh run rerun --failed`) | `docs/outils.md`, « Limites connues de la CI » | #146 | R |
+| Durée des tests, piste `force_login` appliquée | `docs/outils.md`, « Durée des tests » | #108 | = ; mesures : N (propres) |
+| Relecture : un membre relit et fusionne ses propres PR, son avis fait foi | `CLAUDE.md`, `docs/guide-git.md`, `docs/plan-et-decisions.md` | #147 | N : organisation propre à l'équipe d'origine ; le kit garde « qui relit quoi » à remplir |
+
+#### Lot 5B : PR empilées, conversations et jetons
+
+| Pratique | Source | PR | Code |
+|---|---|---|---|
+| Autres branches de PR à récupérer : listées au démarrage (5 au plus, `--limit 0` pour tout), avec une commande sûre, rien récupéré sans accord ; historique des branches lu en un seul appel à Git | `branch_copies.py` (nouveau), `stack_status.py` (`--other-branches`, `--limit`), tests ; `docs/guide-git.md`, « Récupérer les branches mises à jour » ; `completer-une-pr-empilee` | #131, #140 | R (point « recomparer la #131 » du lot 4B, clos ici) |
+| `stack_check.py` allégé : le contrôle avant écriture part dans le pilote ; aides communes (`safe_names`, `fork_point`) | `stack_check.py`, `stack_status.py`, tests | #131, #140 | R ; refus « archives absentes d'une autre PR ouverte » (appel à GitHub) et ses 12 tests : R− |
+| Archive et comptage sur la branche de la PR publiée, à chaque publication, même au milieu de la pile ; la cascade les porte vers le haut | skill `archiver-les-conversations`, sections 1, 2 et 5 ; `preparer-la-pr`, section 6 ; `completer-une-pr-empilee` ; `docs/guide-git.md` ; `docs/outils.md` | #140 | R ; « un seul export par PR, après l'ouverture » et « archive sur la PR du haut » : R− |
+| Pilote de fusion des archives et des comptages : version la plus complète (dernier message le plus tardif, puis la plus longue ; conflit laissé à Git si les mots masqués diffèrent ; par conversation, le côté qui a le plus de jetons) ; réglé une fois par poste, après accord ; branche ou poste sans pilote : écriture refusée ; jamais de résolution à la main | `merge_archives.py` (nouveau), `.gitattributes`, `usage_files.merge_usage`, `count_tokens.py`, tests ; skill, section 2 ; `docs/guide-git.md`, « Conflits » | #140 | R (nom du pilote : repère) ; « relancer le comptage ou l'export » en cas de conflit : R− |
+| Export : nom de fichier stable `<date>_<identifiant>.md`, titre en première ligne, ancien nom gardé ; plus rien d'effacé (fichiers « Non réécrit » nommés au bilan, retirés après accord) ; ancien nom qui contient un mot masqué : refus sans rien écrire | `export_conversations.py`, tests ; skill, sections 2 et 3 | #140 | R ; effacement des anciens fichiers : R− |
+| Masquage : chaque mot cherché aussi sous sa forme « nom de fichier » (minuscules, sans accent, tirets) | `redaction.py`, test | #140 | R |
+| Faux positif connu de la recherche de données personnelles : signalé dans la PR, liste inchangée | skill, section 3 ; `valeurs-ignorees.txt` (2 lignes) | #143, #147 | R pour la règle ; valeurs : N (propres aux conversations d'origine) |
+| Mesure des lectures de Claude : lectures, contexte de départ, skill attendu ouvert ou non, sans aucun contenu affiché | `measure_reads.py` (878 lignes), tests ; skill, section 5 | #139 | R ; limite connue : découpage prévu dans la source |
+| Audit des jetons : méthode (ce qui est chargé avant la première réponse ; lectures en cours de route ; skill attendu ouvert ; consigne « toujours lire » ; pistes et suite donnée ; refaire la mesure) | `docs/consommation-ia/audit-2026-11-21.md` | #139 | R dans `docs/consommation-ia/modele-audit.md` (structure) ; mesures et conclusions : N |
+| `completer-une-pr-empilee` : archive et jetons sur la PR complétée (deux commits) ; trois causes de conflit et la conduite à tenir | skill | #140, #150 | R |
+| Étape faite sur une autre PR : case cochée qui la nomme (« Archivé — sur la PR #N », « Jetons — comptés sur la PR #N ») au lieu d'une case « Reporté » ; cases écrites hors bloc de code et commentaire | `preparer-la-pr`, section 6 ; `docs/outils.md` | #150 | R (PR la plus récente : recomparer avant d'écrire) |
+
+#### Lot 5C : garde-fous de Claude Code et mode boosté
+
+| Pratique | Source | PR | Code |
+|---|---|---|---|
+| Nouveautés de la page d'accueil au démarrage : une notice par jour ou par nouvelle PR d'un autre membre, ses propres PR jamais montrées, lecture notée par une commande ; état sur le poste seulement ; limite de mots contrôlée au commit (`pre-commit`) | `welcome.py` (nouveau), `stack_guard.py`, `.pre-commit-config.yaml`, `CLAUDE.md`, `accueillir-un-membre`, `docs/outils.md`, tests | #137 | R (« l'autre membre » devient « les autres membres » ; dossier d'état : repère) ; le contrôle au commit peut servir sans le module |
+| Dossier du projet au démarrage : avertit quand la session prend hooks et skills dans une autre copie du dépôt dont `.claude/` diffère ; silence sinon ; ne bloque jamais | `project_guard.py` (nouveau), `settings.json`, `docs/outils.md`, tests | #146 | R |
+| Rappel du skill attendu après une modification (tests : `ecrire-des-tests` ; modèles et migrations : `modeliser-les-donnees` ; autre code : `preparer-une-modification`), une fois par skill et par conversation, pas si le skill a été ouvert | `skill_reminder.py` (nouveau), `settings.json`, `docs/outils.md`, tests | #139 | R (dossiers surveillés : repère, liés au module backend) |
+| Fin de tour d'une session lancée refusée une fois sans rapport envoyé (`SendMessage` « Rapport de la PR … ») ; attente reconnue pour un travail lancé au tour précédent | `turn_guard.py`, `docs/outils.md`, tests | #145, #149 | R |
+| Suite de l'ouverture d'une PR jugée sur le commit envoyé (commit introuvable : refus) ; preuves seulement dans les commits de la branche elle-même ; ligne de la page d'accueil cherchée entre la base et ce commit ; seules les cases visibles comptent | `pr_followup.py`, `pr_followup_guard.py`, `push_guard.py`, `push_guard_commands.py`, `hook_support.py`, tests | #136, #140, #150 | R |
+| Rapport de démarrage borné en longueur ; avertissement si le pilote de fusion déclaré n'est pas réglé sur le poste ; délai porté à 100 s | `stack_guard.py`, `settings.json`, tests | #137, #140 | R |
+| `settings.json` : `project_guard` au démarrage (20 s), `skill_reminder` après une modification ou la lecture d'un skill (15 s) | `.claude/settings.json` | #137, #139, #146 | R |
+| Le détail du mode boosté et de l'avancée express quitte `CLAUDE.md`, qui renvoie aux skills (déjà complets) | `CLAUDE.md` | #139 | R− (le `CLAUDE.md` du kit garde ce détail) |
+| Mode boosté : libérer la dernière branche réservée (`git switch --detach`) ; série complète des tests une seule fois, sur le dernier commit, hash dans le rapport ; pas relancée avant publication si la branche n'a pas changé ; session sans rapport relancée une fois par `SendMessage` | `travailler-en-mode-booste` | #148, #149 | R |
+| Plans du mode boosté écrits par la source (deux chaînes) | `docs/plans-boost/` | #134, #141 | N : exemples métier ; leur forme suit le gabarit déjà dans le kit |
+
+#### Lot 5D : backend, pont, données personnelles (ex-4C)
+
+| Pratique | Source | PR | Code |
+|---|---|---|---|
+| Une base de test par dossier ; base créée et supprimée par le compte propriétaire | `backend/tests/conftest.py` et module des noms de base | ≤ #125 | R (inchangé depuis le 4C) |
+| Données Faker identiques sur le poste et en CI (graine fixe, fixture) ; une recherche sur données Faker ne compare que les fiches créées par le test, champs cherchés fixés | `backend/tests/conftest.py`, `ecrire-des-tests` ; journal des problèmes | #143 | R |
+| Jamais de date ni d'heure calculée dans les paramètres d'un test ni au niveau du module | ligne du lot 4C | ≤ #125 | à recomparer : pas retrouvée sous cette forme au `08c8731` |
+| Aucune saisie ne produit d'erreur 500 : pagination bornée, caractère nul refusé sur son champ, « Valeur trop grande » | configuration de la pagination et des erreurs | ≤ #125 | R (inchangé) |
+| Délai par type d'appel extérieur, sans valeur par défaut, réglable par variable d'environnement | service d'appel au service distant, réglages | ≤ #125 | R |
+| Parent lu sous verrou ; `FOR NO KEY UPDATE` quand le verrou est tenu pendant un appel extérieur ; verrous pris dans un ordre fixe (parent, puis ligne) | services, `docs/architecture.md` | #115, #144 | R |
+| Contrôles communs avant une écriture (version, enregistrement archivé, 409) dans un module partagé ; chaque module garde ses verrous et ses messages | `docs/architecture.md`, « Contrôles communs » | #141 | R |
+| Réponse à choix : une colonne en liste fermée vérifiée par la base plutôt qu'un JSON ; totaux et scores calculés par le service, jamais saisis ; champ en trop refusé (400) ; une seule fonction de règles pour le service, la base et les données fictives | `docs/architecture.md` | #134, #142 à #144 | R |
+| Lecture inscrite au journal dans la transaction (si l'inscription échoue, rien n'est lu) ; un refus nomme le champ, jamais la valeur ; aucune réponse écrite dans un journal | `docs/architecture.md` | #134 | R (module données personnelles) |
+| Jeu de données fictif : refus de toute base qui n'est pas locale | commande du jeu de données fictif | ≤ #125 | R |
+| Revue de sécurité complète avant le MVP : plusieurs relectures, chaque constat reproduit par un test, `pip-audit`, une PR de correction par sujet | `docs/securite.md`, listes de contrôle | ≤ #125 | R (méthode ; constats : N) |
+| Connexion, pratiques du catalogue sans code : compteurs d'essais en base, limite par email et poste, plafond par email, changement de mot de passe limité et tracé | service des essais de connexion, listes (cases cochées) | ≤ #125 | R |
+| Neuf pratiques du lot 4C (IPv6 par /64, RLS sur toutes les tables par énumération, clés étrangères composées, démarrage refusé, règles Semgrep figées, numéros fictifs réservés, même réponse à la création d'un compte, durée du mot de passe provisoire, limite de débit et compte limité par service) | listes de contrôle de la source : **cases non cochées** | ≤ #125 | **8** (décision 3) |
+| Schéma exact de l'API : propriétés d'une réponse obligatoires, liste fermée, valeur hors liste refusée en 400, vraies réponses validées contre le schéma | `backend/config/openapi.py`, `tests/test_openapi.py`, `docs/architecture.md` | #121 | R (inchangé) ; « aucun schéma à la fois saisie et réponse » et « schéma produit une fois par processus de test » : à recomparer, pas retrouvés en texte |
+| Contrat entre deux services par exemples JSON, lus par les deux suites de tests, jamais sauté | exemples JSON du contrat, tests de contrat des deux services | ≤ #125 | R (inchangé) |
+| Donnée envoyée au service distant contrôlée avant l'envoi, puis à nouveau par le service qui la reçoit | `docs/securite.md` | #128 | R (pont) |
+| Refus tracés au journal sans le texte refusé, limités par utilisateur | services, modèle du journal | #115 | R |
+| Consultation d'une fiche tracée ; **une liste n'est pas une consultation** | service des clients, `docs/architecture.md` | ≤ #125 | R ; **ligne du lot 4C corrigée** : elle disait « listes comprises », déjà faux au `41e5cc5` |
+| Un texte placé dans une adresse part dans les journaux des serveurs et des outils | `docs/securite.md` | ≤ #125 | R ; le raccourci de la source qui le fait encore : N |
+| Skill de lancement de la démo, en squelette : comptage par `psql`, mot de passe tapé par le membre, jamais `docker compose down -v`, diagnostic d'une connexion qui échoue ; vérifier que tout est arrêté (conteneurs, ports, mémoire), sans arrêter le processus d'une autre session ni les bases des tests | `lancer-la-demo` | #129, #139 | R (décision 3 de la section 11) ; conteneurs, ports et mémoire : repères |
+| Points à valider : tableau « ce que le code applique en attendant », avec fichiers, migration et version à reprendre si la réponse diffère | document des points à valider | #134, #142 à #144 | R (le kit a le principe ; forme à comparer) |
+| Reprise d'un logiciel existant : défauts de l'ancien logiciel à ne pas reproduire, datés, avec fichier, fonction et case qui les traite ; constat erroné corrigé et daté | inventaire du logiciel repris | #134, #142 à #144 | R (module « reprise ») |
+| Décisions de produit, transposition des écrans, contenu des points à valider | documents du produit | #132 à #134, #142 à #144 | N : métier |
+| Cases de l'arriéré interne (découper un fichier, mettre en commun une vérification, refaire une mesure, relancer la CI d'office) | `docs/listes-de-controle.md` | #139 à #149 | N : arriéré propre (comme au 4C) |
+
+#### Lot 5E : interface et veille (ex-4C)
+
+| Pratique | Source | PR | Code |
+|---|---|---|---|
+| Un seul cas de refus de session ; liste fermée des erreurs, `switch` exhaustif | client de l'API | ≤ #125 | R (inchangé) |
+| Chargement par un hook commun : réponse dépassée ignorée, « Réessayer », refus de session relancé une fois, contenu gardé, résultat d'une action sans relecture | `useScreenRequest.ts` | ≤ #125, #128 | R (complété depuis le 4C) |
+| Une seule `Page` ; le titre `h1` reçoit le focus après un changement de page ; titre de l'onglet sans nom, masqué pendant la reconnexion ; `ui/` n'importe ni le cadre ni les modules | `ui/Page.tsx`, `ecrire-du-typescript` | ≤ #125, #128 | R |
+| Fenêtre commune (focus piégé, page inerte, Échap ; une confirmation ne se ferme pas au clic à côté) ; liste de choix simple en `<select>` natif | `ui/Dialog.tsx`, `concevoir-un-ecran` section 4, `ecrire-du-typescript` | #128, #133 | R |
+| Formulaires : libellé, aide et erreur reliés au champ à un seul endroit ; messages sous les champs, focus sur la première erreur ; un refus ne vide jamais la saisie ; une seule zone `role="status"` | `ui/FieldFrame.tsx`, `ui/formFeedback.ts`, `docs/architecture.md` | #132, #133 | R |
+| Confirmation avant de quitter une saisie modifiée ; aucune saisie gardée dans le navigateur | `ui/LeaveConfirmation.tsx` | #132 | R |
+| Saisie gérée par des fonctions pures testées par Vitest ; montant réaffiché avant envoi et refusé plutôt que deviné ; date incomplète refusée avant l'appel ; montants et dates mis en forme sans conversion en nombre | `ui/format.ts`, `docs/architecture.md` | #132, #133 | R |
+| Actions : la version affichée est envoyée ; une lecture partie avant l'action et arrivée après est ignorée ; conflit : la saisie est gardée et les champs changés des deux côtés signalés | `docs/architecture.md` | #128, #132 | R (point « recomparer la #128 » du lot 4B, clos ici) |
+| Recherche gardée dans l'état de l'écran, jamais dans l'adresse de la page ; identifiant vérifié avant l'appel ; longueur maximale lue dans le schéma généré ; avertissement avant la fin de la session (WCAG 2.2.1) ; `aria-busy` pendant une demande | module des clients, avertissement de session, skills | ≤ #125 | R (inchangé) |
+| Adresses de l'API construites par chaque module ; dépendances permises entre dossiers | ligne du lot 4C | ≤ #125 | à recomparer : pas retrouvées en texte |
+| « Réduire les animations » arrête tout, fondus compris | `concevoir-un-ecran`, feuille de style | ≤ #125 | R |
+| Fausse API des tests d'écran : typée par les types générés, pannes programmées (500, 401, 403), réponses retenues ; aides communes des vérifications d'écran | `e2e/fakeApi.ts`, `e2e/screens.ts` | ≤ #125, #128, #132, #133 | R |
+| Horloge simulée : attendre la réponse qui programme le délai avant d'avancer l'horloge ; échec qui ne se reproduit pas seul : relancer sous charge (`--repeat-each`), jamais de nouvelles tentatives automatiques | `verifier-dans-l-application`, sections 3 et 4 | #138, #139 | R |
+| Veille : transcription locale hors ligne, PyAV (poste seulement), Pillow 13.0.0 ou plus, `lecteur-web` pour recueillir les faits | `revue-des-ressources`, `docs/outils.md` | ≤ #125, #139 | R (laissé par le lot 4B) |
+| Choix visuels propres au produit | `concevoir-un-ecran`, `docs/architecture.md` | — | N : goûts propres (comme au 4C) |
+
+### Couverture des fichiers
+
+Contrôle fait par script : chacun des 75 fichiers de pratiques changés entre
+`41e5cc5` et `08c8731` a au moins une ligne ci-dessus.
+
+| Fichiers de la source | Lots |
+|---|---|
+| hooks `hook_support`, `pr_followup`, `pr_followup_guard`, `push_guard`, `push_guard_commands`, `stack_guard`, `turn_guard`, `welcome`, `project_guard`, `skill_reminder`, et `settings.json` ; tests `guard_helpers`, `test_pr_followup_guard`, `test_project_guard`, `test_skill_reminder`, `test_stack_guard`, `test_turn_guard`, `test_turn_guard_report`, `test_welcome` | 5C (`test_skill_descriptions` : 5A) |
+| scripts d'archivage (11) ; tests `test_export_conversations`, `test_measure_reads`, `test_merge_archives`, `test_redaction`, `test_stack_check`, `test_stack_status` | 5B |
+| `SKILL.md` (17) | descriptions : 5A ; corps : 5A (`preparer-une-modification`, `corriger-un-bug`, `revue-des-ressources`), 5B (`archiver-les-conversations`, `completer-une-pr-empilee`, `preparer-la-pr`), 5C (`accueillir-un-membre`, `travailler-en-mode-booste`, `avancer-en-express`), 5D (`ecrire-des-tests`, `lancer-la-demo`, `modeliser-les-donnees`), 5E (`concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application`) ; `relire-une-pr`, `relecture-structurelle` : description seule |
+| `CLAUDE.md`, `README.md`, `.gitattributes`, `.pre-commit-config.yaml` | 5A, 5B, 5C |
+| documents de méthode : index, plan et décisions, guide Git, guide-prompting, outils, page d'accueil, questions ouvertes, sécurité, journal des problèmes, audit des jetons | 5A à 5E ; journal : ses leçons sont dans les lignes des skills, ses entrées sont l'histoire propre de la source (N) ; questions ouvertes : N (durée des tests, propre) |
+| documents du projet : architecture, listes de contrôle, décisions de produit, et quatre documents nommés d'après le projet d'origine (transposition des écrans, inventaire du logiciel repris, points à valider, deux plans du mode boosté) | 5C, 5D, 5E |
+
+### Contrôle « le kit ne devance pas la source »
+
+- Les six points de la section 8 sont toujours absents de la source au
+  `08c8731` (Remote Control automatisé ; étapes configurables ; leçons
+  « appelants » hors mode boosté ; seconde branche « à reposer », encore écrite
+  dans son `stack_status.py` ; cases de la réservation ; CI indisponible, sa #122
+  encore en préparation) : ils y restent.
+- Les règles que la source a retirées depuis `41e5cc5` et que le kit contient
+  encore sont les lignes **R−** (présence dans le kit vérifiée par `git grep`) :
+  chacune se retire dans le lot qui la porte.
+- Les neuf pratiques du lot 4C qui ne sont que des cases non cochées dans la
+  source passent en section 8 (décision 3).
+
+### Découpage en lots d'écriture
+
+Dans cet ordre, chacun dans sa conversation et sa PR de ce dépôt, empilées :
+
+1. **5A tronc commun** (index, descriptions des skills, guide-prompting, page
+   d'accueil, recherche ciblée) : les autres lots s'appuient sur l'index.
+2. **5B PR empilées, conversations et jetons** (scripts et skills) : avant les
+   hooks, qui importent `branch_copies.py` et dont un test lit les cases montrées
+   par les skills.
+3. **5C garde-fous et mode boosté** (hooks, `settings.json`, `CLAUDE.md`).
+4. **5D backend, pont, données personnelles** (ex-4C).
+5. **5E interface et veille** (ex-4C).
+
+Avant chaque lot : recomparer ses fichiers avec le haut de la pile de la source à
+ce moment-là (décision 4 ; ses #149 et #150 sont les plus récentes).
+
+### Limites de cet inventaire
+
+- Le code a été lu par ses en-têtes et ses définitions (`measure_reads.py`,
+  `merge_archives.py`, `branch_copies.py`, corps de `push_guard.py`) : lecture
+  complète à l'écriture de chaque lot.
+- Les lignes « ≤ #125 » ne sont pas attribuées une à une à leur PR.
+- Aucun test lancé ; la comparaison du code du kit ligne à ligne se fait à
+  l'écriture (section 9, scénario 7).
