@@ -6,7 +6,7 @@ puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que l
 projet d'origine a appris après le 17/11/2026, a sa propre section (11) ; la mise
 à jour 5, qui absorbe son lot 4C jamais écrit, aussi (12).
 
-Dernière mise à jour : 25/11/2026.
+Dernière mise à jour : 26/11/2026.
 
 ## 1. Source
 
@@ -358,6 +358,14 @@ d'origine :
 |---|---|
 | Règle « jamais de date ni d'heure calculée dans un paramètre de `parametrize` ou au niveau du module » | écrite seulement dans une entrée du journal des problèmes de la source (« Règle : … »), pas dans son skill `ecrire-des-tests`. Le kit la donne dans les leçons du catalogue (section 11), comme le journal de la source, sans l'ajouter au skill. À reporter d'abord dans le skill de la source |
 | Section « Prouver que les tests détectent une erreur » du skill `ecrire-des-tests` du kit (casser le code un point à la fois, constater les échecs, restaurer) | absente de la source depuis toujours ; gardée au lot 2 (« garder la section du kit »), avant la règle « rien de neuf dans le kit avant le projet d'origine », et pas relevée le 25/11/2026 avec les cinq ajouts retirés. Laissée dans le kit : la retirer reviendrait sur une décision écrite. À essayer dans la source, ou à retirer du kit, sur décision humaine |
+
+Repéré en écrivant le lot 5E (26/11/2026), à corriger d'abord dans le projet
+d'origine :
+
+| Point | État au 26/11/2026 |
+|---|---|
+| Aide `fieldValue` des vérifications d'écran (`e2e/screens.ts`) : le libellé est placé tel quel dans une expression régulière | un libellé qui contient `(`, `.` ou `?` n'est pas trouvé tel quel (« Téléphone (fixe) » chercherait « Téléphone fixe »). Même code dans la source. Le kit garde le code de la source et dit la limite dans son commentaire ; à corriger d'abord dans la source (échapper le libellé, ou comparer le texte exact) |
+| Fausse API : `hold` remplaçait une retenue encore fermée (dans la source, `holdRecord`), et les demandes qui l'attendaient ne partaient jamais | corrigé dans le kit (une retenue fermée est gardée), relevé par la relecture du lot 5E ; même travers dans la source, à corriger d'abord chez elle |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -1316,6 +1324,113 @@ n'exige pas Django.
 Laissé au lot 5E : le risque « plusieurs onglets » de `docs/securite.md` ;
 `npm audit` dans la case « Sécurité » du MVP stress-testé (la source l'a, le kit
 non) ; statut de l'en-tête du catalogue, resté au 17/11/2026.
+
+### Lot 5E : interface et veille (26/11/2026)
+
+État lu : le commit `08c8731` du projet d'origine, toujours le haut de sa pile au
+moment d'écrire (après `git fetch`, sa PR #150), lu par `git show` et
+`git diff 41e5cc5 08c8731`, sans changer de branche dans sa copie de travail.
+Écrit sur `maj/lot-5e-interface-veille`, posée sur le lot 5D (`89b9827`). Dernier
+lot de la mise à jour 5 : reprend l'ancien lot 4C pour l'interface et la veille.
+Comme au lot 5D pour le backend, le kit ne fournit pas le code d'écran de la
+source (appel commun à l'API, hook de chargement, en-tête de page, fenêtre, cadre
+de champ, retours des formulaires, confirmation de départ, mise en forme) : ses
+décisions entrent dans `docs/architecture.md` comme décisions du projet
+d'origine, et ses règles dans les skills. Seuls les fichiers que le kit porte déjà
+sont repris en code : `e2e/fakeApi.ts` et `e2e/screens.ts`. Repères : 141 lignes
+dans 61 fichiers, inchangés (les blocs `<à adapter>` des deux fichiers `e2e/` sont
+complétés, pas multipliés).
+
+| Ligne de la section 12 | Ce qui a été fait |
+|---|---|
+| Un seul cas de refus de session ; liste fermée des erreurs, `switch` exhaustif | `ecrire-du-typescript`, section 3 : le kit disait encore « l'écran le reconnaît avant son `switch` » (forme d'avant la source) ; remplacé par le cas unique `{ kind: "session" }` que le `switch` doit traiter, liste fermée des erreurs, détail réservé aux appels qui font la session. `docs/architecture.md`, « Client de l'API et session » ; case « avant le premier écran qui appelle l'API » de `docs/listes-de-controle.md` ; catalogue (section 5) |
+| Chargement par un hook commun | `ecrire-du-typescript`, section 3 (comportements du hook, état par élément, nouvel essai en un seul état) ; `docs/architecture.md`, « Chargement des écrans » ; case « au deuxième écran qui charge des données » ; catalogue (section 5) |
+| Une seule `Page` ; focus du h1 ; titre de l'onglet sans nom, masqué pendant la reconnexion ; `ui/` n'importe ni le cadre ni les modules | `ecrire-du-typescript`, sections 3, 5 et 7 ; `docs/architecture.md`, « Pages et rangement du code de l'interface » ; catalogue (sections 5 et 7) |
+| Fenêtre commune ; `<select>` natif | `concevoir-un-ecran`, section 4 ; `docs/architecture.md`, « Fenêtres, formulaires et actions » (fenêtre, fenêtres effacées sous la reconnexion, liste native) ; tableau de `docs/outils.md` : Base UI, shadcn/ui (« à évaluer » devient l'évaluation de la source), Radix et React Aria ; catalogue (section 5) |
+| Formulaires : cadre de champ, messages sous les champs, focus, saisie jamais vidée, une seule zone `role="status"` | `concevoir-un-ecran`, sections 6 et 7 ; `ecrire-du-typescript`, section 6 ; même section de l'architecture ; catalogue (section 5) |
+| Confirmation avant de quitter une saisie ; rien dans le navigateur | `concevoir-un-ecran`, section 7 ; `ecrire-du-typescript`, section 5 ; même section de l'architecture |
+| Saisie par des fonctions pures ; montant réaffiché, refusé plutôt que deviné ; date incomplète refusée ; mise en forme sans conversion | `ecrire-du-typescript`, sections 4 et 6 ; `concevoir-un-ecran`, section 6 ; même section de l'architecture ; catalogue (section 5) |
+| Actions : version affichée envoyée ; lecture dépassée ignorée ; conflit : saisie gardée, champs changés des deux côtés signalés | `ecrire-du-typescript`, section 3 ; `concevoir-un-ecran`, section 7 ; même section de l'architecture ; catalogue (section 5). Point « recomparer la #128 » du lot 4B : clos |
+| Recherche dans l'état de l'écran ; identifiant vérifié avant l'appel ; longueur lue dans le schéma ; avertissement avant la fin de la session ; `aria-busy` | `ecrire-du-typescript`, section 3 ; `docs/architecture.md`, « Chargement des écrans » et « Client de l'API et session » ; catalogue (section 5) |
+| Adresses de l'API construites par chaque module ; dépendances permises entre dossiers (à recomparer) | retrouvées dans la source : adresses des pages dans `<module>/paths.ts` et règles d'import dans son skill `ecrire-du-typescript` (« Rangement et nommage ») et son architecture (décisions de son premier écran de liste) ; adresses de l'API construites par l'appel commun depuis le gabarit généré (sa section « Client de l'API »). Aucune règle de lint de la source ne vérifie les imports. Repris : `ecrire-du-typescript`, section 7 ; « Pages et rangement » et « Client de l'API et session » de l'architecture ; catalogue (section 5) |
+| « Réduire les animations » arrête tout, fondus compris | `concevoir-un-ecran`, section 6 ; la question du même nom quitte « À trancher par l'équipe » ; catalogue (section 5) |
+| Fausse API typée, pannes programmées, réponses retenues ; aides communes | `e2e/fakeApi.ts` : personne attendue (401), mot de passe provisoire (403 hors des adresses permises), connexion depuis un navigateur déjà connecté (409), pannes programmées par appel (`failures`, `fail` : 401 pendant qu'on reste connecté, puis 500), réponses retenues (`held`, `hold`, `release`, et `HELD_IN_BRANCH` avec `waitIfHeld` pour une réponse figée à l'arrivée de la demande) ; `e2e/screens.ts` : `fillLogin`, `expiredDialog`, `changeProvisionalPassword`, `recordSection`, `fieldValue` ; `verifier-dans-l-application`, sections 2 et 3 ; `ecrire-du-typescript`, section 8 ; catalogue (section 6) |
+| Horloge simulée ; échec qui ne se reproduit pas seul | `verifier-dans-l-application`, sections 3 et 4 ; catalogue (section 6, et une leçon en section 11) |
+| Veille : transcription hors ligne, PyAV, Pillow 13.0.0 ou plus, `lecteur-web` | `revue-des-ressources`, sections 1 et 4 (variables `HF_HUB_*`, `python -E -P`, PyAV et Pillow, renvoi à l'avancée express, sous-agents `lecteur-web`) ; faster-whisper, PyAV et Pillow dans le tableau de `docs/outils.md` ; risque de Pillow parmi les risques des postes de `docs/securite.md` ; catalogue (section 9) |
+| Choix visuels propres au produit (N) | rien : la question des styles à la mode reste « à trancher » dans `concevoir-un-ecran` |
+
+Points laissés par le lot 5D :
+
+- risque « plusieurs onglets » : ajouté aux risques connus de `docs/securite.md`,
+  généralisé, avec l'en-tête de la personne attendue de la PR #128 de la source ;
+  les trois autres risques de l'interface de la source (page d'une session
+  expirée, mot de passe dans l'attribut `value`, page dans le cadre d'un autre
+  site) l'accompagnent ;
+- `npm audit` : ajouté à la case « Sécurité » du MVP stress-testé, marqué module
+  interface ;
+- en-tête du catalogue : statut au 25/11/2026 (commit `08c8731` ; PR de la source
+  fusionnées jusqu'à la #65, celles des mises à jour 4 et 5 encore ouvertes, sauf
+  la #118, fusionnée, et la #113, fermée sans fusion : `gh pr list` et
+  `gh pr view`, 26/11/2026) ; « Mise à jour en trois lots » remplacé par les
+  mises à jour, renvoi aux sections 10 et 12 ;
+- paragraphe d'introduction des décisions dans `modeles/docs/architecture.md` :
+  complété des quatre sections d'interface.
+
+#### Décisions prises seul
+
+L'utilisateur a autorisé ce lot à aller jusqu'au bout sans attendre ses réponses :
+chaque question a été tranchée par l'option la plus prudente et la plus fidèle à la
+source.
+
+| Question | Décision et résolution appliquée |
+|---|---|
+| Reprendre le code d'écran de la source (`useScreenRequest.ts`, `ui/Page.tsx`, `ui/Dialog.tsx`, `ui/FieldFrame.tsx`, `ui/formFeedback.ts`, `ui/LeaveConfirmation.tsx`, `ui/format.ts`, client de l'API) ? | non : le kit n'a aucun fichier de `src/` ; ce code dépend de la session, du routeur et des types générés du projet. Ses décisions vont dans quatre sections « décisions du projet d'origine » de `docs/architecture.md` (même forme que celles du lot 5D, sans repère), ses règles dans les skills |
+| Fausse API : recopier celle de la source, ou garder le squelette ? | garder le squelette et y ajouter les mécanismes communs de la source (personne attendue, mot de passe provisoire, pannes programmées, réponses retenues) ; ses adresses métier ne sont pas reprises. Les pannes et les retenues, nommées adresse par adresse dans la source, se programment ici par appel (« GET /api/... ») : même mécanisme, sans type propre au projet. Comme dans la source, jeton, personne attendue et session se contrôlent à l'arrivée de la demande, puis vient la retenue, puis les pannes ; la réponse est calculée à sa sortie, sauf pour un appel de `HELD_IN_BRANCH` (vide dans le squelette), dont la branche lit ses données avant d'attendre, comme la source le fait pour une fiche |
+| Aides communes des vérifications dans `e2e/screens.ts` | « une aide qui sert à deux fichiers de vérifications va dans `e2e/screens.ts` » n'est écrit dans aucun document de la source : c'est sa pratique (aides communes sorties par un `/simplify`). Reprise comme telle dans `verifier-dans-l-application` et l'en-tête de `screens.ts` |
+| Aides de `screens.ts` propres à l'écran de la source (fiche d'une personne) | `recordSection` et `fieldValue` gardés, décrits pour toute fiche en liste de descriptions ; `ADMIN` et `ASSISTANT` (rôles propres) non repris |
+| « Réduire les animations » : le kit la laissait « à trancher » | la règle de la source (tout s'arrête, fondus compris) devient la règle du kit, comme le tri (R) le demande ; la question des styles à la mode reste « à trancher » (ligne N) |
+| Le tri de la mise à jour 4 rangeait « focus du titre d'un écran » parmi les choix propres (N) ; le tri de la mise à jour 5 le reprend (R) | le tri validé le plus récent l'emporte (section 12, décision 1) : focus du h1 repris |
+| Base de composants : le kit disait « une bibliothèque sans style » et laissait shadcn/ui « à évaluer » | nom de la bibliothèque donné comme choix du projet d'origine (Base UI), la règle du kit restant « évaluée avec la grille » ; tableau de `docs/outils.md` aligné sur l'évaluation de la source (shadcn/ui écarté comme outil, Radix et React Aria écartés), versions et dates retirées |
+| Risques de l'interface de la source autres que les onglets | repris avec celui des onglets (même tableau de la source, mêmes écrans du kit) plutôt que laissés de côté |
+| Contrôle automatique des dépendances entre dossiers | aucun : la source n'en a pas ; le kit écrit que la relecture le contrôle |
+| Mention « hooks de Claude Code : à venir » du catalogue (section 9) | corrigée : `ci-skills.yml` du kit vérifie déjà les hooks (lot 5C) ; seule phrase « à venir » restante, retirée avec l'en-tête |
+| `X-Expected-User`, nom de l'en-tête de la source | gardé tel quel dans les skills, l'architecture et la fausse API : nom générique, sans rien du projet d'origine |
+| Essayer la fausse API sans application dans le kit | dans un dossier jeté : trois vérifications Playwright qui l'appellent depuis une page vide (session, jeton, personne attendue, mot de passe provisoire ; pannes programmées ; réponses retenues), avec contre-épreuve |
+
+#### Relecture indépendante
+
+Un sous-agent (effort élevé, lecture seule) a relu tout le diff contre la source
+au `08c8731` : faits vérifiés un à un (risques de l'interface, Pillow, outils,
+fenêtre commune, retours des formulaires, focus du h1, dépendances entre dossiers
+sans règle de lint, horloge simulée, « réduire les animations »), renvois et
+repères contrôlés, recherche des noms (seul « Client de l'API », générique).
+Neuf remarques, deux à corriger et sept suggestions, toutes traitées :
+
+- fausse API : le commentaire promettait une lecture avant la retenue que le code
+  ne permettait pas ; la retenue passe désormais après les contrôles de session
+  (comme dans la source), et `HELD_IN_BRANCH` avec `waitIfHeld` permet de figer
+  une réponse à l'arrivée de la demande ;
+- statut du catalogue : deux exceptions, pas une (la #118 fusionnée, la #113
+  fermée sans fusion), et phrase coupée en deux ;
+- fausse API : la personne attendue et la session se contrôlent au même moment ;
+  `hold` ne remplace plus une retenue encore fermée (section 8) ; refus 409
+  « déjà connecté » ajouté, comme dans la source ;
+- `fieldValue` : libellé lu comme une expression régulière, même code que la
+  source ; limite dite dans le commentaire et en section 8 ;
+- leçon de l'horloge simulée : « environ une fois sur cent » remplacé par les
+  chiffres de la source (quelques échecs sur 270 sous forte charge) ;
+- liste des genres d'erreur : « refus » retiré (ambigu avec un 403), « saisie
+  refusée, par champ ou d'ensemble » ;
+- aides communes des vérifications : dites pratique de la source, pas règle
+  écrite (décisions ci-dessus).
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, vérifications du frontend dans un dossier jeté (tsc strict, eslint,
+Prettier ; aucun test Vitest dans le kit), essai de la fausse API dans Chromium,
+tests des hooks (dont les descriptions des skills), repères recomptés, relecture
+indépendante.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

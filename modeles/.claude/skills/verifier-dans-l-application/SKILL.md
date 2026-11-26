@@ -33,7 +33,11 @@ dit ce qu'un écran doit respecter ; celui-ci, comment le prouver.
   vérification déclare la fausse API dont elle a besoin (`e2e/fakeApi.ts`,
   `context.route`, partagée par les onglets du test), réponses typées par les
   types générés. Elles tournent ainsi en CI, sans backend ; un écran ajoute ses
-  adresses à la fausse API, en suivant le comportement réel du backend.
+  adresses à la fausse API, en suivant le comportement réel du backend. Pannes
+  programmées (`failures`, `fail` : refus de session pendant qu'on reste connecté,
+  puis erreurs du serveur) et réponses retenues (`held`, `hold`, `release`)
+  servent à vérifier une réponse dépassée, une action pendant un chargement, un
+  refus de session relancé une fois.
 - **Avec le vrai backend**, à la main avant la PR, pour l'écran nouveau : backend
   démarré et base migrée (`README`), données fictives créées par une commande du
   projet, `npm run dev`. Preuve dans la PR : les réponses de l'API dans les
@@ -61,7 +65,14 @@ modèle de `pages.spec.ts`. Chaque vérification tourne aux trois tailles (proje
 
 Les vérifications suivent `ecrire-du-typescript` (ni `any` ni `as`). axe ne voit
 pas tout : l'ordre de lecture, la justesse d'un libellé, un texte sur une image se
-regardent sur les captures.
+regardent sur les captures. Une aide qui sert à deux fichiers de vérifications va
+dans `e2e/screens.ts`, plutôt que d'être recopiée.
+
+Horloge simulée (`page.clock`) : avant un saut (`fastForward`, `runFor`), attendre
+que la page ait traité la réponse qui programme le délai visé (par exemple, la
+lecture du temps restant d'une session avant de sauter jusqu'à l'avertissement) ;
+un titre visible ne le garantit pas. Dans le projet d'origine, ce saut fait trop
+tôt donnait un échec qui ne se reproduisait que sous charge.
 
 ## 4. Lancer et lire le résultat
 
@@ -70,6 +81,10 @@ regardent sur les captures.
 - Un échec nomme la règle axe enfreinte et le nombre d'éléments en cause. La trace
   d'un échec (`test-results/playwright/`) se rejoue avec
   `npx playwright show-trace <fichier>`.
+- Un échec qui ne se reproduit pas seul : relancer le fichier sous charge
+  (`--repeat-each 30 --workers 12`) avec la configuration du dépôt, traces
+  comprises ; jamais de nouvelles tentatives automatiques (`retries`), qui
+  cacheraient l'échec.
 - Une règle axe ne se désactive pas pour passer : on corrige l'écran. Une exception
   porte un commentaire qui la justifie et se signale dans la PR (`CLAUDE.md`, comme
   `eslint-disable`).

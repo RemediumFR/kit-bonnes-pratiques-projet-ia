@@ -85,6 +85,15 @@ Dernière mise à jour : JJ/MM/AAAA.
       session.
 - [ ] Jeton anti-falsification (CSRF) lu dans son cookie à chaque requête, donc à
       jour après une connexion, et renvoyé dans l'en-tête prévu.
+- [ ] Avant le premier écran qui appelle l'API : les refus de session forment un
+      seul cas dans le type des erreurs des écrans, que chaque `switch` doit
+      traiter (`docs/architecture.md`, « Client de l'API et session »).
+- [ ] Avant le premier écran qui ouvre une fiche ou modifie des données : chaque
+      appel porte la personne affichée, vérifiée par le backend
+      (`docs/securite.md`, « Plusieurs onglets ouverts sur un poste partagé »).
+- [ ] Au deuxième écran qui charge des données : le chargement extrait dans un
+      hook commun (`docs/architecture.md`, « Chargement des écrans »), et les
+      longueurs maximales lues dans les schémas générés.
 - [ ] Polices hébergées avec l'application, jamais chargées chez un tiers.
 - [ ] Jamais de lorem, de « TODO », de lien vide ni de donnée inventée à l'écran (les
       données de démonstration viennent de Faker).
@@ -133,8 +142,8 @@ On y entre quand le parcours complet du prototype fonctionne.
       avec la grille.
 - [ ] Cas limites : saisies invalides, champs vides, montants extrêmes, deux
       personnes sur la même fiche, réseau coupé en pleine saisie.
-- [ ] Sécurité : Semgrep et pip-audit sans alerte en suspens ; isolation prouvée sur
-      tous les endpoints.
+- [ ] Sécurité : Semgrep, pip-audit et npm audit (module interface) sans alerte en
+      suspens ; isolation prouvée sur tous les endpoints.
 - [ ] Reprise après incident : une sauvegarde réellement restaurée sur une machine
       vierge ; une mise à jour annulée avec succès.
 - [ ] Ménage : raccourcis « avant MVP » traités ou repoussés ; décision sur un seuil

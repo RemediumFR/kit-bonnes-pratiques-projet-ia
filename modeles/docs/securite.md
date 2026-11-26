@@ -58,6 +58,10 @@ le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
 | Row-Level Security : point de sauvegarde manuel annulé après la sortie d'un locataire | `transaction.savepoint()` ouvert dans un locataire, puis `savepoint_rollback()` après en être sorti : l'annulation ramène ce locataire sur la connexion. Le filtre du code refuse toujours, mais du SQL brut verrait ce locataire. | Ne pas gérer de point de sauvegarde à la main : `transaction.atomic()` s'emboîte correctement avec `tenant_context` (rappel dans `backend/tenants/context.py`). |
 | Row-Level Security : fonction de connexion exécutée avec les droits du propriétaire | Une modification maladroite de la fonction qui donne le locataire d'un email tournerait avec tous les droits, et le propriétaire est super-administrateur sur les postes et en CI. | Relire toute modification de cette fonction avec ce risque en tête ; au déploiement, propriétaire non super-administrateur. |
 | Texte cherché placé dans l'adresse (module backend) | Une recherche passée en paramètre d'adresse (`GET /api/<liste>?q=...`) place un nom ou un email dans l'adresse, que le serveur web, tout proxy et tout outil qui enregistre les adresses écrivent dans leurs journaux d'accès. | Avant le pilote : journaux d'accès sans les paramètres d'adresse, ou recherche envoyée dans le corps de la requête (`docs/listes-de-controle.md`, « Avant le pilote »). |
+| Plusieurs onglets ouverts sur un poste partagé (module interface) | X se déconnecte dans un onglet, Y s'y connecte : l'autre onglet affiche toujours X, mais ses appels passent avec la session de Y, et une action y serait inscrite au journal d'audit au nom de Y. Le risque grandit dès qu'un écran permet d'agir (archiver, changer de responsable). | Message aux autres onglets à chaque connexion et déconnexion (`BroadcastChannel`, sans donnée personnelle), et session relue au retour sur un onglet ; la page de X n'est pas rouverte pour Y. Reste un court intervalle (message pas encore reçu, navigateur sans `BroadcastChannel`), fermé dans le projet d'origine par l'en-tête de la personne attendue : chaque appel de l'interface porte `X-Expected-User`, que le backend vérifie avant toute action ; une requête dont l'onglet attend une autre personne est refusée (401), et une action de l'onglet de X n'est jamais inscrite au nom de Y (`ecrire-du-typescript`, « Données de l'API »). À mettre en place avant le premier écran qui ouvre une fiche (consultation inscrite au journal) ou modifie des données. Exception connue : un rechargement sous la fenêtre de reconnexion rouvre l'adresse affichée, déjà visible dans la barre d'adresse ; la règle de portée (404) protège les données. |
+| Page d'une session expirée gardée en mémoire (module interface) | Pour ne pas perdre la saisie, la page reste montée sous la fenêtre de reconnexion : son contenu reste lisible avec les outils du navigateur par qui accède au poste. | Page masquée (`hidden`) sous une fenêtre opaque : ni affichée, ni imprimée, ni trouvée par une recherche, et l'onglet porte le titre de la fenêtre. Supplément faible : le contenu était déjà affiché avant l'expiration. Une déconnexion volontaire démonte tout. |
+| Mot de passe recopié dans l'attribut `value` du HTML (module interface) | React recopie la saisie d'un champ contrôlé dans l'attribut : le mot de passe apparaît dans les instantanés de la page (traces de test, outil de suivi des erreurs). | Champs de mot de passe non contrôlés ; aucun outil de relecture de session sans filtrage des champs. |
+| Page de connexion affichable dans le cadre d'un autre site (module interface) | Django protège ses propres réponses (`X-Frame-Options`), pas la page de l'interface, servie par un autre serveur. | En-tête `Content-Security-Policy: frame-ancestors 'none'` sur le serveur de l'interface, vérifié de bout en bout. |
 
 Un risque accepté s'écrit avec sa date, son décideur, la raison, et la condition qui
 le ferait revoir (« à revoir si un poste devient partagé »). Une mesure ou un
@@ -125,6 +129,14 @@ section datée par revue, à la suite :
   place, et depuis quand.>
 - **Données client** : la règle « aucune donnée client dans une conversation avec une
   IA » (`CLAUDE.md`) protège aussi les archives de conversations.
+- **Bibliothèque d'images d'un poste qui fait une revue des ressources** (module
+  « veille »). La revue extrait des images de vidéos venues d'Internet avec Pillow
+  (skill `revue-des-ressources`, section 1) : elle traite des fichiers venus de
+  l'extérieur. Dans le projet d'origine, un poste avait une version touchée par un
+  avis critique (GHSA-v9pv-5gc8-w2m6, versions 11.0.0 à 12.3.0), mise à jour le
+  jour même. Règle : Pillow 13.0.0 ou plus, toujours la dernière version, sur tout
+  poste qui fait une revue des ressources ; vérification :
+  `python -m pip show pillow`.
 - **Hooks de Claude Code et environnement Python d'un dossier parent** (module
   « garde-fous de Claude Code », risque accepté dans le projet d'origine). Les
   hooks `conversation_guard.py`, `stack_guard.py`, `project_guard.py`,
