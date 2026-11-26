@@ -16,7 +16,9 @@ Dernière mise à jour : 26/11/2026.
   la #66 à la #150) étaient encore ouvertes, sauf la #118 (fusionnée) et la #113
   (fermée sans fusion). La plupart de ces pratiques n'ont donc **pas encore été
   relues par un autre membre de l'équipe**. À considérer comme une base solide,
-  mais pas encore éprouvée par une relecture humaine.
+  mais pas encore éprouvée par une relecture humaine. Une exception : le module
+  « pause avant la limite d'usage », à l'essai, né hors du projet d'origine
+  (`INVENTAIRE.md`, section 8).
 - **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
   dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
   10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
@@ -27,7 +29,8 @@ Dernière mise à jour : 26/11/2026.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
-  existant, garde-fous de Claude Code, mode boosté, veille (`README.md`).
+  existant, garde-fous de Claude Code, mode boosté, veille, pause avant la limite
+  d'usage (`README.md`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -192,6 +195,12 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   (`/compact`) ou repartir dans une nouvelle conversation. `/compact` est un
   dépannage au milieu d'une étape, suivi de la relecture du skill en cours.
   (`docs/guide-prompting.md`, « Résumer ou repartir »)
+- **Pause avant la limite d'usage, à l'essai** (module né hors du projet
+  d'origine) : au début d'un long travail et avant chaque étape lourde, Claude lit
+  l'usage du forfait ; à 95 % ou plus, il ne commence pas une étape qui risque
+  d'être coupée, s'arrête à un point stable et programme son réveil quelques
+  minutes après la remise à zéro. Jamais d'usage supplémentaire payant. (skill
+  `pause-avant-limite` du kit, absent du projet d'origine)
 - **Le rapport d'un sous-agent est vérifié avant usage** et se termine par ses
   preuves (commandes, fichiers lus, extraits). Les sous-agents lancés sont listés en
   fin de réponse. Leur consigne est archivée : ni donnée réelle ni secret dedans.

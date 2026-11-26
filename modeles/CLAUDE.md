@@ -401,6 +401,7 @@ se propager une fois le plan validé.
 | Revoir des ressources repérées en veille, ou un outil vu en ligne (module veille) | `revue-des-ressources` |
 | Enchaîner les PR d'un plan validé, sans accord à chaque PR (module mode boosté, branches `boost/`) | `travailler-en-mode-booste` |
 | Avancer seul sur un plan validé en avancée express, décisions consignées au journal (module mode boosté ; d'office en mode boosté) | `avancer-en-express` |
+| Commencer un long travail, ou approcher de la limite d'usage du forfait : pause à 95 %, réveil après la remise à zéro (module pause avant la limite d'usage) | `pause-avant-limite` |
 
 <à adapter : retirer les lignes des modules absents.>
 
