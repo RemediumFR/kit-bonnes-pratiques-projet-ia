@@ -27,7 +27,9 @@ les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
 (garde-fous et mode boosté) et 5D (backend, pont, données personnelles) sont
 faits ; le lot 5E (interface et veille) reste à écrire. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
-une base solide, pas encore éprouvée.
+une base solide, pas encore éprouvée. Un module né hors du projet d'origine,
+« pause avant la limite d'usage », est entré à l'essai le 26/11/2026, par décision
+humaine (`INVENTAIRE.md`, section 8).
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
@@ -52,6 +54,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py` et liste des autres branches à récupérer `branch_copies.py`, rangés dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) ; réglage GitHub « Automatically delete head branches » (`docs/guide-git.md`, « 8. Fusionner ») | à jour (lot 5B) ; exige le dossier du skill `archiver-les-conversations` |
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
+| Pause avant la limite d'usage (à l'essai) | skill `pause-avant-limite` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 26/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lecture de l'usage, tâches planifiées) |
 
 **Dépendances entre ces modules.** Le mode boosté ne tient pas sans le hook de
 garde (`push_guard.py`), qui en vérifie le cadre ; ce hook, lui, sert seul : il
@@ -130,7 +133,9 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    `avancer-en-express`, retirer le reste du mode boosté. Pour garder le contrôle
    au commit de `docs/bienvenue.md` sans le module « garde-fous », garder aussi
    `.claude/hooks/welcome.py` et `hook_support.py` ; sinon, retirer le bloc local
-   de `.pre-commit-config.yaml`.
+   de `.pre-commit-config.yaml`. Sans le module « pause avant la limite d'usage » :
+   retirer le skill `pause-avant-limite` et ses lignes de `CLAUDE.md`
+   (« Procédures ») et de `docs/questions-ouvertes.md`.
 
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 

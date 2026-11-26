@@ -367,6 +367,14 @@ d'origine :
 | Aide `fieldValue` des vérifications d'écran (`e2e/screens.ts`) : le libellé est placé tel quel dans une expression régulière | un libellé qui contient `(`, `.` ou `?` n'est pas trouvé tel quel (« Téléphone (fixe) » chercherait « Téléphone fixe »). Même code dans la source. Le kit garde le code de la source et dit la limite dans son commentaire ; à corriger d'abord dans la source (échapper le libellé, ou comparer le texte exact) |
 | Fausse API : `hold` remplaçait une retenue encore fermée (dans la source, `holdRecord`), et les demandes qui l'attendaient ne partaient jamais | corrigé dans le kit (une retenue fermée est gardée), relevé par la relecture du lot 5E ; même travers dans la source, à corriger d'abord chez elle |
 
+Ajout né hors du projet d'origine, entré à l'essai par décision humaine du
+26/11/2026 : exception à la règle « rien de neuf dans le kit avant le projet
+d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
+
+| Point | État au 26/11/2026 |
+|---|---|
+| Module « pause avant la limite d'usage » (skill `pause-avant-limite`) : lire l'usage du forfait avant chaque étape lourde, s'arrêter à un point stable à 95 %, programmer un réveil après la remise à zéro | né d'une demande d'un membre pendant une longue session d'orchestration, dans un autre projet, où la consigne a été appliquée à la main ; pas encore essayé comme skill, ni dans le projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1431,6 +1439,26 @@ gitleaks, vérifications du frontend dans un dossier jeté (tsc strict, eslint,
 Prettier ; aucun test Vitest dans le kit), essai de la fausse API dans Chromium,
 tests des hooks (dont les descriptions des skills), repères recomptés, relecture
 indépendante.
+
+### Module « pause avant la limite d'usage », à l'essai (26/11/2026)
+
+Hors des mises à jour : aucun état de la source n'est lu, ce module n'existe pas
+dans le projet d'origine. Écrit sur `maj/pause-avant-limite`, posée sur `main`
+(`7bf1491`). Décision humaine du 26/11/2026 : intégrer le skill au kit, à l'essai,
+plutôt que de le laisser en attente du projet d'origine (section 8). Repères :
+141 lignes dans 61 fichiers, inchangés (aucun repère dans le module).
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/.claude/skills/pause-avant-limite/SKILL.md` | nouveau : lecture de l'usage (`mcp__ccd_session_mgmt__get_usage`, fenêtres de 5 h et hebdomadaires, usage illisible ou sans objet), moments de relecture, estimation du coût d'une étape, décision à 95 %, pause à un point stable, réveil (`CronCreate` par défaut, tâche planifiée si l'application risque d'être fermée, jamais les deux), filet de sécurité, messages au membre, interdits (usage supplémentaire payant, réglages). Description à la forme du test (« À suivre quand », 300 caractères au plus) |
+| `modeles/CLAUDE.md` | ligne du tableau « Procédures » |
+| `modeles/docs/questions-ouvertes.md` | ligne « à l'essai » : ce qu'il faudra juger après les premiers usages |
+| `README.md` | statut, ligne du tableau des modules, retrait du module |
+| `BONNES-PRATIQUES.md` | statut, liste des modules, pratique dans « Conversations, sous-agents et coût » |
+| `INVENTAIRE.md` | section 8 (exception à la règle) et cette entrée |
+
+Résultats des vérifications dans la description de la PR : test des descriptions
+des skills, recherche des noms du projet d'origine, gitleaks, repères recomptés.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
