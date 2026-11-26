@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 25/11/2026.
+Dernière mise à jour : 26/11/2026.
 
 ## À savoir avant de lire
 
@@ -567,7 +567,10 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   fictif produit le même résultat) ; les valeurs propres à un client (fournisseurs,
   seuils, modèles) deviennent des réglages, jamais des valeurs en dur.
   Un inventaire du logiciel repris dit où se trouve chaque chose, ce qui est repris
-  ou non, et ses défauts, qui deviennent des écarts voulus des tests. Chaque reprise
+  ou non, et ses défauts, qui deviennent des écarts voulus des tests ; chaque défaut
+  est daté, avec sa preuve dans l'original (fichier, fonction) et ce qui le traite
+  (étape, point à valider, case), et un constat erroné est corrigé sur place et
+  daté, jamais effacé. Chaque reprise
   se vérifie de façon ciblée, jamais en entier : pour chaque champ, où l'original le
   recueille et où il l'utilise ; un champ utilisé mais jamais recueilli est un
   défaut. (`CLAUDE.md`, « Reprise » ; skill `preparer-une-modification`)
@@ -605,9 +608,18 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
   réelle, même « anonymisée », ni pour un test ni pour reproduire un bug. Vérifier
   par un test que la langue réglée est bien appliquée (dans le projet d'origine,
   elle ne l'était pas : les données étaient en anglais).
+- **Mêmes données fictives sur le poste et en CI** : graine fixe, et tirage des
+  dates de Faker imposé partout (il diffère entre Windows et Linux, et décale
+  toutes les valeurs suivantes) par la fixture `same_fake_data_everywhere`
+  (`tests/conftest.py`), vérifiée par un test (`tests/test_fake_tenant.py`). Une recherche ou un filtre testé sur des
+  données Faker ne compare que les fiches créées par le test, champs cherchés
+  fixés (skill `ecrire-des-tests`).
 - **Un outil commun crée un jeu de données fictif complet en une ligne** (un
   locataire avec un utilisateur de chaque rôle et ses données) :
   `make_tenant()` dans `tests/fake_tenant.py`.
+- **Une base de test par dossier** (dossier principal et copies de travail) :
+  deux suites lancées en même temps dans deux copies ne se gênent plus
+  (`tests/database_names.py`, `docs/outils.md`).
 - **Tests indépendants**, rangés dans un seul endroit (`tests/<module>/`) : un test
   rangé ailleurs est ignoré sans aucun message.
 - **Jamais supprimer, affaiblir ni désactiver un test qui échoue** : on corrige le
@@ -649,7 +661,14 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
   de bout en bout contre le vrai backend.
 - **Un contrat entre deux parties se surveille par des exemples partagés comme
   données** (fichiers lus par les tests des deux côtés), ou par un schéma committé
-  et vérifié à jour des deux côtés (schéma OpenAPI et types générés).
+  et vérifié à jour des deux côtés (schéma OpenAPI et types générés). Les tests
+  lisent les exemples par le chemin du dépôt : absents, ils échouent, jamais
+  sautés.
+- **Un schéma de l'API exact** : « peut valoir null » seulement si la base
+  l'accepte, champ à choix en liste fermée, toute propriété d'une réponse
+  présente, aucun schéma à la fois saisie et réponse, refus communs déclarés ;
+  vérifié contre les modèles et contre de vraies réponses (`docs/architecture.md`,
+  « Schéma OpenAPI »).
 - **Des tests lents** : mesurer avant de chercher une cause ; au quotidien, les
   tests concernés sans couverture (section 9).
 
@@ -696,12 +715,23 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
   dans `docker-compose.yml` et en CI, vérifié par un test.
 - **Un message de refus ne reprend jamais la valeur saisie**, et une saisie ne
   provoque jamais d'erreur 500 : elle est refusée (400) avec un message par champ.
+  Cas trouvés par la revue de sécurité du projet d'origine : `offset` énorme
+  (pagination commune, bornée), caractère nul dans un texte, « null » envoyé pour
+  un texte (`docs/architecture.md`, « Saisies refusées sans erreur 500 »).
+- **Un texte placé dans une adresse de l'API** (recherche en paramètre) part dans
+  les journaux d'accès du serveur web, du proxy et des outils : journaux sans les
+  paramètres d'adresse, ou recherche envoyée dans le corps de la requête.
 - **Textes libres échappés selon le format de sortie** (HTML, CSV, PDF…) ;
   **fichiers déposés** : taille bornée, vrai type vérifié sur le contenu, nom
   réécrit par le serveur.
 - **Lien entre deux services** : une clé par installation, dont seule l'empreinte
   est gardée, comparée en temps constant ; HTTPS exigé hors développement ; délai et
-  taille des réponses bornés.
+  taille des réponses bornés. Le délai est choisi par chaque appel (paramètre
+  obligatoire, sans valeur par défaut), une variable d'environnement obligatoire
+  par type d'appel ; aucune redirection suivie ; réponses relues contre un schéma ;
+  le seul texte libre qui part est contrôlé avant l'envoi, puis à nouveau par le
+  service qui le reçoit (`docs/architecture.md`, « Appels à un service
+  extérieur » ; `docs/securite.md`).
 - **Risque connu des postes** : Claude Code garde ses conversations en clair sur le
   poste, avec tout ce qu'il a lu (y compris un `.env`). Protection : les droits du
   compte ; pistes : interdire à Claude de lire les `.env`, chiffrer les disques.
@@ -714,7 +744,15 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
   explicitement, et un test parcourt toutes les adresses.
 - **Connexion** : message d'erreur unique, même durée de réponse que le compte
   existe ou non, limitation des essais par identifiant (empreinte signée, jamais
-  l'email en clair) et par poste.
+  l'email en clair) et par poste. Compteurs en base, qu'aucun flot d'essais ne
+  peut effacer (dans le projet d'origine, ceux du cache de Django se vidaient
+  après quelques centaines d'emails inventés) ; limite stricte par couple email et
+  poste, plafond plus haut par email seul et par poste ; un essai refusé n'est
+  compté nulle part.
+- **Changement de son mot de passe limité en échecs**, chaque échec inscrit au
+  journal d'audit ; le nouveau mot de passe est vérifié avant l'actuel, et la
+  réponse est la même que l'actuel soit bon ou non : une session restée ouverte
+  ne permet pas de deviner le mot de passe.
 - **Adresse IP lue sans croire l'en-tête `X-Forwarded-For`**, que n'importe qui peut
   écrire (Django Ninja le lit par défaut : `NINJA_NUM_PROXIES = 0`). Derrière un
   proxy, réglage à revoir.
@@ -758,6 +796,17 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
   pas lieu (prouvé par une panne provoquée). Une action refusée (400, 404) n'y
   laisse aucune ligne ; une connexion refusée y est inscrite dans le locataire du
   compte visé, sans auteur, et un email inconnu n'est inscrit nulle part.
+- **La consultation est l'ouverture d'une fiche, pas son affichage dans une
+  liste** : la liste n'est pas inscrite, et une ligne de liste ne donne que de
+  quoi nommer la fiche, la joindre et voir son statut. Une lecture qui ne peut pas
+  être inscrite n'a pas lieu.
+- **Aucune réponse saisie dans un journal ni dans un message d'erreur** : un refus
+  nomme le champ, jamais la valeur.
+- **Les refus d'un contrôle qui compare une saisie à des données cachées sont
+  tracés, sans le texte refusé, et limités par utilisateur** : sinon on pourrait
+  deviner ces données une à une. Au-delà d'un seuil par heure, l'action est
+  refusée (429) quel que soit le texte. (`docs/architecture.md`, « Journal
+  d'audit : lectures et refus »)
 - **Seulement un code d'action et des identifiants**, aucune donnée personnelle ;
   liste fermée d'actions, vérifiée aussi par la base.
 - **On ne fait qu'y ajouter des lignes** : la migration retire au compte de
@@ -824,6 +873,23 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 - **Toute opération vers l'extérieur peut être relancée sans effet en double** :
   identifiant unique de demande, état enregistré avant l'envoi.
 
+Décisions de mise en œuvre du projet d'origine, hors de la liste du skill
+(`docs/architecture.md`) :
+
+- **Verrous** : le parent est lu sous verrou avant d'y rattacher un enfant (sinon
+  on ajoute un élément à une fiche qu'on archive au même instant) ; verrous
+  toujours pris dans le même ordre, le parent puis la ligne ; `FOR NO KEY UPDATE`
+  quand le verrou est tenu pendant un appel extérieur, pour ne pas bloquer les
+  écritures qui pointent vers la ligne verrouillée.
+- **Contrôles communs avant une écriture** (version : 409 ; enregistrement
+  archivé : 400) dans un module partagé ; seule la comparaison est commune, chaque module garde
+  sa lecture verrouillée et ses messages.
+- **Réponses à choix** : une colonne par réponse, en liste fermée vérifiée par la
+  base, plutôt qu'un document JSON ; codes et version des règles enregistrés,
+  libellés dans le service ; totaux et scores calculés par le service, jamais
+  saisis (un champ en trop est refusé, 400) ; une seule fonction de règles pour le
+  service, la base et les données fictives.
+
 ## 9. CI, outils et dépendances
 
 - **Hooks avant chaque commit** (pre-commit) : refus de commit sur `main`, gitleaks
@@ -885,6 +951,15 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   version forcée) est datée, avec sa raison et sa condition de retrait.
 - **Le navigateur intégré de Claude sert à explorer** un écran ; la preuve reste
   l'outil rejoué par la CI (Playwright).
+- **Lancer la démo sur son poste** (modules backend et interface, skill
+  `lancer-la-demo`) : données fictives seulement, créées par une commande qui
+  refuse toute base qui n'est pas locale ; le mot de passe est tapé par le membre,
+  jamais par Claude ; jamais `docker compose down -v` ; migrations avec le compte
+  propriétaire ; comptage des données par `psql`, car la Row-Level Security cache
+  les lignes à l'application ; diagnostic d'une connexion qui échoue (500 : le
+  backend a planté). Pour tout arrêter, vérifier conteneurs, ports et mémoire
+  réelle de Docker, sans arrêter le processus d'une autre session ni les bases
+  dont ses tests ont besoin.
 - **Évaluer un outil avant de l'adopter** (plugin, MCP, skill, bibliothèque), avec
   une grille (`docs/outils.md`) :
   1. Qui le publie ?
@@ -949,6 +1024,11 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   format de réponse fixe, réponse vérifiée avant affichage ; repli si l'IA ne répond
   pas ; plafond de dépenses avec alerte ; mention « Contenu généré par IA » avec
   date, modèle et sources ; test « aucune donnée nominative envoyée à l'IA ».
+- **Revue de sécurité de tout le code, avant le MVP** : plusieurs relectures
+  indépendantes, une par domaine ; chaque constat important reproduit par un test
+  sur une base locale fictive ; `pip-audit` ; corrections dans l'ordre décidé, une
+  PR `fix/` par sujet, chacune commençant par le test qui reproduit la faille
+  (`docs/securite.md`, `docs/listes-de-controle.md`).
 - **MVP stress-testé** : charge (gros jeu de données fictif, utilisateurs simultanés,
   rafale de connexions) ; cas limites ; sécurité sans alerte en suspens et isolation
   prouvée partout ; une sauvegarde réellement restaurée sur une machine vierge, une
@@ -977,6 +1057,10 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
 | Semgrep lancé en local dans Docker sous Windows ne termine jamais | Il parcourt tout le dossier partagé, environnements virtuels `.venv` compris, même exclus. Masquer les `.venv` au conteneur ; toujours `--rm` et `--name`, et vérifier à la fin qu'aucun conteneur ne reste. |
 | Un fichier neuf échappe aux hooks | `pre-commit run --all-files` ne voit que les fichiers déjà suivis par Git : `--files <fichiers>` pour les nouveaux. |
 | Données de test en anglais malgré le réglage | La langue de Faker réglée n'était jamais lue. Un test vérifie maintenant la langue réellement utilisée. |
+| Un test de recherche passe sur le poste et échoue en CI | Faker tire les dates autrement sous Windows et sous Linux : à graine égale, toutes les valeurs suivantes différaient, et un email tiré au hasard contenait le nom cherché. Tirage imposé partout, et le test ne compare que les fiches qu'il crée. |
+| Deux suites de tests lancées dans deux copies de travail échouent | Elles se disputaient la même base de test : une base par dossier. |
+| Trois tests de dates échouent quand la suite passe minuit | « Demain » était calculé dans les paramètres de `parametrize`, au rassemblement des tests : jamais de date ni d'heure calculée dans un paramètre ou au niveau du module, mais dans le test. |
+| La démo refuse la connexion (« l'opération n'a pas abouti ») | Trois pièges à la suite : migrations non appliquées, `migrate` sans le compte propriétaire, comptage faussé par la Row-Level Security. Skill `lancer-la-demo`. |
 | Tests `transaction=True` impossibles | Django vide les tables à la fin avec le compte de l'application, qui n'en a pas le droit. Les tests restent dans une transaction annulée. |
 | Scripts shell en échec dans les conteneurs | Fins de ligne Windows : `.gitattributes` impose LF. |
 | La Row-Level Security semble ne rien faire | PostgreSQL ne l'applique jamais au super-administrateur : elle ne se teste qu'avec un compte limité. |

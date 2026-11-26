@@ -1397,6 +1397,20 @@ n'exige aucun hook.
 | Versions figées, sans mise à jour automatique | Les corrections de failles des nouvelles versions ne nous profitent pas | Mise à jour manuelle dans une PR `chore`, version publiée depuis au moins deux semaines ; pour une action GitHub, empreinte vérifiée avec `git ls-remote`. |
 | Pannes passagères du réseau pendant l'installation des outils : registre npm (`npm audit signatures` : `FETCH_ERROR … invalid json response body`) ou serveur des modules Go (gitleaks construit par `go install` : `proxy.golang.org … stream error`) | Un travail passe au rouge sans rapport avec la PR ; les autres PR, à la même configuration, restent au vert | Relancer le seul travail en échec (`gh run rerun <passage> --failed`), sans autre changement ; tout autre échec se diagnostique (skill `corriger-un-bug`). |
 
+### Une base de test par dossier
+
+Module backend. Chaque dossier du dépôt (dossier principal, copies de
+`.claude/worktrees/`) a sa propre base de test,
+`test_<APP_DB_NAME>_<8 caractères tirés du chemin du dossier>`
+(`backend/tests/database_names.py`, appliqué par `backend/tests/conftest.py`).
+Dans le projet d'origine, deux suites lancées en même temps dans deux copies se
+disputaient la même base : la seconde la supprimait pour la recréer et échouait
+(« is being accessed by other users »). Deux suites lancées en même temps dans deux
+dossiers ne se gênent plus ; dans le même dossier, si : lancer une seule suite à
+la fois par dossier. Une suite interrompue (fenêtre fermée, poste éteint) laisse
+sa base sur le serveur local : la suite suivante du même dossier la remplace, et
+celle d'une copie supprimée se retire à la main (`DROP DATABASE`).
+
 ### Durée des tests
 
 À consulter quand les tests deviennent trop lents. Rien ne se décide avant d'avoir

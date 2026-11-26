@@ -32,6 +32,14 @@ description: "À suivre quand on écrit ou modifie un test pytest (backend, scri
   peut passer alors que le vrai comportement est faux.
 - **Données fictives** générées avec Faker, dans la langue du pays. Jamais de donnée
   réelle. Un test vérifie que la langue réglée est bien celle utilisée.
+- **Recherche ou filtre sur des données Faker** : ne comparer que les fiches créées
+  par le test, et fixer leurs champs cherchés (l'email compris, car la recherche
+  porte aussi sur lui). Une fiche du
+  jeu de données fictif peut porter le nom cherché, un email tiré au hasard
+  contenir un prénom. Les données Faker sont les mêmes sur le poste et en CI
+  (fixture `same_fake_data_everywhere`, `tests/conftest.py`) : dans le projet
+  d'origine, un test de recherche passait sur le poste et échouait en CI, parce
+  que Faker tire les dates autrement sous Windows.
 - **Tests indépendants** : aucun ne dépend de l'ordre ou du résultat d'un autre.
 - **Ne jamais tricher** : un test qui échoue n'est ni supprimé, ni affaibli, ni
   désactivé. On corrige le code. Si c'est le test qui est faux, l'expliquer dans la PR.

@@ -44,6 +44,7 @@ Choix et raisons : `docs/architecture.md` ; décisions produit :
 | Compte de la base (module backend) | L'application se connecte avec un compte qui ne peut que lire et écrire des lignes ; le propriétaire des tables ne sert qu'aux migrations | `backend/tests/test_database.py` |
 | Isolation entre locataires (module « plusieurs entreprises clientes ») | Données lues et écrites seulement dans le locataire courant, par le code (manager filtré, écritures vérifiées) puis par la base (Row-Level Security sur chaque table de données métier) | `backend/tests/tenants/` |
 | Journal du serveur de base (module backend) | Ni texte ni détail des requêtes refusées (`log_min_error_statement=panic`, `log_error_verbosity=terse`) : une saisie refusée n'y laisse pas ses valeurs | `backend/tests/test_database.py` |
+| Données envoyées à un service extérieur (si le projet en appelle un ; `docs/architecture.md`, « Appels à un service extérieur ») | Ni cookie ni donnée de session ; le journal ne garde que le type d'erreur et le code HTTP. Le seul texte libre saisi qui part est contrôlé avant l'envoi : s'il contient une donnée personnelle (nom d'une personne connue de l'application, email, IBAN, longue suite de chiffres), il est refusé et rien n'est envoyé ; le service qui le reçoit le contrôle de nouveau, en seconde barrière | tests des deux côtés, dont un qui vérifie que seul ce texte part, sans session ni identité |
 
 Limites connues : <à adapter : raccourcis en place (marqueurs `RACCOURCI`), ce que
 le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
@@ -56,6 +57,7 @@ le journal d'audit ne trace pas, ce qui n'est pas encore chiffré…>
 | Row-Level Security (module « plusieurs entreprises clientes ») : elle arrête un oubli de filtre, pas une injection SQL | Le compte de l'application peut réécrire lui-même le réglage du locataire courant : une injection SQL pourrait choisir un autre locataire. | Jamais de SQL construit par concaténation (`CLAUDE.md`) ; l'ORM et les requêtes paramétrées restent la protection contre l'injection. |
 | Row-Level Security : point de sauvegarde manuel annulé après la sortie d'un locataire | `transaction.savepoint()` ouvert dans un locataire, puis `savepoint_rollback()` après en être sorti : l'annulation ramène ce locataire sur la connexion. Le filtre du code refuse toujours, mais du SQL brut verrait ce locataire. | Ne pas gérer de point de sauvegarde à la main : `transaction.atomic()` s'emboîte correctement avec `tenant_context` (rappel dans `backend/tenants/context.py`). |
 | Row-Level Security : fonction de connexion exécutée avec les droits du propriétaire | Une modification maladroite de la fonction qui donne le locataire d'un email tournerait avec tous les droits, et le propriétaire est super-administrateur sur les postes et en CI. | Relire toute modification de cette fonction avec ce risque en tête ; au déploiement, propriétaire non super-administrateur. |
+| Texte cherché placé dans l'adresse (module backend) | Une recherche passée en paramètre d'adresse (`GET /api/<liste>?q=...`) place un nom ou un email dans l'adresse, que le serveur web, tout proxy et tout outil qui enregistre les adresses écrivent dans leurs journaux d'accès. | Avant le pilote : journaux d'accès sans les paramètres d'adresse, ou recherche envoyée dans le corps de la requête (`docs/listes-de-controle.md`, « Avant le pilote »). |
 
 Un risque accepté s'écrit avec sa date, son décideur, la raison, et la condition qui
 le ferait revoir (« à revoir si un poste devient partagé »). Une mesure ou un
@@ -66,6 +68,28 @@ mieux qu'une protection crue complète.
 
 - OWASP Top 10, chiffrement, sauvegardes testées, analyse des dépendances et du code
   dans la CI (`docs/outils.md`), test d'intrusion externe.
+
+## Revue de sécurité de tout le code (avant le MVP)
+
+Méthode du projet d'origine, appliquée à la demande de l'équipe sur tout son
+backend, avant d'entrer dans le MVP stress-testé, en plus des
+`/security-review` de chaque PR (case de `docs/listes-de-controle.md`). Une
+section datée par revue, à la suite :
+
+- **Plusieurs relectures indépendantes**, une par domaine (par exemple connexion
+  et sessions ; isolation et Row-Level Security ; chaque module ; service
+  extérieur, Docker et CI), sur tout le code tel qu'il est au haut de la pile.
+- **Chaque constat important reproduit par un test**, avec des données fictives,
+  sur la base Docker locale ; `pip-audit` sur les dépendances.
+- **Constats dans un tableau** : n°, gravité, ce qui pourrait arriver, preuve
+  (reproduit, ou lecture du code), suite (corrigé par quelle PR, ou étape qui le
+  traitera). Ce qui a été vérifié et écarté est dit aussi, comme les durcissements
+  sans faille aujourd'hui, renvoyés à une liste de contrôle.
+- **Corrections dans l'ordre décidé**, inscrit dans `docs/listes-de-controle.md` :
+  une PR `fix/` par sujet, chacune dans sa propre conversation, commençant par le
+  test qui reproduit la faille (skill `corriger-un-bug`), avec `/security-review`
+  avant la PR. Les décisions qui en découlent vont dans leurs documents
+  (`docs/architecture.md`, `docs/decisions-produit.md`).
 
 ## Risques connus des postes de travail
 

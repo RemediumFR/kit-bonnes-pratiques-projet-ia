@@ -13,10 +13,14 @@ Django ne trouve cette commande que si `config` figure dans `INSTALLED_APPS`
 (exemple de réglages : config/env.py).
 
 <à adapter : module qui déclare l'API Django Ninja (ici `config.api`, objet `api`).
-Si le schéma produit par Django Ninja s'écarte du comportement réel de l'API
-(champ déclaré « peut valoir null » que l'API refuse, codes d'erreur communs non
-déclarés), le corriger à un seul endroit avant de l'écrire, et le vérifier par
-des tests qui comparent le schéma à de vrais appels.>
+Si le schéma produit par Django Ninja s'écarte du comportement réel de l'API, le
+corriger à un seul endroit avant de l'écrire, sans rien changer à ce
+comportement, et le vérifier par des tests qui comparent le schéma aux modèles et
+à de vrais appels. Écarts corrigés dans le projet d'origine
+(docs/architecture.md, « Schéma OpenAPI ») : « peut valoir null » déclaré pour un
+champ où l'API refuse `null` ; champ à choix déclaré en texte libre au lieu d'une
+liste fermée ; propriété d'une réponse déclarée facultative alors que l'API
+l'envoie toujours ; codes d'erreur communs à toute l'API non déclarés.>
 """
 
 import json
