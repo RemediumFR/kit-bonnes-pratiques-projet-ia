@@ -21,17 +21,28 @@ court.
 - Demander les captures d'origine, et le lien quand il existe : un résumé ne suffit
   pas. Demander aussi, pour chaque ressource, ce que le membre en attend.
 - Vidéo ou audio : transcrire sur le poste avec un outil local (faster-whisper,
-  par exemple), s'il est installé : le chercher avant de conclure à son absence.
-  Rien ne sort du poste : modèle déjà en cache, jamais de téléchargement sans
-  accord. Script dans le dossier temporaire de Claude, fichiers passés en argument.
+  par exemple), s'il est installé : le chercher avant de conclure à son absence
+  (`python -E -P -c "import faster_whisper"`). Rien ne sort du poste : modèle déjà
+  en cache (`~/.cache/huggingface/hub`), jamais de téléchargement sans accord.
+  Lancé avec `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1` et
+  `HF_HUB_DISABLE_IMPLICIT_TOKEN=1` : sans eux, faster-whisper interroge Hugging
+  Face même avec le modèle en cache (`docs/outils.md`, tableau). Script dans le
+  dossier temporaire de Claude, fichiers passés en argument, lancé avec
+  `python -E -P` (pas `-I`, qui masque les paquets installés pour l'utilisateur).
   La transcription reste hors du dépôt ; les noms d'outils qu'elle donne sont
   souvent déformés (pièges, ci-dessous). Sans outil de transcription : demander au
   membre la transcription ou des captures des moments clés.
 - Vidéo sans parole transcrite (musique seule, voix mêlée à la musique) ou texte
-  affiché à l'écran : planches-contact, une image toutes les 3 ou 4 secondes, dans
-  le dossier temporaire de Claude. Si la langue est mal reconnue, la forcer ; si la
-  transcription reste vide, essayer sans filtre de parole. Mémoire insuffisante :
-  traiter un fichier à la fois.
+  affiché à l'écran : planches-contact, une image toutes les 3 ou 4 secondes, avec
+  PyAV et Pillow (déjà installés avec faster-whisper ; Pillow 13.0.0 ou plus,
+  `docs/securite.md`), dans le dossier temporaire de Claude. Le navigateur intégré
+  de l'application de bureau n'agit pas sur un fichier local. Si la langue est mal
+  reconnue, la forcer (`language="fr"`, par exemple) ; si la transcription reste
+  vide, essayer sans filtre de parole (`vad_filter=False`). Mémoire insuffisante :
+  traiter un fichier à la fois, et demander au membre s'il faut arrêter Docker.
+- Le recueil peut tourner sans intervention, jusqu'au classement proposé et à
+  l'évaluation des outils : skill `avancer-en-express` (module « mode boosté et
+  avancée express »), qui prend cette revue pour exemple. Les décisions restent au membre.
 - Auteur : celui visible sur la capture ; sinon « non visible sur la capture ». Une
   attribution trouvée en ligne s'écrit à côté, signalée « non vérifiée ». Ne jamais
   déduire une identité d'un visage.
@@ -83,10 +94,11 @@ point, la décision du membre, la place prévue (section 5), la date.
 - Grille de `docs/outils.md` (« Évaluer un outil avant de l'adopter »). Rien n'est
   installé, cloné, téléchargé ni exécuté : on lit en ligne (page du dépôt, licence,
   code affiché, problèmes signalés).
-- Sous-agents en lecture seule, un lot de 3 ou 4 outils chacun, lancés en même
-  temps ; consigne et effort selon `docs/guide-prompting.md` (« Sous-agents » et
-  « Quand Claude Code confie lui-même une tâche ») : recueillir les faits peut
-  partir à l'agent `lecteur`, le verdict reste à la conversation principale. La
+- Sous-agents `lecteur-web` (lecture en ligne seulement, sans accès au poste), un
+  lot de 3 ou 4 outils chacun, lancés en même temps ; consigne et effort selon
+  `docs/guide-prompting.md` (« Sous-agents » et « Quand Claude Code confie
+  lui-même une tâche ») : ils recueillent les faits, le verdict reste à la
+  conversation principale. La
   consigne demande d'abord l'identité exacte de l'outil (piège des noms
   approximatifs, ci-dessous). Chaque fait du rapport porte sa source et une
   étiquette : [vérifié] (lu à la source), [déduit] (raisonnement), [non trouvé].

@@ -87,6 +87,11 @@ texte, arrondis, ombres.>
 - Composants interactifs complexes (fenêtre, menu, liste déroulante) : une
   bibliothèque sans style, évaluée avec la grille de `docs/outils.md`, habillée
   avec les jetons ; installée avec le premier composant qui en a besoin.
+  Fenêtre commune, une seule, dans `ui/` : rôle d'alerte pour confirmer une
+  action (elle ne se ferme pas d'un clic à côté, seulement par un de ses
+  boutons ou Échap), rôle de dialogue pour une petite saisie ; focus piégé,
+  page inerte, Échap. Une liste de choix simple reste un `<select>` natif
+  (`docs/architecture.md`, « Fenêtres, formulaires et actions »).
 
 ## 5. Règles du logiciel
 
@@ -121,12 +126,16 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
 - **Formulaires** : libellé visible au-dessus de chaque champ, jamais le seul texte
   d'exemple ; erreurs affichées sous le champ au plus tard à l'envoi, jamais pendant
   la frappe ; focus sur la première erreur ; message de succès seulement après un
-  enregistrement réel (réponse de l'API reçue). Un composant de champ commun
-  (libellé, aide, erreurs reliées au champ), un composant de message en tête.
+  enregistrement réel (réponse de l'API reçue). Un seul cadre de champ (libellé,
+  aide, note et erreurs reliés au champ), partagé par tous les champs ; un
+  composant de message en tête. Le message d'un champ s'efface dès qu'on le
+  modifie ; les autres restent jusqu'au prochain envoi. Une seule zone d'annonce
+  (`role="status"`) par écran, pour les actions comme pour les enregistrements.
   Saisie tolérante : accepter les formes courantes (« 1 250,50 », « 15/01/2026 »),
   à condition de toujours réafficher la valeur comprise avant l'enregistrement ; en
   cas de doute, refuser avec un message, jamais deviner (montants et dates :
-  `ecrire-du-typescript`).
+  `ecrire-du-typescript`). Une date incomplète est refusée sous son champ, sans
+  appel à l'API.
 - **Accessibilité** : chaque contrôle a un nom (libellé visible, ou `aria-label`
   pour un bouton qui n'a qu'une icône) ; titres sans saut de niveau ; lien « aller
   au contenu » ; contour de focus visible (2 px, au moins 3:1), jamais masqué par
@@ -134,8 +143,9 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
   qui informe, `alt=""` pour une image décorative.
 - **Mouvement** : n'animer que la position, l'opacité et la couleur ; survol vers
   150 ms, appui vers 90 ms, toute animation courante sous 300 ms ; pas de rebond ;
-  tout s'arrête avec « réduire les animations » (règle globale du système, à ne
-  pas contourner ; voir « À trancher »).
+  tout s'arrête avec « réduire les animations », fondus compris (règle globale du
+  système, à ne pas contourner ; choix du projet d'origine, plutôt que de garder
+  un fondu sans déplacement).
   - Un élément qui entre ou sort démarre vite puis ralentit (`ease-out`), jamais
     l'inverse : un départ lent donne l'impression que l'interface traîne.
   - Une action fréquente ou lancée au clavier (raccourci, touche Échap) est
@@ -162,8 +172,14 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
   générales.>
 - Fiche modifiée entre-temps par quelqu'un d'autre (409, verrouillage optimiste) :
   proposer de rouvrir la fiche ; la saisie en cours reste visible, pour la reporter.
+  Une fois la fiche rouverte, un champ que la personne n'a pas touché prend la
+  nouvelle valeur ; un champ changé des deux côtés garde sa saisie et montre
+  dessous la valeur enregistrée entre-temps, pour qu'elle choisisse.
 - Aucune erreur (400, 409, 500) ne vide le formulaire : le travail de l'utilisateur
   n'est jamais perdu.
+- Quitter une saisie modifiée et non enregistrée (lien de l'application, retour
+  arrière) demande confirmation dans la fenêtre commune ; onglet fermé ou
+  rechargé : l'alerte du navigateur. Rien n'est gardé dans le navigateur.
 - Hors de portée (404) : la page « introuvable », sans dire si l'élément existe.
 - Une action réservée à un autre rôle n'est pas proposée (l'API répondrait 404).
 
@@ -192,8 +208,6 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
 Questions à poser au membre la première fois que ce skill sert, puis à remplacer
 par la règle choisie :
 
-- « Réduire les animations » : garder un fondu sans déplacement, ou tout arrêter
-  (règle actuelle, sections 6 et 9) ?
 - Styles visuels à la mode (panneaux translucides et flous, cases de tailles
   variées, titre énorme, formes 3D douces) : en reprendre un pour une surface, ou
   aucun ? Les règles communes (section 4) écartent déjà les dégradés criards.
@@ -210,7 +224,7 @@ Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et l
   du texte et des contrôles.
 - Emil Kowalski, dépôt `emilkowalski/skills` (licence MIT), skills
   `review-animations` et `break-ui`, évalués et non installés : courbe de sortie,
-  plafond de durée, fréquence d'usage, mouvement réduit, pires données (sections 6,
-  9 et « À trancher »).
+  plafond de durée, fréquence d'usage, mouvement réduit, pires données (sections 6
+  et 9).
 - « 20 Principles of UX & Animation » (@charles.unemployed) : saisie tolérante (loi
   de Postel), durée des animations.

@@ -10,17 +10,20 @@ Dernière mise à jour : 26/11/2026.
 
 ## À savoir avant de lire
 
-- **Statut.** Ces pratiques reflètent l'état du projet d'origine au 17/11/2026
-  (`INVENTAIRE.md`, section 1). Une seule de ses pull requests avait été fusionnée :
-  la plupart de ces pratiques n'ont **pas encore été relues par un autre membre de
-  l'équipe**. À considérer comme une base solide, mais pas encore éprouvée par une
-  relecture humaine.
-- **Mise à jour en trois lots.** Ce catalogue est à jour pour le tronc commun
-  (lot 1), le backend et l'interface (lot 2), et les modules « plusieurs entreprises
-  clientes », « données personnelles », « reprise d'un logiciel existant »,
-  « veille » (lot 3B), « conversations et jetons » et « PR empilées » (lot 3C). Les
-  pratiques des autres modules et des garde-fous (lot 3) sont marquées « à venir »
-  là où elles manquent.
+- **Statut.** Ces pratiques reflètent l'état du projet d'origine au 25/11/2026
+  (son commit `08c8731`, `INVENTAIRE.md`, section 12). Ses pull requests jusqu'à la
+  #65 sont fusionnées. Celles qui ont apporté les mises à jour 4 et 5 du kit (de
+  la #66 à la #150) étaient encore ouvertes, sauf la #118 (fusionnée) et la #113
+  (fermée sans fusion). La plupart de ces pratiques n'ont donc **pas encore été
+  relues par un autre membre de l'équipe**. À considérer comme une base solide,
+  mais pas encore éprouvée par une relecture humaine.
+- **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
+  dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
+  10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
+  jetons, les garde-fous et le mode boosté, le backend, le pont et les données
+  personnelles, puis l'interface et la veille. Ce que le kit attend encore du
+  projet d'origine, ou fait autrement que lui, est listé dans `INVENTAIRE.md`,
+  section 8.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
@@ -575,6 +578,46 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   recueille et où il l'utilise ; un champ utilisé mais jamais recueilli est un
   défaut. (`CLAUDE.md`, « Reprise » ; skill `preparer-une-modification`)
 
+**Interface.** (skills `ecrire-du-typescript` et `concevoir-un-ecran` ;
+`docs/architecture.md`, de « Client de l'API et session » à « Fenêtres,
+formulaires et actions »)
+
+- **Un seul appel à l'API, qui ne lance jamais d'exception** : le genre d'erreur
+  est une liste fermée, traitée par un `switch` exhaustif ; les refus de session
+  (401, 403 « mot de passe à changer ») y forment un seul cas, que chaque écran
+  doit traiter : un oubli ne compile pas. L'adresse se construit depuis le
+  gabarit généré, avec encodage ; un paramètre qui viserait une autre adresse est
+  refusé sans rien envoyer.
+- **Un hook commun de chargement**, extrait dès le deuxième écran qui charge des
+  données : réponse dépassée ignorée, « Réessayer », rien demandé sous la fenêtre
+  de reconnexion, refus de session relancé une seule fois, contenu gardé pendant
+  un rechargement (`aria-busy`), un état par élément (`key`), et le résultat d'une
+  action affiché sans relecture (une relecture serait une consultation de plus au
+  journal). Une lecture partie avant une action et arrivée après est ignorée.
+- **Une seule page par écran, dans tous ses états** : le h1 reçoit le focus après
+  un changement d'adresse, et un h1 recréé à l'arrivée de la réponse le perdrait.
+  Le titre de l'onglet reste générique, sans nom.
+- **Dépendances permises entre dossiers** : le cadre importe les modules, jamais
+  l'inverse ; les éléments de base (`ui/`) n'importent ni le cadre ni les
+  modules ; chaque module possède ses adresses de page et ses appels à l'API.
+- **Une fenêtre commune**, sur une bibliothèque sans style (focus piégé, page
+  inerte, Échap ; une confirmation ne se ferme pas d'un clic à côté), et un
+  `<select>` natif pour une liste de choix simple.
+- **Formulaires** : un seul cadre de champ (libellé, aide, erreurs reliés au
+  champ), des retours d'erreur communs (messages sous les champs, focus sur la
+  première erreur), une seule zone d'annonce par écran ; la saisie dans un seul
+  état, changé par des fonctions pures testées par Vitest. Un montant saisi est
+  compris sans conversion en nombre, réaffiché, refusé plutôt que deviné ; une
+  date incomplète est refusée avant l'appel. Quitter une saisie modifiée demande
+  confirmation ; rien n'est gardé dans le navigateur.
+- **Conflit (409)** : la saisie est gardée ; une fois la fiche rouverte, un champ
+  non touché prend la nouvelle valeur, un champ changé des deux côtés montre la
+  valeur enregistrée entre-temps, pour choisir.
+- **Identifiant vérifié avant l'appel**, longueur maximale lue dans le schéma
+  généré, jamais recopiée du backend ; **avertissement avant la fin de la
+  session** (WCAG 2.2.1), avec « Rester connecté ».
+- **« Réduire les animations » arrête tout**, fondus compris.
+
 ## 6. Tests
 
 Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les écrans
@@ -656,9 +699,17 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
   tout : l'ordre de lecture et la justesse d'un libellé se regardent sur les
   captures.
 - **Une fausse API réaliste pour les écrans** : elle se comporte comme le vrai
-  backend sur ce qui compte (jeton anti-falsification, 401 sans session, 404), et
-  ses réponses sont typées par les types générés de l'API. Puis des vérifications
-  de bout en bout contre le vrai backend.
+  backend sur ce qui compte (jeton anti-falsification, personne attendue, 401 sans
+  session, 403 tant que le mot de passe est provisoire, 409 déjà connecté, 404),
+  et ses réponses sont
+  typées par les types générés de l'API. Pannes programmées (refus de session
+  pendant qu'on reste connecté, erreurs 500) et réponses retenues prouvent les
+  réponses dépassées et les nouveaux essais. Aides communes des vérifications dans
+  un seul fichier. Puis des vérifications de bout en bout contre le vrai backend.
+- **Horloge simulée** : avant d'avancer l'horloge, attendre que la page ait traité
+  la réponse qui programme le délai. **Un échec qui ne se reproduit pas seul** se
+  relance sous charge (`--repeat-each`, plusieurs processus, traces comprises),
+  jamais avec des nouvelles tentatives automatiques, qui le cacheraient.
 - **Un contrat entre deux parties se surveille par des exemples partagés comme
   données** (fichiers lus par les tests des deux côtés), ou par un schéma committé
   et vérifié à jour des deux côtés (schéma OpenAPI et types générés). Les tests
@@ -779,6 +830,11 @@ Repris de `docs/securite.md` et `docs/architecture.md`.
 - **Une seule personne connectée pour tous les onglets** : un onglet qui découvre
   qu'elle a changé se met d'accord avec les autres ; une session expirée masque la
   page sous la fenêtre de reconnexion, sans rien montrer de ce qu'elle contenait.
+  Chaque appel porte la personne affichée (en-tête `X-Expected-User`), que le
+  backend vérifie avant toute action : une action d'un onglet resté sur une autre
+  personne n'est jamais inscrite au nom de la nouvelle (`docs/securite.md`).
+- **Aucun nom dans le titre de l'onglet**, que l'historique du navigateur garde :
+  seul le h1, dans la page, peut en porter un.
 - **L'application refuse d'être affichée dans une autre page**
   (`Content-Security-Policy: frame-ancestors 'none'` sur le serveur de
   l'interface ; Django ne protège que ses propres réponses) : une page piège ne peut
@@ -911,8 +967,8 @@ Décisions de mise en œuvre du projet d'origine, hors de la liste du skill
     interface) ;
   - image Docker construite et l'application vérifiée dedans ;
   - scripts des skills : types stricts (mypy) et tests, sans environnement de
-    projet, avec des outils en version figée (les hooks de Claude Code : à venir,
-    module « garde-fous ») ;
+    projet, avec des outils en version figée, de même pour les hooks de Claude
+    Code (module « garde-fous ») ;
   - script de création du compte limité de la base lancé deux fois, pour prouver
     qu'il se relance ;
   - actions GitHub officielles seulement, figées par empreinte de commit ;
@@ -980,7 +1036,12 @@ Décisions de mise en œuvre du projet d'origine, hors de la liste du skill
   grille sans rien installer, par des sous-agents qui étiquettent chaque fait
   (vérifié, déduit, non trouvé) ; chaque décision va à une seule place, avec son
   crédit. Le nom d'un outil cité dans une vidéo est souvent approximatif : vérifier
-  son identité exacte avant de l'évaluer.
+  son identité exacte avant de l'évaluer. Une vidéo se transcrit sur le poste, hors
+  ligne (modèle déjà en cache, variables `HF_HUB_*` qui coupent tout appel) ; les
+  images s'extraient avec une bibliothèque toujours à jour (Pillow 13.0.0 ou plus :
+  elle traite des fichiers venus d'Internet) ; les faits sur un outil se
+  recueillent par un agent qui ne lit qu'en ligne (`lecteur-web`), sans accès au
+  poste.
 - **Règles d'installation** : jamais un ensemble d'outils en bloc ; version figée ;
   accord explicite. Un skill extérieur est lu puis recopié à la main seulement si sa
   licence le permet (avec licence, auteur, source, version) ; sinon on écrit le
@@ -1060,6 +1121,7 @@ Décisions de mise en œuvre du projet d'origine, hors de la liste du skill
 | Un test de recherche passe sur le poste et échoue en CI | Faker tire les dates autrement sous Windows et sous Linux : à graine égale, toutes les valeurs suivantes différaient, et un email tiré au hasard contenait le nom cherché. Tirage imposé partout, et le test ne compare que les fiches qu'il crée. |
 | Deux suites de tests lancées dans deux copies de travail échouent | Elles se disputaient la même base de test : une base par dossier. |
 | Trois tests de dates échouent quand la suite passe minuit | « Demain » était calculé dans les paramètres de `parametrize`, au rassemblement des tests : jamais de date ni d'heure calculée dans un paramètre ou au niveau du module, mais dans le test. |
+| Une vérification d'écran à horloge simulée échoue quelques fois sur 270 sous forte charge, jamais lancée seule | Le test avançait l'horloge dès le titre visible ; sous charge, la page traitait juste après la réponse qui programme le délai, posé alors trop tard. Attendre que la page ait traité cette réponse ; reproduire sous charge (`--repeat-each 30 --workers 12`, traces comprises), jamais avec des nouvelles tentatives automatiques. |
 | La démo refuse la connexion (« l'opération n'a pas abouti ») | Trois pièges à la suite : migrations non appliquées, `migrate` sans le compte propriétaire, comptage faussé par la Row-Level Security. Skill `lancer-la-demo`. |
 | Tests `transaction=True` impossibles | Django vide les tables à la fin avec le compte de l'application, qui n'en a pas le droit. Les tests restent dans une transaction annulée. |
 | Scripts shell en échec dans les conteneurs | Fins de ligne Windows : `.gitattributes` impose LF. |
