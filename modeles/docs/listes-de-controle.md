@@ -1,7 +1,7 @@
 # Listes de contrôle par étape
 
 Ce qui doit être vrai pour qu'une étape soit terminée. Les décisions et leurs raisons
-sont dans les autres documents (index dans `docs/plan-et-decisions.md`) ; ce document
+sont dans les autres documents (index dans `docs/index-des-documents.md`) ; ce document
 dit seulement comment vérifier qu'elles sont appliquées.
 
 Dernière mise à jour : JJ/MM/AAAA.

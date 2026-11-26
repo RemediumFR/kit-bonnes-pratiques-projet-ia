@@ -1,6 +1,6 @@
 ---
 name: verifier-dans-l-application
-description: "À suivre après toute modification visible de l'interface du projet, avant la PR. Lancer l'application en local (et le backend avec des données fictives quand l'écran en a besoin), la vérifier dans un vrai navigateur avec Playwright aux trois tailles d'écran, contrôler l'accessibilité avec axe, produire des captures pour la PR."
+description: "À suivre quand une modification visible de l'interface est prête, avant la PR. Lancer l'application en local avec des données fictives, la vérifier avec Playwright aux trois tailles d'écran, contrôler l'accessibilité avec axe, produire des captures."
 ---
 
 # Vérifier dans l'application

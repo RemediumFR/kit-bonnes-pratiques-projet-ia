@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 21/11/2026.
+Dernière mise à jour : 25/11/2026.
 
 ## À savoir avant de lire
 
@@ -51,7 +51,7 @@ Dernière mise à jour : 21/11/2026.
 2. Les hooks avant commit et une CI minimale (section 9), qui grandit avec le code.
 3. Les quatre skills les plus utiles : préparer une modification, corriger un bug,
    écrire des tests, préparer la PR (sections 1, 4 et 6).
-4. Les documents de base : point d'entrée avec index, page d'accueil, questions
+4. Les documents de base : index des documents, page d'accueil, questions
    ouvertes, points à valider, journal des problèmes, listes de contrôle par phase
    (sections 2 et 10).
 5. Le guide des demandes et des réponses (`docs/guide-prompting.md`) : c'est lui
@@ -79,6 +79,11 @@ Dernière mise à jour : 21/11/2026.
   vérification (et comment les vérifier), ce qui sera touché, choix (ce qui est
   laissé de côté et pourquoi), ce qui peut casser, raccourcis prévus, fichiers qui
   dépasseraient la taille limite. (skill `preparer-une-modification`)
+- **Chercher plutôt que tout relire** : les questions ouvertes et les points à
+  valider se cherchent par quelques mots-clés du sujet (`git grep`), et la
+  recherche est citée dans le plan (« aucune question ouverte sur … »). Dans le
+  projet d'origine, la consigne « toujours lire » ces deux documents n'était tenue
+  que dans moins d'une conversation sur deux. (skill `preparer-une-modification`)
 - **Lire avant de proposer** : le code concerné et le code voisin (pour en suivre les
   conventions), puis lister tout ce qui sera touché : appelants, tests, données de
   test, configuration, migrations, documentation. C'est le vrai périmètre de la
@@ -111,6 +116,10 @@ Dernière mise à jour : 21/11/2026.
 - **Un tableau « Quand… → Suivre »** dans `CLAUDE.md` déclenche les skills. Un skill
   n'y figure que s'il existe ; si un skill ou `CLAUDE.md` change, vérifier que l'autre
   reste cohérent. (`CLAUDE.md`, « Procédures »)
+- **La description d'un skill dit quand s'en servir** : elle commence par « À
+  suivre quand… », en 300 caractères au plus, sans le nom du projet. Claude Code
+  la charge dans chaque conversation et s'en sert pour choisir le skill à ouvrir.
+  Un test vérifie cette forme (`.claude/hooks/tests/test_skill_descriptions.py`).
 - **Accueillir un membre** (skill `accueillir-un-membre`) :
   - demander qui parle : prénom, aisance avec Git, le framework et Claude Code,
     préférence « l'essentiel » ou « le détail » ;
@@ -131,7 +140,7 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
 - **Une ligne en italique en tête de réponse** dit comment le message a été lu (ce
   qui est tranché, ce qui est une question, s'il y a un accord pour commencer), dès
   qu'il traite plusieurs points ou contient une décision.
-- **Un modèle de réponse Q1, Q2…** dès que la réponse attend une réponse : vide tout
+- **Un modèle de réponse Q1, Q2…** dans chaque réponse, sans exception : vide tout
   en haut, rempli avec les propositions de Claude tout en bas, chacun dans un bloc
   à copier, une ligne vide entre les questions. Les étiquettes repartent de Q1 à
   chaque réponse. Le membre copie le bloc du bas, le corrige et l'envoie : les
@@ -140,8 +149,9 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   hook de fin de tour vérifie le modèle et fait corriger un oubli, une fois par
   tour.
 - **La prochaine étape est toujours proposée**, comme une question du modèle, même
-  quand la tâche est finie. Dans l'application de bureau, un bouton « Go, tout le
-  bloc » valide toutes les propositions d'un clic.
+  quand la tâche est finie : quand rien ne reste à faire, elle propose de clore.
+  Dans l'application de bureau, un bouton « Go, tout le bloc » valide toutes les
+  propositions d'un clic.
 - **Côté membre** : répondre par étiquette, numéroter ses propres points (1), 2)…),
   dire si c'est une question, une décision ou une instruction, donner l'ordre et les
   limites. C'est ce qui aide le plus Claude.
@@ -163,7 +173,9 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   lance une session a le Remote Control, Claude l'active aussi sur la session
   lancée. L'application demande l'accord du membre, sauf s'il a autorisé l'outil
   dans ses réglages personnels (`permissions.allow`) ; activation refusée : le
-  membre l'active à la main. (`docs/guide-prompting.md`)
+  membre l'active à la main. Le lien n'est actif qu'à la fin du premier tour de
+  la session lancée : la conversation l'active de nouveau à la première note de
+  la session. (`docs/guide-prompting.md`)
 - **Sous-agents** : le critère est le volume de lecture, pas l'effort. Jamais pour
   écrire le code d'une fonctionnalité ni pour ce qui demande tout le contexte ; une
   lecture simple (chercher, inventorier, compter, citer) part sur Haiku avec un
@@ -230,9 +242,12 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
 
 ## 2. Documentation et décisions
 
-- **Un seul point d'entrée** (`docs/plan-et-decisions.md`) : le projet, la feuille de
-  route, et un index qui dit, pour chaque document, **quand le lire** et **quand le
-  mettre à jour**.
+- **Un seul point d'entrée, l'index des documents** (`docs/index-des-documents.md`),
+  importé par `CLAUDE.md` : un tableau qui dit, pour chaque document, ce qu'il
+  contient, **quand le lire** et **quand le mettre à jour**. Le projet et la feuille
+  de route restent dans `docs/plan-et-decisions.md`, lu au besoin : séparés dans le
+  projet d'origine, parce que Claude relit à chaque message ce qui est chargé dans
+  la conversation, et plus c'est long, plus chaque échange coûte.
 - **Une décision va dans son document thématique** (architecture, produit, outils,
   sécurité, conformité…), au format contexte / décision / conséquences / date. Les
   tableaux « Décision | Contexte | Conséquences » se relisent vite.
@@ -252,12 +267,16 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
 - **Ce qui est remis à plus tard** va dans la liste de contrôle de l'étape concernée,
   jamais seulement dans une description de PR ou une conversation. (`CLAUDE.md`)
 - **Une page d'accueil courte** (`docs/bienvenue.md`) qui décrit l'état du projet
-  *une fois la PR fusionnée*. Chaque PR importante y ajoute une seule ligne, avec le
-  lien vers la PR : jamais de récit, le détail est dans la PR et les documents. La
-  clôture d'une étape résume ses PR en une ligne et vide la liste « Depuis la
-  dernière étape close ». Environ 1 000 mots au plus : la règle « cinq minutes de
-  lecture » n'était pas tenue dans le projet d'origine tant qu'elle n'était pas
-  chiffrée. Son mode d'emploi est en commentaire, en tête du fichier.
+  *une fois la PR fusionnée*. Chaque PR, quel que soit son auteur, y ajoute une
+  ligne d'environ 40 mots, avec le lien vers la PR : jamais de récit, le détail est
+  dans la PR et les documents. Ainsi chaque membre sait ce qu'ont fait les autres ;
+  dans le même commit, l'auteur retire les lignes des autres membres qu'il a déjà
+  lues. 1 000 mots au plus : la règle « cinq minutes de lecture » n'était pas tenue
+  dans le projet d'origine tant qu'elle n'était pas chiffrée. Au-delà, les plus
+  anciennes lignes se regroupent par sujet et par auteur, les 5 plus récentes
+  restant entières. La clôture d'une étape résume ses PR en une ligne et vide la
+  liste « Depuis la dernière étape close ». Son mode d'emploi est en commentaire,
+  en tête du fichier.
 - **La ligne de la page d'accueil s'écrit à l'ouverture de la PR**, avec son vrai
   numéro : écrite plus tôt, elle n'a pas de numéro, et fait un conflit dès qu'une
   branche est mise à jour.
@@ -574,7 +593,8 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
   point à la fois, constater les échecs, puis restaurer.
 - **Couverture mesurée et affichée** dans la CI : un indicateur, pas un objectif ; pas
   de test inutile pour la faire monter.
-- **Corriger un bug** (skill `corriger-un-bug`) :
+- **Corriger un bug** (skill `corriger-un-bug`, qui sert aussi pour un problème
+  d'outil, de poste ou de CI qui résiste au diagnostic) :
   1. le reproduire par le même chemin que l'utilisateur, avec des données fictives ;
      s'il ne se reproduit pas, le dire, ne pas corriger à l'aveugle ;
   2. écrire le plus petit test qui échoue, **pour la bonne raison**, et le committer
@@ -813,7 +833,11 @@ reprise dans la PR ; un point sans objet est noté avec sa raison.
   - le plan gratuit de GitHub ne bloque pas la fusion d'une PR rouge sur un dépôt
     privé : règle d'équipe, PR rouge, pas de fusion ;
   - un hook qui corrige tout seul fait échouer le job : lancer les hooks sur son
-    poste, committer, pousser.
+    poste, committer, pousser ;
+  - une panne passagère du réseau pendant l'installation des outils (registre
+    npm, modules Go) fait échouer un travail sans rapport avec la PR : relancer
+    le seul travail en échec (`gh run rerun <passage> --failed`), sans autre
+    changement.
 - **Une fausse alerte du détecteur de secrets** : son empreinte dans un fichier
   d'exceptions (`.gitleaksignore`), avec la raison dans la PR ; jamais le détecteur
   désactivé.

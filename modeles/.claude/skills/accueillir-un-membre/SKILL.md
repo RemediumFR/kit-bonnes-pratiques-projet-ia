@@ -1,6 +1,6 @@
 ---
 name: accueillir-un-membre
-description: À suivre au début d'une conversation quand on ne sait pas encore à qui l'on parle (la mémoire de Claude ne le dit pas), ou quand quelqu'un dit qu'il découvre le projet, revient après une absence ou veut faire le point. Demander qui parle, adapter le niveau d'explication, rappeler ce que la personne a manqué depuis son absence et proposer une seule prochaine action.
+description: "À suivre quand on ne sait pas à qui l'on parle (la mémoire ne le dit pas), ou quand quelqu'un découvre le projet, revient après une absence ou veut faire le point. Demander qui parle, adapter les explications, dire ce qui a changé, proposer une seule prochaine action."
 ---
 
 # Accueillir un membre de l'équipe

@@ -1,7 +1,7 @@
 # Questions ouvertes
 
 Sujets en attente de décision. Une question tranchée est retirée d'ici et sa décision
-inscrite dans le document concerné (index de `docs/plan-et-decisions.md`).
+inscrite dans le document concerné (voir l'index, `docs/index-des-documents.md`).
 
 Les questions métier et réglementaires que seul le responsable métier peut trancher
 sont dans `docs/points-a-valider.md`, pas ici. Ce tableau garde les autres sujets :

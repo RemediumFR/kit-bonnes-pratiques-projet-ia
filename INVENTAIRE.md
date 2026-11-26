@@ -322,6 +322,14 @@ que des cases non cochées de ses listes de contrôle : passées ici le 25/11/20
 | Durée de validité du mot de passe provisoire | case non cochée |
 | Limite de débit et compte de base limité pour chaque service | cases non cochées |
 
+Repéré en écrivant le lot 5A (25/11/2026), à trancher d'abord dans le projet
+d'origine :
+
+| Point | État au 25/11/2026 |
+|---|---|
+| Page d'accueil, équipe de plus de deux membres : l'auteur d'une PR retire les lignes des autres membres qu'il a lues, alors qu'un troisième membre ne les a peut-être pas encore lues | la source, à deux membres, ne rencontre pas le cas ; le kit garde sa règle et le signale dans les hypothèses du `README.md`. Piste : ne retirer une ligne qu'une fois lue par tous les autres membres |
+| Modèle de réponse : `CLAUDE.md` dit encore « si la réponse attend au moins une réponse », alors que le guide-prompting dit « dans chaque réponse », sans exception | même écart dans la source ; cohérent sur le fond (la question de la suite est toujours posée), mais un débutant peut y lire une dispense. Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -866,6 +874,79 @@ Résultats dans la description de la PR : recherche des noms du projet d'origine
 gitleaks, ruff, mypy strict, tests des hooks et des scripts du skill,
 `settings.json` valide, repères recomptés, relecture indépendante, comparaison de
 fond avec la source (section 9, scénario 7).
+
+### Lot 5A : tronc commun (25/11/2026)
+
+État lu : le commit `08c8731` du projet d'origine, toujours le haut de sa pile au
+moment d'écrire (après `git fetch`, sa PR #150), donc l'état du tri de la
+section 12 ; lu par `git show` et `git diff 41e5cc5 08c8731`, sans changer de
+branche dans sa copie de travail. Écrit sur `maj/lot-5a-tronc-commun`, partie de
+`maj/lot-5-inventaire` (`5eafd8c`). Noms propres, dates de décision, numéros de PR
+et mesures datées retirés ou rendus en « projet d'origine ». Aucun nouveau
+repère : 123 lignes dans 54 fichiers, comme avant.
+
+| Ligne de la section 12 | Ce qui a été fait |
+|---|---|
+| Index des documents | `docs/index-des-documents.md` (nouveau) : le tableau qui finissait `plan-et-decisions.md`, plus une ligne pour le plan lui-même et une pour `docs/plans-boost/` (présente dans la source), lignes de module marquées (architecture, conformité, consommation, plans du mode boosté, conversations archivées), comme le dit le mode d'emploi ; les lignes propres à la source (inventaire du logiciel repris, écrans de la maquette, site vitrine) ne sont pas reprises. Importé par `CLAUDE.md` (« Contexte », « Documentation du projet ») ; `modeles/README.md` ; renvois de `listes-de-controle.md`, `questions-ouvertes.md` et `bienvenue.md` (« Par où commencer ») ; mode d'emploi, tronc commun ; catalogue, « Par où commencer » et section 2 |
+| Tableau « Documents du projet » (R−) | retiré de `plan-et-decisions.md` : son en-tête renvoie à l'index, et sa section « Documents du projet » n'est plus qu'un renvoi, comme dans la source ; renvois de `preparer-la-pr` (section 4) et `revue-des-ressources` (sections 2 et 5) |
+| Descriptions des skills | les 16 `SKILL.md` du kit commencent par « À suivre quand… », 300 caractères au plus, entre guillemets : reprises de la source, mots du métier retirés, modules dits quand il le faut (« si l'équipe empile ses PR »). « Mesurer les lectures de Claude » (`archiver-les-conversations`) attend `measure_reads.py` au lot 5B ; le dix-septième skill de la source (`lancer-la-demo`) arrive au lot 5D. Test `.claude/hooks/tests/test_skill_descriptions.py` repris ; seule différence de code : au moins 6 skills trouvés (le tronc commun) au lieu de 17, puisque des modules peuvent être retirés. Essai qui échoue : une description qui ne commence pas par « À suivre quand » fait échouer le test (copie dans un dossier temporaire). Mode d'emploi : le test reste quand le module garde-fous est retiré ; catalogue, section 1 |
+| Recherche ciblée (R ; « Toujours lire » : R−) | `preparer-une-modification`, section 2 (« Situer la tâche » ; le tri de la section 12 dit « section 1 » par erreur) ; le chiffre de la source devient « moins d'une conversation sur deux » ; catalogue, section 1 |
+| Modèle sans exception, message d'attente (R ; dispense : R−) | `docs/guide-prompting.md` : règle 2, paragraphe « Pas d'exception » à la place de la dispense ; un message qui attend la réponse du membre n'est pas un message d'attente ; catalogue, section 1. « Lancé pendant ce tour ou le précédent » arrive au lot 5C avec `turn_guard.py` : le hook du kit ne reconnaît encore que le tour en cours, et le guide ne décrit que ce qu'il fait |
+| Remote Control au premier tour | `docs/guide-prompting.md`, « Le Remote Control suit les sessions lancées » ; `travailler-en-mode-booste`, section 8 ; catalogue, section 1 |
+| Erreur constatée | `docs/guide-prompting.md`, « Erreurs de Claude constatées » : troisième ligne d'exemple. Sa colonne « Ce qu'il fallait faire » s'en tient au rapport par message, déjà exigé par le skill du mode boosté ; la relance d'office et le contrôle par `turn_guard.py` s'y ajoutent au lot 5C, qui les apporte |
+| Page d'accueil (R ; « deux ajouts » : R−) | mode d'emploi de `docs/bienvenue.md` réécrit ; `CLAUDE.md`, « Documentation du projet » ; `preparer-la-pr`, sections 4 et 6 ; index ; catalogue, section 2. « L'autre membre » devient « les autres membres » ; le cas d'une équipe de plus de deux membres est en section 8. Sans les outils du lot 5C, l'auteur compte les mots et repère les lignes lues lui-même : le contrôle au commit et les commandes de `welcome.py` (`removable`, `count`) arrivent au lot 5C, avec leur mention dans `CLAUDE.md` (« contrôle au commit »), le mode d'emploi et `preparer-la-pr` |
+| `corriger-un-bug` élargi | description du skill (le tableau « Procédures » de `CLAUDE.md` le disait déjà) ; catalogue, section 6 |
+| CI : panne réseau | `docs/outils.md`, « Limites connues de la CI », nouvelle ligne ; la relance automatique, remise à plus tard dans la source, n'est pas reprise (arriéré propre) ; catalogue, section 9 |
+| Durée des tests (=) | déjà dans le kit (`docs/outils.md`, « Durée des tests », `force_login`) : rien à faire |
+| Relecture (N) | rien à faire : `CLAUDE.md` garde « qui relit quoi » en repère |
+
+Autres fichiers touchés : `README.md` du kit (date ; statut : mise à jour 4 faite,
+son lot 4C absorbé, mise à jour 5 en cours) ; date du catalogue.
+
+#### Décisions prises seul
+
+L'utilisateur a autorisé ce lot à aller jusqu'au bout sans attendre ses réponses : chaque
+question a été tranchée par l'option la plus prudente et la plus fidèle à la source.
+
+| Question | Décision et résolution appliquée |
+|---|---|
+| Pièces d'un lot suivant citées par la source (commandes de `welcome.py`, contrôle au commit, relance d'office et contrôle du rapport par `turn_guard.py`, mesure des lectures) | jamais présentées comme livrées : la règle est écrite sans elles, et chaque mention manquante est nommée plus haut avec le lot qui l'apporte (5B ou 5C) |
+| Message d'attente « lancé pendant ce tour ou le précédent » : le hook du kit ne connaît que le tour en cours | le guide garde « pendant ce tour » jusqu'au lot 5C, qui apporte le hook et la phrase ensemble (d'abord écrit comme la source, corrigé après la relecture) |
+| Nombre minimal de skills dans le test (17 dans la source) | 6, les skills du tronc commun, pour qu'un projet qui retire des modules garde un test qui passe ; le reste du code est identique |
+| Place du test des descriptions (dossier des hooks, module garde-fous) | même place que dans la source ; le mode d'emploi dit de le garder seul quand le module est retiré |
+| Lignes de l'index absentes du tableau du kit | ligne `docs/plans-boost/` ajoutée (elle est dans la source), lignes de module marquées ; lignes propres au métier d'origine laissées de côté |
+| Chiffre de la consigne « toujours lire » (12 à 30 conversations sur 75 dans la source) | rendu en « moins d'une conversation sur deux », sans mesure datée |
+| Relance automatique de la CI après une panne réseau | non reprise : dans la source, case de son arriéré, pas une pratique faite |
+| Retrait des lignes lues dans une équipe de plus de deux membres | règle de la source reprise telle quelle dans les modèles ; la limite est dite dans les hypothèses du `README.md` du kit et inscrite en section 8, à trancher d'abord dans le projet d'origine |
+| `CLAUDE.md` du modèle : « si la réponse attend au moins une réponse », moins strict que le guide | laissé identique à la source, écart inscrit en section 8 |
+| Ligne `docs/consommation-ia/` de l'index, plus pauvre que celle de la source (`tarifs.csv` jamais modifié, audits, `--summary`) | inchangée ici : l'écart existait avant ce lot, et l'audit des jetons est au lot 5B, qui la recompare |
+| Statut du `README.md` du kit, resté à « 4B et 4C à écrire » | mis à jour : 4A et 4B faits, 4C absorbé, 5A fait, 5B à 5E à écrire |
+
+#### Relecture indépendante
+
+Un sous-agent (effort élevé, lecture seule) a relu tout le diff contre la source
+au `08c8731`. Corrigés :
+
+- un prénom de l'équipe d'origine dans la rubrique « Décisions prises seul » :
+  remplacé par « l'utilisateur ». Le motif de recherche des noms ne trouvait pas les
+  lettres accentuées (`[ée]` sans réglage de langue) : recherche refaite avec
+  `(é|e)` ;
+- le guide décrivait un contrôle que le hook du kit ne fait pas encore (message
+  d'attente du tour précédent) : phrase ramenée au tour en cours jusqu'au lot 5C ;
+- index : lignes de module marquées pour l'architecture et la conformité ; l'index
+  cité dans le mode d'emploi parmi les fichiers communs à nettoyer ;
+- statut du tronc commun : « à jour (lot 5A ; les lots 5B et 5C le complètent) » ;
+- limite « deux membres » de la page d'accueil dite dans les hypothèses du
+  `README.md` ; écart du `CLAUDE.md` sur le modèle de réponse inscrit en section 8 ;
+- formulations : « l'auteur de la PR » dans `preparer-la-pr`, « voir l'index »,
+  redite du mode d'emploi, ligne trop longue du catalogue, en-tête de l'index sans
+  jargon ; section du tri corrigée dans l'entrée.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff, mypy strict, tests des hooks (dont le nouveau test, et son essai
+qui échoue), repères recomptés, relecture indépendante.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

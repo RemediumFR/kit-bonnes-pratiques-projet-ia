@@ -1,6 +1,6 @@
 ---
 name: travailler-en-mode-booste
-description: "À suivre quand un membre veut enchaîner plusieurs PR en mode boosté (module à l'essai). Plan écrit dans docs/plans-boost/, validé par le message « mode boosté : go <nom> », puis envoi des branches boost/ et ouverture des PR du plan sans nouvel accord à chaque PR. Toutes les autres règles restent ; un problème rencontré est tranché seul, avec l'option la plus prudente et une ligne « à valider », sauf la liste des arrêts ; pause toutes les N PR, fixée par le plan (5 par défaut). À l'essai : une session par PR, qui prépare sans envoyer."
+description: "À suivre quand un membre veut enchaîner plusieurs PR en mode boosté, ou envoie « mode boosté : go <nom> ». Plan dans docs/plans-boost/, PR ouvertes sans accord à chaque PR, problèmes tranchés par l'option la plus prudente, pauses fixées par le plan."
 ---
 
 # Travailler en mode boosté
@@ -435,8 +435,11 @@ dans une seule conversation finit compactée, et le détail des skills lus s'y p
   après son lancement (règle et limites : `docs/guide-prompting.md`, « Le
   Remote Control suit les sessions lancées »). Sans cela, la session d'une PR
   reste invisible depuis le téléphone, et ses demandes d'autorisation bloquent
-  la chaîne. Une activation refusée n'est pas un arrêt de la section 5 : le
-  dire en une ligne et continuer.
+  la chaîne. Le lien n'est actif qu'à la fin du premier tour de la session, même
+  si l'activation répond « on » avant : la conversation validée l'active aussi à
+  la première note de la session et le relit (même passage du guide ; constaté
+  dans le projet d'origine). Une activation refusée n'est pas un arrêt de la
+  section 5 : le dire en une ligne et continuer.
 - **Si les sessions ne peuvent pas être lancées** (outil absent du poste, refus
   de l'application dans un tour ouvert par l'utilisateur ; le refus dans un tour
   ouvert par un rapport se traite par la carte, puce précédente) : le dire, et

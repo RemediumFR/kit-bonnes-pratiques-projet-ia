@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 21/11/2026.
+Dernière mise à jour : 25/11/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -18,24 +18,29 @@ Dernière mise à jour : 21/11/2026.
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
 d'origine au 17/11/2026 : tronc commun et catalogue (lot 1), backend et interface
 (lot 2), modules à la carte et garde-fous de Claude Code (lot 3). Les trois sont
-faits (tableau ci-dessous). Une mise à jour 4 reprend ce que le projet d'origine
-a appris jusqu'au 21/11/2026, en trois lots (`INVENTAIRE.md`, section 11) : le
-lot 4A (tronc commun et PR empilées) est fait ; les lots 4B (garde-fous, mode
-boosté, conversations et jetons) et 4C (backend, pont, interface, sécurité,
-données personnelles, veille) restent à écrire. La plupart de ces pratiques
+faits (tableau ci-dessous). Une mise à jour 4 a repris ce que le projet d'origine
+avait appris jusqu'au 21/11/2026 (`INVENTAIRE.md`, section 11) : lots 4A (tronc
+commun et PR empilées) et 4B (garde-fous, mode boosté, conversations et jetons) ;
+son lot 4C, jamais écrit, est absorbé par la mise à jour 5. Celle-ci reprend ce
+que le projet d'origine a appris jusqu'au 25/11/2026, en cinq lots (section 12) :
+le lot 5A (tronc commun) est fait ; les lots 5B (PR empilées, conversations et
+jetons), 5C (garde-fous et mode boosté), 5D (backend, pont, données
+personnelles) et 5E (interface et veille) restent à écrire. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée.
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
 Code dans un terminal ; des postes Windows avec Git Bash ; une équipe francophone ;
-une feuille de route par étapes.
+une feuille de route par étapes. La page d'accueil retire une ligne dès que
+l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
+`INVENTAIRE.md`, section 8).
 
 ## Ce que contient `modeles/`, bloc par bloc
 
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
-| **Tronc commun** | `CLAUDE.md`, `README.md`, `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` | à jour (lot 4A) |
+| **Tronc commun** | `CLAUDE.md`, `README.md`, `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, jeu de données fictif en squelette) | à jour (lot 2) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API, captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` | à jour (lot 2) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` | à jour (lot 2) ; seulement si les deux modules sont présents |
@@ -81,7 +86,9 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    portent son nom (`ci-backend.yml`, `ci-frontend.yml`). Les lignes propres à un
    module dans un fichier commun sont repérées par un commentaire (`.gitignore`,
    `.pre-commit-config.yaml`, `.semgrepignore`, `docker-compose.yml`, `CLAUDE.md`,
-   `docs/architecture.md`, `docs/securite.md`). Dans le tableau « Procédures » de
+   `docs/architecture.md`, `docs/securite.md`), ou par la mention du module
+   (`docs/index-des-documents.md`, importé dans chaque conversation : y retirer
+   les lignes des documents absents). Dans le tableau « Procédures » de
    `CLAUDE.md`, ne garder que les skills présents.
 
    **Modules liés.** Les scripts des modules « conversations et jetons » et « PR
@@ -97,7 +104,10 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    ses conversations.
 
    Sans le module « garde-fous de Claude Code » : retirer aussi le mode boosté (il
-   en dépend), `.claude/hooks/`, le bloc `hooks` de `.claude/settings.json`, et les
+   en dépend), `.claude/hooks/` sauf `tests/test_skill_descriptions.py` (tronc
+   commun, ne dépend d'aucun hook : le garder seul dans ce dossier, sans
+   `conftest.py` ni `guard_helpers.py`, lancé par `ci-skills.yml` s'il est gardé,
+   sinon à la main avec pytest), le bloc `hooks` de `.claude/settings.json`, et les
    paragraphes et sections marqués de ce module (`CLAUDE.md`, `docs/outils.md`,
    `docs/securite.md`, `docs/guide-git.md`, section 6 de `preparer-la-pr`). Sans le
    module « mode boosté et avancée express » : retirer ses deux skills,

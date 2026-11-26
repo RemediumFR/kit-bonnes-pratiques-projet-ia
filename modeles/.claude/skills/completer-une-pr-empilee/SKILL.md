@@ -1,6 +1,6 @@
 ---
 name: completer-une-pr-empilee
-description: À suivre pour ajouter un commit à une PR ouverte sur laquelle d'autres PR sont empilées (correction issue de sa relecture, question qu'elle laissait en suspens puis tranchée, ligne remise à plus tard), puis mettre à jour les PR du dessus par des fusions en cascade, sans jamais réécrire une branche envoyée. Garde « 1 PR = 1 sujet » sans écraser ce que d'autres ont poussé, même quand les PR du dessus appartiennent à un autre membre. Rien n'est poussé sans accord.
+description: "À suivre quand on ajoute un commit à une PR ouverte sous d'autres PR empilées (correction de relecture, question tranchée, ligne remise à plus tard). Met à jour les PR du dessus par des fusions en cascade, sans réécrire une branche envoyée ni rien pousser sans accord."
 ---
 
 # Compléter une PR empilée

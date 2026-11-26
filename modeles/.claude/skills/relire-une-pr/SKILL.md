@@ -1,6 +1,6 @@
 ---
 name: relire-une-pr
-description: À suivre pour relire une pull request ou une branche du projet. Grille de relecture, trois niveaux de gravité, un cas concret par remarque, revue de sécurité sur les zones sensibles. Prépare la relecture humaine, ne la remplace pas.
+description: "À suivre quand on relit une pull request ou une branche. Grille de relecture, trois niveaux de gravité, un cas concret par remarque, revue de sécurité sur les zones sensibles. Prépare la relecture humaine, ne la remplace pas."
 ---
 
 # Relire une PR

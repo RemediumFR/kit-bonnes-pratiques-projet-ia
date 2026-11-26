@@ -999,6 +999,7 @@ n'exige aucun hook.
 | Semgrep lancé en local dans Docker sous Windows peut ne jamais finir : il parcourt tout le dossier partagé, environnements `.venv` compris | Commande sans fin, conteneur qui continue de tourner | Masquer chaque `.venv` au conteneur (`-v /src/<dossier>/.venv`) ; toujours `--rm` et `--name` ; vérifier à la fin qu'aucun conteneur ne reste. |
 | pre-commit et Semgrep sont installés par `pip` en version figée, sans vérification d'empreinte | Un paquet falsifié publié sous ce numéro de version serait installé | Risque faible : PyPI interdit de republier un numéro de version. À durcir avec un fichier de verrouillage quand le projet en a un. |
 | Versions figées, sans mise à jour automatique | Les corrections de failles des nouvelles versions ne nous profitent pas | Mise à jour manuelle dans une PR `chore`, version publiée depuis au moins deux semaines ; pour une action GitHub, empreinte vérifiée avec `git ls-remote`. |
+| Pannes passagères du réseau pendant l'installation des outils : registre npm (`npm audit signatures` : `FETCH_ERROR … invalid json response body`) ou serveur des modules Go (gitleaks construit par `go install` : `proxy.golang.org … stream error`) | Un travail passe au rouge sans rapport avec la PR ; les autres PR, à la même configuration, restent au vert | Relancer le seul travail en échec (`gh run rerun <passage> --failed`), sans autre changement ; tout autre échec se diagnostique (skill `corriger-un-bug`). |
 
 ### Durée des tests
 

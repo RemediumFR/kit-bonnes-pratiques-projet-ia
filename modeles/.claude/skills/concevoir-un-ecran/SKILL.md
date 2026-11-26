@@ -1,6 +1,6 @@
 ---
 name: concevoir-un-ecran
-description: "À suivre pour concevoir ou modifier un écran de l'interface du projet. Structure tirée de la maquette de référence, apparence par le système de design et ses règles, quatre états, erreurs de l'API sans perte de saisie, accessibilité, vérifications avant de rendre la main."
+description: "À suivre quand on conçoit ou modifie un écran de l'interface. Structure tirée de la maquette de référence, système de design, quatre états, erreurs de l'API sans perte de saisie, accessibilité."
 ---
 
 # Concevoir un écran

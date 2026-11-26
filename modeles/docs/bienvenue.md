@@ -9,29 +9,31 @@ les PR qu'elle cite.
 
 <!--
 Mode d'emploi de la mise à jour (invisible à l'affichage) :
-- Qui : la PR elle-même, si elle est importante (crée un module, refond une partie,
-  modifie plus d'environ 300 lignes hors tests et migrations) ou change ce qu'un
-  nouvel arrivant doit savoir.
-- Quand : à l'ouverture de la PR, avec son vrai numéro, sous l'accord de l'envoi
-  (skill preparer-la-pr, section 6). Le texte est préparé avant et présenté avec la
+- Qui : chaque PR, quel que soit son auteur, pour que chaque membre sache ce
+  qu'ont fait les autres.
+- Quand : à l'ouverture de la PR (ou à son passage en « prête à relire »), avec
+  son vrai numéro, sous l'accord de l'envoi (skill preparer-la-pr, section 6),
+  dans un commit à part. Le texte est préparé avant et présenté avec la
   description.
-- Quoi : deux ajouts, jamais de récit (le détail est dans la PR et dans les
-  documents thématiques) :
-  - le lien vers la PR sur la ligne de son étape, ou de l'outillage, dans « Où en
-    est le projet » ;
-  - une ligne en haut de « Depuis la dernière étape close » : date, lien, ce que la
-    personne peut désormais faire, savoir ou doit respecter (dont ce qu'il faut
-    faire après avoir récupéré le code), et le document où trouver le détail.
-  Ajuster au besoin « Ce qui t'attend ».
-- Quand une étape se clôt : la PR de clôture résume la ligne de l'étape dans « Où en
-  est le projet » (dates, liens vers toutes ses PR, liste de contrôle), et vide
-  « Depuis la dernière étape close » : chaque PR y est déjà citée sur sa ligne. Une
-  consigne encore à faire passe dans « Ce qui t'attend ».
-- Longueur : environ 1 000 mots affichés au plus, hors ce mode d'emploi et les
-  adresses des liens (cinq minutes de lecture). Au-delà, la PR qui dépasse regroupe
-  les plus anciennes lignes de « Depuis la dernière étape close » par sujet, en une
-  ligne de liens chacune.
-- Mettre à jour la date « Dernière mise à jour ».
+- Quoi, dans ce commit :
+  1. le lien vers la PR sur la ligne de son étape, ou de l'outillage, dans « Où
+     en est le projet » ;
+  2. une ligne en haut de « Depuis la dernière étape close », 40 mots environ,
+     jamais de récit : date, lien, ce que les autres membres peuvent désormais
+     faire, savoir ou doivent respecter (dont ce qu'il faut faire après avoir
+     récupéré le code), et le document du détail ;
+  3. retirer les lignes que l'auteur de la PR a déjà lues : celles dont toutes
+     les PR sont d'autres membres ; une consigne encore à faire passe dans « Ce
+     qui t'attend » ;
+  4. si le fichier dépasse 1 000 mots affichés (hors ce mode d'emploi et les
+     adresses des liens) : les 5 lignes les plus récentes restent entières, les
+     plus anciennes se regroupent par sujet et par auteur, une ligne de liens
+     chacune. Une ligne regroupée ne mélange jamais les PR de deux auteurs.
+  Ajuster au besoin « Ce qui t'attend », et la date « Dernière mise à jour ».
+- Quand une étape se clôt : la PR de clôture résume la ligne de l'étape dans « Où
+  en est le projet » (dates, liens, liste de contrôle) et vide « Depuis la
+  dernière étape close » ; une consigne encore à faire passe dans « Ce qui
+  t'attend ».
 -->
 
 ## Le projet en trois phrases
@@ -70,7 +72,8 @@ où trouver le détail). »
 
 ## Par où commencer
 
-1. `docs/plan-et-decisions.md` : le projet, la feuille de route, l'index des documents.
+1. `docs/plan-et-decisions.md` : le projet, la feuille de route ; l'index des documents est
+   dans `docs/index-des-documents.md`.
 2. `docs/guide-git.md` : comment on travaille, de la branche à la fusion.
 3. `docs/guide-prompting.md` : comment rédiger une demande à Claude Code.
 

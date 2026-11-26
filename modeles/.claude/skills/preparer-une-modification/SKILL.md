@@ -1,6 +1,6 @@
 ---
 name: preparer-une-modification
-description: À suivre avant toute modification de code dans le projet (fonctionnalité, correction, refonte). Comprendre la demande, lire la liste de contrôle de l'étape en cours, repérer tout ce qui sera touché, choisir le moins de code possible, puis présenter le plan et attendre sa validation. Avec le module « PR empilées », une fois le plan validé, réserver sa place en haut de la pile par une PR « en préparation », avant d'écrire le code.
+description: "À suivre quand une modification de code se prépare (fonctionnalité, correction, refonte), avant d'écrire la moindre ligne. Comprendre la demande, situer la tâche, présenter le plan et attendre sa validation, puis, si l'équipe empile ses PR, réserver sa place en haut de la pile."
 ---
 
 # Préparer une modification
@@ -22,7 +22,15 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   deviennent des scénarios de vérification.
 - Ouvrir les documents de l'index utiles au sujet (décisions produit, architecture,
   sécurité...).
-- Toujours lire `docs/questions-ouvertes.md` et `docs/points-a-valider.md`.
+- Chercher le sujet de la tâche dans `docs/questions-ouvertes.md` et
+  `docs/points-a-valider.md` : quelques mots-clés (module, champ, écran, numéro de
+  point), par exemple
+  `git grep -n -i -e "<mot>" -e "<autre mot>" -- docs/questions-ouvertes.md docs/points-a-valider.md`.
+  Ne lire que les passages trouvés, et citer la recherche dans le plan (« aucune
+  question ouverte sur … »). Dans le projet d'origine, cette recherche a remplacé
+  une consigne « toujours lire » les deux documents : elle n'était tenue que dans
+  moins d'une conversation sur deux, et faisait relire deux longs documents dont
+  une petite partie touche la tâche (audit des jetons).
   Une question en attente qui touche la tâche est soit bloquante (s'arrêter et le
   dire), soit appliquée en attendant selon sa proposition, isolée, marquée
   `# EN ATTENTE <numéro>` et inscrite au tableau « Ce que le code applique en
