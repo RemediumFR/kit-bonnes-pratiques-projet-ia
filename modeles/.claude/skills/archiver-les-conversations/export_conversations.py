@@ -36,7 +36,6 @@ import argparse
 import json
 import re
 import sys
-import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -44,8 +43,15 @@ from pathlib import Path
 from typing import Any
 
 from conversation_folders import default_source_dirs
-from redaction import load_masked_words, mask_file, redact
-from stack_check import StackCheckError, check_archive_target
+from merge_archives import check_archive_target
+from redaction import (
+    contains_masked_word,
+    file_name_form,
+    load_masked_words,
+    mask_file,
+    redact,
+)
+from stack_check import StackCheckError
 
 # Taille maximale d'un fichier Markdown produit, en octets. Le hook
 # check-added-large-files refuse les fichiers de plus de 500 Ko : on reste
@@ -54,6 +60,30 @@ MAX_PART_BYTES = 400_000
 
 # Longueur maximale du résumé d'une commande ou d'un appel d'outil.
 MAX_TOOL_SUMMARY = 300
+
+# Longueur à laquelle les titres étaient coupés dans les noms de fichier avant les
+# noms stables, et longueur minimale d'un début de mot masqué reconnu à la fin d'un
+# titre coupé (`title_holds_masked_word`).
+OLD_TITLE_LIMIT = 60
+MIN_CUT_PREFIX = 4
+
+# Refus d'un ancien nom de fichier qui contient un mot de la liste à masquer
+# (`named_with_masked_words`), et signal d'un fichier non réécrit qui en contient
+# un (`stale_report`) : relevé par une revue de sécurité. Ni le mot ni
+# l'ancien nom ne sont affichés, seulement l'identifiant de la conversation.
+MASKED_NAME_REFUSAL = (
+    "Refus : le nom de fichier d'une conversation déjà archivée contient un mot "
+    "de la liste à masquer (conversation(s) {ids}). L'export garde le nom d'une "
+    "conversation archivée et ne le corrigerait pas. Renommer ses fichiers "
+    "(`*_<identifiant>*.md`) au format `<date>_<identifiant>`, en gardant leur "
+    "fin (`_partie-N`, `_sous-agent-…`), avec `git mv`, dans un commit séparé, "
+    "puis relancer l'export (skill archiver-les-conversations, section 3). Rien "
+    "n'a été écrit."
+)
+STALE_MASKED_FLAG = (
+    " (contient un mot de la liste à masquer : le montrer au membre, puis le "
+    "retirer avec `git rm`, après son accord, dans un commit séparé)"
+)
 
 SYSTEM_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 
@@ -331,15 +361,6 @@ def read_subagents(conversation: Conversation, member: str) -> list[Conversation
     return subagents
 
 
-def slugify(text: str) -> str:
-    """Transforme un titre en nom de fichier : minuscules, sans accent."""
-    ascii_text = (
-        unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
-    )
-    slug = re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")
-    return slug[:60].strip("-") or "conversation"
-
-
 def header_lines(conversation: Conversation, member: str) -> list[str]:
     """En-tête de l'export : d'où vient le texte, et ce qui en a été retiré."""
     dates = (
@@ -438,14 +459,105 @@ def render(
 
 
 def write_parts(dest: Path, base: str, contents: list[str]) -> list[Path]:
-    """Écrit les parties d'un export : `<base>.md`, ou `<base>_partie-N.md`."""
+    """Écrit les parties d'un export : `<base>.md`, puis `<base>_partie-2.md`,
+    `<base>_partie-3.md`…
+
+    La première partie garde toujours le même nom, même quand la conversation
+    grandit au-delà d'une partie : une autre branche qui a modifié `<base>.md`
+    se fusionne alors sans conflit (le pilote garde la version la plus
+    complète, merge_archives.py). Exception : une conversation découpée
+    avant les noms stables, dont la première partie s'appelle déjà
+    `<base>_partie-1.md`, garde ce nom."""
+    numbered_first = (dest / f"{base}_partie-1.md").exists()
     written: list[Path] = []
     for index, content in enumerate(contents, start=1):
-        suffix = f"_partie-{index}" if len(contents) > 1 else ""
+        numbered = index > 1 or numbered_first
+        suffix = f"_partie-{index}" if numbered else ""
         target = dest / f"{base}{suffix}.md"
         target.write_text(content, encoding="utf-8", newline="\n")
         written.append(target)
     return written
+
+
+def archived_base(dest: Path, short_id: str) -> str | None:
+    """Nom (sans partie ni `.md`) sous lequel la conversation `short_id` est
+    déjà archivée dans `dest`, ou None.
+
+    Seuls les noms au format exact d'une conversation archivée comptent : un
+    simple « contient l'identifiant » prendrait aussi une autre conversation dont
+    le titre commence par lui (relevé par une revue de sécurité). Si plusieurs
+    noms existent (reste d'un ancien renommage), le premier dans l'ordre
+    alphabétique est gardé, toujours le même."""
+    pattern = re.compile(
+        r"(\d{4}-\d{2}-\d{2}_(?:[a-z0-9-]*_)?"
+        + re.escape(short_id)
+        + r")(?:_partie-\d+)?\.md"
+    )
+    bases = sorted(
+        found[1]
+        for path in dest.glob(f"*{short_id}*.md")
+        if (found := pattern.fullmatch(path.name))
+    )
+    return bases[0] if bases else None
+
+
+def conversation_files(dest: Path, short_id: str) -> list[Path]:
+    """Fichiers déjà archivés de la conversation `short_id` dans `dest`, sous
+    tous ses noms (ancien et nouveau format), parties et sous-agents compris.
+    Même format exact que `archived_base`, sous-agents en plus."""
+    pattern = re.compile(
+        r"\d{4}-\d{2}-\d{2}_(?:[a-z0-9-]*_)?"
+        + re.escape(short_id)
+        + r"(?:_sous-agent-"
+        + SUBAGENT_ID.pattern
+        + r")?(?:_partie-\d+)?\.md"
+    )
+    return sorted(
+        path for path in dest.glob(f"*{short_id}*.md") if pattern.fullmatch(path.name)
+    )
+
+
+def title_holds_masked_word(title: str, forms: Sequence[str]) -> bool:
+    """Le titre d'un ancien nom de fichier contient-il l'une de ces formes de
+    mots masqués ?
+
+    Les anciens titres étaient coupés à `OLD_TITLE_LIMIT` caractères, puis
+    débarrassés d'un tiret final : un titre de cette longueur a peut-être été
+    coupé au milieu d'un mot. Sa fin compte alors si elle est le début d'une
+    forme, sur `MIN_CUT_PREFIX` caractères au moins (relecture des corrections
+    d'une revue de sécurité). Refuser un peu trop ne coûte qu'un
+    renommage."""
+    if any(form in title for form in forms):
+        return True
+    if len(title) < OLD_TITLE_LIMIT - 1:
+        return False
+    return any(
+        title.endswith(form[:length])
+        for form in forms
+        for length in range(MIN_CUT_PREFIX, len(form))
+    )
+
+
+def named_with_masked_words(
+    dest: Path, short_ids: Sequence[str], words: Sequence[str]
+) -> list[str]:
+    """Conversations (identifiants courts) dont un fichier déjà archivé garde un
+    ancien nom, `date_<titre>_<identifiant>…`, dont le titre contient un mot de
+    la liste sous sa forme de nom de fichier, même coupé en fin de titre
+    (`title_holds_masked_word` ; relevé par une revue de sécurité).
+    L'export garde ce nom (`export`) : le masquage du texte ne le corrige
+    pas."""
+    forms = [form for form in map(file_name_form, words) if form]
+    named: list[str] = []
+    for short_id in short_ids if forms else ():
+        title = re.compile(r"\d{4}-\d{2}-\d{2}_([a-z0-9-]+)_" + re.escape(short_id))
+        if any(
+            (found := title.match(path.name))
+            and title_holds_masked_word(found[1], forms)
+            for path in conversation_files(dest, short_id)
+        ):
+            named.append(short_id)
+    return sorted(named)
 
 
 def export(
@@ -454,43 +566,46 @@ def export(
     dest: Path,
     subagents: Sequence[Conversation] = (),
 ) -> list[Path]:
-    """Écrit l'export d'une conversation et de ses sous-agents, et remplace
+    """Écrit l'export d'une conversation et de ses sous-agents, à la place de
     l'export précédent.
+
+    Noms stables : la même conversation, archivée
+    sur deux branches de la pile, doit avoir le même nom des deux côtés, sans
+    quoi leur fusion donnerait deux fichiers (un doublon). Une conversation déjà
+    archivée garde donc son nom, même si son titre change ; une nouvelle
+    s'appelle `AAAA-MM-JJ_<identifiant>.md` (son titre est en première ligne du
+    fichier). Rien n'est plus effacé : une partie en moins ou la trace d'un
+    sous-agent disparue du poste laissent l'ancien fichier, plutôt qu'une
+    suppression qui ferait un conflit avec une autre branche ; le bilan le nomme
+    (`stale_report`). Un ancien nom qui contient un mot masqué est refusé avant
+    l'écriture (`named_with_masked_words`).
 
     Le fichier d'un sous-agent porte le nom de sa conversation suivi de
     `_sous-agent-<identifiant>` : il se range juste après elle.
     """
     short_id = conversation.session_id[:8]
     dest.mkdir(parents=True, exist_ok=True)
-    # Un nouvel export remplace l'ancien (titre ou nombre de parties changés),
-    # fichiers des sous-agents compris. Seuls les noms au format exact de cette
-    # conversation sont effacés : un simple « contient l'identifiant » effacerait
-    # aussi une autre conversation dont le titre commence par lui (relevé par
-    # une revue de sécurité).
-    previous = re.compile(
-        r"\d{4}-\d{2}-\d{2}_[a-z0-9-]*_"
-        + re.escape(short_id)
-        + r"(_sous-agent-[a-z0-9]{1,64})?(_partie-\d+)?\.md"
-    )
-    for old in dest.glob(f"*_{short_id}*.md"):
-        if previous.fullmatch(old.name):
-            old.unlink()
     date = (conversation.first_timestamp or "0000-00-00")[:10]
-    base = f"{date}_{slugify(conversation.title)}_{short_id}"
+    base = archived_base(dest, short_id) or f"{date}_{short_id}"
     subagent_files: list[Path] = []
     links: dict[str, str] = {}
     for subagent in subagents:
         # Identifiant déjà vérifié (SUBAGENT_ID) : sans risque dans un nom.
-        files = write_parts(
-            dest, f"{base}_sous-agent-{subagent.session_id}", render(subagent, member)
-        )
+        sub_base = f"{base}_sous-agent-{subagent.session_id}"
+        files = write_parts(dest, sub_base, render(subagent, member))
         links[subagent.session_id] = f"fichier `{files[0].name}`"
         subagent_files.extend(files)
-    return write_parts(dest, base, render(conversation, member, links)) + subagent_files
+    main_files = write_parts(dest, base, render(conversation, member, links))
+    return main_files + subagent_files
 
 
 def completeness(conversation: Conversation) -> tuple[str, int]:
-    """Clé de comparaison entre deux copies d'une même conversation."""
+    """Clé de comparaison entre deux copies d'une même conversation source,
+    lues avant tout masquage.
+
+    Le pilote de fusion, lui, compare des archives déjà masquées : il ne
+    départage qu'au dernier horodatage, jamais à la longueur, qui favoriserait
+    un nom en clair (`merge_archives.merge_conversation`)."""
     return (conversation.last_timestamp, len(conversation.blocks))
 
 
@@ -505,8 +620,10 @@ def export_report(
     before: dict[str, bytes], dest: Path, written: Sequence[Path]
 ) -> list[str]:
     """Bilan de l'export, comparé à ce que contenait `dest` (`before`) : ce qui
-    est nouveau, mis à jour, inchangé ou retiré (titre changé, partie en moins).
-    Seuls les changements sont nommés : ce sont eux qui partiront au commit."""
+    est nouveau, mis à jour, inchangé ou retiré. Seuls les changements sont
+    nommés : ce sont eux qui partiront au commit. L'export n'efface plus rien
+    (`export`) : un fichier retiré l'a été par un autre
+    moyen, à vérifier avant le commit."""
     new = [path for path in written if path.name not in before]
     updated = [
         path
@@ -518,8 +635,7 @@ def export_report(
     lines = [
         (
             f"Bilan : {len(new)} nouveau(x), {len(updated)} mis à jour, "
-            f"{unchanged} inchangé(s), {len(removed)} retiré(s) "
-            "(titre changé ou partie en moins)."
+            f"{unchanged} inchangé(s), {len(removed)} retiré(s)."
         )
     ]
     for label, paths in (("Nouveau", new), ("Mis à jour", updated)):
@@ -528,6 +644,31 @@ def export_report(
             for path in paths
         )
     lines.extend(f"  Retiré : {name}" for name in removed)
+    return lines
+
+
+def stale_report(stale: Sequence[Path], words: Sequence[str]) -> list[str]:
+    """Fichiers des conversations exportées que cet export n'a pas réécrits :
+    le fichier d'un sous-agent disparu du poste, une partie en trop, un ancien
+    nom resté à côté du nouveau (l'export n'efface plus rien, `export`).
+
+    Avant une revue de sécurité, ils n'étaient nommés
+    nulle part : ni la vérification des données personnelles ni la relance de
+    l'export après l'ajout d'un mot à la liste ne les voyaient. Ils sont nommés
+    pour être vérifiés avec les fichiers exportés, et celui qui contient un mot
+    de la liste est signalé, sans le mot."""
+    if not stale:
+        return []
+    lines = [
+        (
+            f"Non réécrits par cet export : {len(stale)}, à vérifier avec les "
+            "fichiers exportés."
+        )
+    ]
+    for path in stale:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        flag = STALE_MASKED_FLAG if contains_masked_word(text, words) else ""
+        lines.append(f"  Non réécrit : {path.name}{flag}")
     return lines
 
 
@@ -592,8 +733,9 @@ def main(argv: list[str] | None = None) -> int:
     if missing:
         return 1
 
-    # Avant toute écriture : aucune autre PR ouverte ne doit porter d'archives
-    # absentes de cette branche (stack_check.py).
+    # Avant toute écriture : la branche déclare le pilote de fusion et le poste
+    # l'a réglé, pour que les PR du dessus intègrent ces archives sans conflit
+    # (merge_archives.py).
     try:
         check_archive_target(args.dest)
     except StackCheckError as error:
@@ -640,6 +782,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Aucune liste de mots à masquer ({words_path} absent ou vide).")
 
+    # Avant toute écriture : un ancien nom gardé ne doit pas contenir un mot de
+    # la liste (`named_with_masked_words`).
+    short_ids = [conversation.session_id[:8] for conversation in kept.values()]
+    named = named_with_masked_words(args.dest, short_ids, words)
+    if named:
+        print(MASKED_NAME_REFUSAL.format(ids=", ".join(named)), file=sys.stderr)
+        return 1
+
     before = snapshot(args.dest)
     written: list[Path] = []
     links = masked = subagent_count = 0
@@ -656,7 +806,17 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{links} lien(s) signé(s) retiré(s), {masked} mot(s) masqué(s)")
     print(f"{subagent_count} sous-agent(s) exporté(s)")
     print(f"{len(written)} fichier(s) écrit(s) dans {args.dest}")
-    for line in export_report(before, args.dest, written):
+    rewritten = set(written)
+    stale = [
+        path
+        for short_id in short_ids
+        for path in conversation_files(args.dest, short_id)
+        if path not in rewritten
+    ]
+    for line in [
+        *export_report(before, args.dest, written),
+        *stale_report(stale, words),
+    ]:
         print(line)
     active = active_conversations(list(kept.values()), datetime.now(UTC))
     if active:

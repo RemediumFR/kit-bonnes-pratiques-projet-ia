@@ -16,7 +16,8 @@ normalement, et non par une repose suivie d'un envoi forcé. Rien n'est réécri
 procédure est sûre même si les PR du dessus appartiennent à un autre membre, ou si
 quelqu'un met la pile à jour au même moment.
 
-Module « PR empilées ». Le contrôle de la pile (`stack_status.py`) est rangé dans
+Module « PR empilées ». Le contrôle de la pile (`stack_status.py`, avec
+`branch_copies.py` pour les autres branches à récupérer) est rangé dans
 le dossier du skill `archiver-les-conversations` (module « conversations et
 jetons »), dont il partage la lecture des PR ouvertes et les tests : ce module ne
 se copie pas sans ce dossier. Il suppose GitHub et son outil en ligne de commande
@@ -71,6 +72,15 @@ hauts ».
   qui mélange ce sujet et un autre ne se recopie pas tel quel : écrire à part, ici,
   la partie qui revient à la PR du bas.
 - Lint, types et tests concernés sur cette branche.
+- Avec le module « conversations et jetons » : archive des conversations et
+  comptage des jetons **sur cette branche** (skill `archiver-les-conversations`),
+  deux commits à part, sous l'accord de l'envoi : la cascade de l'étape 4 les
+  porte vers les PR du dessus, et le pilote de fusion des archives règle leur
+  fusion. Une branche plus ancienne que la PR qui a déclaré ce pilote les refuse :
+  ils se font sur une PR au-dessus de celle-là, et la description de la PR du bas
+  le dit par les cases cochées « Archivé — sur la PR #N » et « Jetons — comptés
+  sur la PR #N » (skill `preparer-la-pr`, section 6), jamais par une case
+  « Reporté » cochée, que le garde-fou des envois refuse.
 - `git push` **normal**. S'il est refusé, quelqu'un a poussé entre-temps :
   `git merge --no-edit origin/<branche du bas>`, relancer les tests, puis pousser.
 - Mettre à jour sa description (`gh pr edit <n> --body-file <fichier>`) : ce qui
@@ -91,8 +101,24 @@ Pour chacune, jusqu'au haut de la pile, une fusion de la branche juste en dessou
    - documents communs (listes de contrôle, `bienvenue.md`, dates « Dernière mise à
      jour ») : garder les deux apports, sans doublon, puis `git add` et `git merge
      --continue` ;
-   - fichiers de jetons ou de conversations : ne pas résoudre à la main ; relancer
-     le comptage ou l'export (skill `archiver-les-conversations`) ;
+   - fichiers de jetons ou de conversations : le pilote de fusion des archives
+     les fusionne seul, sans conflit (skill `archiver-les-conversations`,
+     section 2), à condition que la branche qui reçoit la fusion le déclare :
+     Git le lit dans la branche ouverte, pas dans celle qui arrive (essai fait
+     dans le projet d'origine). Un conflit sur ces fichiers a donc l'une de trois
+     causes :
+     - le pilote n'est pas réglé sur le poste : `git merge --abort`, le régler
+       (après accord) et relancer la fusion ;
+     - la branche du dessus est plus ancienne que la PR qui a déclaré le
+       pilote : `git merge --abort`, s'arrêter et demander à l'humain
+       (`docs/outils.md`, « Branche d'archivage et moment ») ;
+     - deux versions d'une conversation, à la même dernière date, ne comptent
+       pas autant de mots masqués : un mot l'est d'un seul côté (le pilote le
+       dit). Sans quitter la fusion, relancer l'export de cette conversation
+       (skill `archiver-les-conversations`, section 2) ; une conversation d'un
+       autre membre : `git merge --abort` et le lui demander.
+
+     Jamais de résolution à la main ;
    - un conflit dans le code d'une PR de l'humain : le résoudre, puis `git add` et
      `git merge --continue` ; s'il n'est pas évident, `git merge --abort` et
      demander ;
@@ -117,16 +143,13 @@ Pour chacune, jusqu'au haut de la pile, une fusion de la branche juste en dessou
 - Rappeler à l'humain de prévenir les membres qui ont ces branches sur leur poste :
   `git pull` suffit, sur chaque branche concernée, même avec du travail non envoyé
   (aucun commit n'a été réécrit : pas de doublon). Le dire aussi à l'auteur d'une PR
-  où l'on s'est arrêté sur un conflit (étape 4.3).
-- À la fin, sous l'accord de l'envoi (comme `preparer-la-pr`, section 6) :
-  archiver la conversation et compter les jetons (skill
-  `archiver-les-conversations`, module « conversations et jetons »), deux commits à
-  part sur la **PR du haut de la pile**, envoi normal. Avant, sur cette branche, le
-  contrôle de la pile (`stack_status.py`, skill `preparer-la-pr`, section 6) doit
-  répondre 0 : il confirme que c'est bien le haut et qu'elle est à jour. Le contrôle
-  des autres PR (skill `archiver-les-conversations`, section 2) refuse une branche à
-  laquelle manquent des archives d'une autre PR : si la cascade s'est arrêtée sur un
-  conflit, l'archive attend que l'auteur l'ait finie.
+  où l'on s'est arrêté sur un conflit (étape 4.3). Ils peuvent aussi le vérifier
+  eux-mêmes : `stack_status.py --other-branches` liste une ligne par branche à
+  récupérer, avec sa commande (`docs/guide-git.md`, « Mettre à jour une PR
+  empilée »).
+- L'archive et les jetons sont déjà sur la PR du bas (étape 3) : rien à refaire en
+  haut de la pile. Avant le pilote de fusion des archives, ils allaient sur la PR
+  du haut de la pile, faute de pouvoir les fusionner sans conflit.
 
 ## Pièges constatés
 

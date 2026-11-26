@@ -16,6 +16,7 @@ Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 from __future__ import annotations
 
 import csv
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -129,6 +130,55 @@ def read_usage(path: Path) -> list[dict[str, str]]:
 def tokens_of(rows: Iterable[dict[str, str]]) -> int:
     """Total des jetons de lignes déjà vérifiées."""
     return sum(int(row[column]) for row in rows for column in TOKEN_COLUMNS)
+
+
+def merge_usage(
+    existing: list[dict[str, str]], fresh: list[dict[str, str]]
+) -> tuple[list[dict[str, str]], list[str], list[str]]:
+    """Fusionne le fichier déjà enregistré avec le comptage du poste.
+
+    Sert aussi au pilote de fusion Git des comptages (merge_archives.py), avec
+    la version de l'autre branche pour `existing` et celle de la branche en
+    cours pour `fresh` : une seule règle pour le comptage et pour la fusion.
+
+    - Une conversation absente du poste (historique effacé, ou faite sur un autre
+      poste) garde ses lignes telles quelles.
+    - Une conversation présente est recalculée, sauf si le nouveau total est plus
+      petit que l'ancien : une partie de son historique a disparu du poste, et
+      l'ancien comptage, plus complet, est gardé.
+
+    Renvoie les lignes, les conversations gardées faute d'historique, et celles
+    protégées parce que leur historique est incomplet.
+    """
+    old: dict[str, list[dict[str, str]]] = defaultdict(list)
+    new: dict[str, list[dict[str, str]]] = defaultdict(list)
+    for row in existing:
+        old[row["session"]].append(row)
+    for row in fresh:
+        new[row["session"]].append(row)
+    rows: list[dict[str, str]] = []
+    kept: list[str] = []
+    protected: list[str] = []
+    for session in old.keys() | new.keys():
+        if session not in new:
+            kept.append(session)
+            rows.extend(old[session])
+        elif session in old and tokens_of(old[session]) > tokens_of(new[session]):
+            protected.append(session)
+            rows.extend(old[session])
+        else:
+            rows.extend(new[session])
+    rows.sort(
+        key=lambda r: (
+            r["jour"],
+            r["session"],
+            r["branche"],
+            r["modele"],
+            r["vitesse"],
+            int(r["palier_au_dela_de"]),
+        )
+    )
+    return rows, sorted(kept), sorted(protected)
 
 
 def write_rows(path: Path, rows: list[dict[str, str]]) -> None:

@@ -1,6 +1,6 @@
 ---
 name: archiver-les-conversations
-description: "À suivre quand une PR s'ouvre (archive des conversations, comptage des jetons), quand un rappel demande de compter les jetons, ou quand un membre veut archiver ou relire une conversation (origine d'une décision)."
+description: "À suivre quand une PR s'ouvre (archive des conversations, comptage des jetons), quand un rappel demande de compter les jetons, quand un membre veut archiver ou relire une conversation (origine d'une décision), ou pour mesurer les lectures de Claude."
 ---
 
 # Archiver les conversations avec Claude Code
@@ -17,59 +17,113 @@ personne. Sans réponse connue, demander avant d'archiver.
 Le comptage des jetons (section 5) lit les mêmes conversations, mais il concerne
 **tous les membres**, qu'ils archivent ou non leurs conversations.
 
-Module « conversations et jetons ». Il suppose GitHub et son outil en ligne de
-commande (`gh`), connecté sur le poste : les scripts refusent d'écrire sans lui
-(section 2). Ce dossier contient aussi les deux scripts du module « PR empilées »
-(`stack_check.py`, `stack_status.py`), que les scripts d'archivage importent : ils
-sont rangés ici pour partager leurs tests, et ce module ne se copie pas sans ce
-dossier.
+Module « conversations et jetons ». Il suppose Git, avec le pilote de fusion des
+archives déclaré dans `.gitattributes` et réglé sur chaque poste (section 2) :
+sans lui, les scripts refusent d'écrire. Le coût par PR (`--by-branch`,
+section 5) suppose aussi GitHub et son outil en ligne de commande (`gh`),
+connecté sur le poste. Ce dossier contient aussi les scripts du module « PR
+empilées » (`stack_check.py`, `stack_status.py`, `branch_copies.py`), que les
+scripts d'archivage importent (le pilote de fusion lit le dépôt avec
+`stack_check.py`) : ils sont rangés ici pour partager leurs tests, et ce module
+ne se copie pas sans ce dossier.
 
 Scripts en Python 3.12, bibliothèque standard seulement : ils tournent sans
 environnement de projet (`uv run --no-project`), avec ou sans le module backend.
+Leurs tests se servent en plus de pytest et de Faker (noms fictifs), en versions
+figées (section 6).
 
 ## 1. Quand archiver
 
-- **À l'ouverture de chaque PR**, juste après l'envoi et l'ouverture, **sous le
-  même accord** que la publication (pour éviter un second échange ; avec le module
-  « mode boosté », sous la validation du plan) : export, vérification, comptage des
-  jetons, chacun dans son commit, puis l'entrée de `docs/bienvenue.md` et le second
-  envoi. L'ordre complet, du contrôle de la pile au second envoi, est dans le skill
-  `preparer-la-pr`, section 6. Arrêt et question au membre seulement si la
-  vérification des données personnelles affiche une valeur inconnue (section 3), ou
-  si le contrôle des autres PR refuse (section 2).
-- À la fin d'une complétude de PR empilée (module « PR empilées », skill
-  `completer-une-pr-empilee`, section 5), sous l'accord de l'envoi, de la même
-  façon.
+- **À chaque publication d'une PR**, même au milieu de la pile, juste après
+  l'envoi et l'ouverture, **sous le même accord** que la publication (pour éviter
+  un second échange ; avec le module « mode boosté », sous la validation du plan) :
+  export, vérification, comptage des jetons, chacun dans son commit, puis l'entrée
+  de `docs/bienvenue.md` et le second envoi. L'ordre complet, du contrôle de la pile
+  au second envoi, est dans le skill `preparer-la-pr`, section 6. Arrêt et question
+  au membre seulement si la vérification des données personnelles affiche une
+  valeur inconnue (section 3), ou si le contrôle avant écriture refuse (section 2).
+- À chaque complétude d'une PR empilée (module « PR empilées »), **sur la PR
+  complétée elle-même**, avant son envoi (skill `completer-une-pr-empilee`,
+  section 3), sous l'accord de l'envoi, de la même façon : la cascade porte ensuite
+  l'archive vers les PR du dessus.
 - Quand une entrée est ajoutée au journal des problèmes
   (`docs/journal-des-problemes.md`) : l'entrée cite le fichier de la conversation.
 - À la demande du membre.
 
 Une conversation encore en cours s'archive telle qu'elle est ; la suite arrivera avec
-l'export suivant, qui remplace le précédent.
+l'export suivant, qui met à jour le même fichier, sur la même branche ou sur une
+autre : une conversation qui a reçu de nouveaux messages est actualisée à
+l'archivage suivant. Le comptage global et celui de la PR (ses lignes, une par
+branche) sont actualisés au même moment, par le même comptage.
 
 ## 2. Exporter
 
-**Sur quelle branche** : les conversations et les comptages sont partagés par
-toutes les PR, et les scripts ne connaissent que la branche ouverte. Écrire sur une
-branche à laquelle manquent des archives déjà commitées sur une autre PR ouverte
-les réécrirait en arrière, avec des conflits à la fusion (par exemple une branche
-partie de `main` tant que la pile n'y est pas fusionnée). Avant toute écriture, les
-deux scripts demandent donc à GitHub (`gh pr list`) les PR ouvertes, et
-**refusent** si l'une d'elles a des commits sur `docs/archives/conversations/` ou
-`docs/consommation-ia/` absents de la branche ouverte (`stack_check.py`), sauf si
-leur contenu y est déjà : même fichier, même contenu, dans la branche ou dans son
-historique. Une fusion « Squash and merge » puis la reposition des PR du dessus
-recopient en effet des archives déjà présentes dans des commits nouveaux. Le
-message nomme ces PR : archiver sur une branche qui les contient, en pratique celle
-du haut de la pile (la PR qui ne sert de base à aucune autre). Sans réponse de
-GitHub (`gh` absent ou non connecté), refus aussi, avec ce qu'il faut faire ; un
-commit d'une autre PR absent du poste : `git fetch`. Aucune option ne permet de
-passer outre.
+**Sur quelle branche** (décision dans `docs/outils.md`, « Branche d'archivage et
+moment ») : **sur la branche de la PR publiée**, où qu'elle soit dans la pile. Les
+conversations et les comptages sont partagés par toutes les PR : une PR du milieu
+de la pile et une PR du dessus peuvent archiver la même conversation à deux
+moments. Quand la PR du dessus intègre celle du dessous par une fusion, Git confie
+ces fichiers au **pilote de fusion des archives** (`merge_archives.py`, même
+dossier, déclaré dans `.gitattributes`), qui garde **la version la plus
+complète** : pour une conversation, celle dont le dernier message est le plus
+tardif ; pour un comptage, par conversation, le côté qui a le plus de jetons. Il
+n'écrit aucun texte nouveau. À la même dernière date, la plus longue l'emporte (un
+titre changé entre deux exports, repris dans l'en-tête des sous-agents). Seule
+exception : deux versions d'une conversation finie qui ne comptent pas autant de
+mots masqués, un mot masqué d'un seul côté. Le pilote ne choisit pas, la longueur
+favoriserait le nom en clair, et laisse le conflit (ci-dessous ; relevé par une
+revue de sécurité). Sinon, pas de conflit, et pas de doublon : une conversation
+garde son nom de fichier (liste ci-dessous).
 
-Ce refus arrive après l'ouverture de la PR. Pour le prévoir avant de demander
-l'accord d'envoyer, `stack_status.py` (même dossier, module « PR empilées ») dit si
-la branche est posée sur le haut de la pile et fait le même contrôle des archives
-(skill `preparer-la-pr`, section 6).
+Avant ce pilote, les scripts refusaient d'écrire sur une branche à laquelle
+manquaient des archives d'une autre PR ouverte, pour éviter ces conflits :
+l'archive d'une PR du milieu de la pile était reportée sur le haut de la pile.
+
+**Réglage du pilote, une fois par poste**, après accord du membre (Git exige que
+chaque copie du dépôt sache quelle commande lancer ; le réglage vaut pour le dépôt
+et toutes ses copies de travail). `projet-archives` est le nom du pilote, réglé
+par `DRIVER_NAME` dans `merge_archives.py` et repris dans `.gitattributes` :
+
+```bash
+git config merge.projet-archives.name "archives : garder la version la plus complète"
+git config merge.projet-archives.driver "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I .claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
+```
+
+Sans ce réglage, Git revient à sa fusion ligne à ligne et signale un conflit sur
+ces fichiers.
+
+**Contrôle avant écriture** (`merge_archives.py`, sans GitHub, trois appels à Git
+quel que soit le nombre de PR) : les deux scripts **refusent** d'écrire, avec ce
+qu'il faut faire, si :
+
+- la branche ne déclare pas le pilote : une branche plus ancienne que la PR qui
+  l'a ajouté (projet passé au pilote en cours de route). Les PR de ces branches
+  gardent l'ancienne règle : leur archive est reportée sur une PR au-dessus de celle-là (case
+  « Reporté » de la description, remplacée une fois l'archive faite par la case
+  cochée « - [x] Archivé — sur la PR #N », et pour les jetons par « - [x] Jetons —
+  comptés sur la PR #N » : skill `preparer-la-pr`, section 6) ; toute archive
+  exporte de toute façon toutes les conversations du poste ;
+- le poste n'a pas réglé le pilote : le message donne les deux commandes
+  ci-dessus.
+
+Hors d'un dépôt Git, rien ne sera fusionné : l'écriture est permise. Aucune option
+ne permet de passer outre.
+
+Si une fusion signale malgré tout un conflit sur une archive ou un comptage :
+
+- pilote non réglé : `git merge --abort`, régler le pilote (après accord), puis
+  relancer la fusion ;
+- deux versions d'une conversation finie, à la même dernière date, qui ne
+  comptent pas autant de mots masqués (le pilote le dit), ou fichier illisible :
+  sans quitter la fusion, relancer l'export de cette conversation (`--session
+  <identifiant>`, lu dans le nom du fichier) ou le comptage, qui réécrivent le
+  fichier avec la liste de mots à jour ; vérifier les données personnelles
+  (section 3), `git add`, puis finir la fusion. Si la suite de l'ouverture de la
+  PR attend encore son archive, la refaire ensuite dans un commit séparé. La
+  conversation d'un autre membre ne se réexporte pas d'un autre poste : `git merge
+  --abort`, et le lui demander.
+
+Jamais de résolution à la main.
 
 Depuis la racine du dépôt, ou d'une copie de travail (worktree) :
 
@@ -93,8 +147,17 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   deux fichiers du même nom (la copie garde un état partiel, arrêté au passage) :
   le script n'exporte que le plus complet (dernier message le plus tardif) et le
   signale par une ligne « Session … présente dans plusieurs dossiers ».
-- Un fichier par conversation : `AAAA-MM-JJ_<titre>_<identifiant>.md`, découpé en
-  parties au-delà de 400 Ko (limite des hooks : 500 Ko).
+- Un fichier par conversation, au **nom stable** : une nouvelle conversation
+  s'appelle `AAAA-MM-JJ_<identifiant>.md`, son titre en première ligne du
+  fichier ; une conversation déjà archivée garde son nom, même si son titre change
+  (les anciens noms `AAAA-MM-JJ_<titre>_<identifiant>.md`, écrits avant les noms
+  stables, restent). Deux branches qui archivent la même conversation écrivent
+  donc le même fichier, et leur fusion n'en garde qu'un. Pour retrouver une
+  conversation par son titre : la première ligne de chaque fichier (`# <titre>`).
+- Découpé en parties au-delà de 400 Ko (limite des hooks : 500 Ko) : la première
+  partie garde le nom du fichier, les suivantes s'appellent `…_partie-2.md`,
+  `…_partie-3.md` (une conversation découpée avant les noms stables garde ses noms
+  `…_partie-1.md`, `…_partie-2.md`).
 - Gardé : les messages du membre, les réponses de Claude, les commandes résumées.
   Écarté : rappels automatiques, raisonnement interne, résultats des commandes,
   contenu des fichiers. Le fichier brut reste sur le poste
@@ -108,13 +171,23 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   gardée en entier (c'est elle qui permet de juger son travail), et le début de son
   rapport final apparaît dans l'appel qui le rend (300 caractères) : les
   vérifications de la section 3 s'appliquent à ces fichiers comme aux autres.
-- Une trace effacée du poste depuis l'export précédent fait disparaître le fichier
-  de son sous-agent au nouvel export : la suppression se voit dans `git status`, à
-  regarder avant de committer.
+- L'export n'efface aucun fichier : le fichier d'un sous-agent dont la trace a
+  disparu du poste, ou une partie en trop, reste tel quel. Une suppression ferait
+  un conflit avec une branche qui a modifié ce fichier. Ces fichiers sont nommés
+  au bilan (« Non réécrit ») : ils se vérifient comme les autres (section 3), et
+  celui qui contient un mot de la liste à masquer est signalé, à retirer avec
+  `git rm` après accord du membre, dans un commit séparé (relevé par une revue de
+  sécurité).
+- **Ancien nom qui contient un mot masqué** : une conversation archivée avant les
+  noms stables garde son ancien nom, qui contient son titre. Si un mot de la liste
+  à masquer y figure, même coupé en fin de titre (les anciens titres s'arrêtaient
+  à 60 caractères), l'export refuse, sans rien écrire ni afficher le mot : renommer
+  ses fichiers au format `<date>_<identifiant>` avec `git mv`, dans un commit
+  séparé, puis relancer l'export.
 - **Bilan** : à la fin, le script compare chaque fichier à ce que contenait le
-  dossier, et ne nomme que les changements (nouveaux, mis à jour, retirés après un
-  changement de titre) : ce sont eux qui partiront au commit, y compris ceux
-  d'autres sessions du poste.
+  dossier, et ne nomme que les changements (nouveaux, mis à jour, et retirés, ce
+  qui ne devrait plus arriver : à vérifier avant le commit) : ce sont eux qui
+  partiront au commit, y compris ceux d'autres sessions du poste.
 - **Conversations peut-être encore en cours** : celles dont le dernier message a
   moins de 30 minutes sont signalées (simple avertissement). Leur export n'en a que
   le début ; la suite partira à l'archivage suivant. La conversation qui lance
@@ -137,9 +210,11 @@ export :
   `redaction.py`), un mot ou une expression par ligne (`#` pour un commentaire).
   Remplacés par `[retiré]`, sans tenir compte des majuscules, partout, même au
   milieu d'un mot (« Lyon » masque aussi « Lyonnais ») : éviter les mots trop
-  courts. Les accents comptent : écrire aussi la variante sans accent (« Hélène »
-  et « Helene »). Le script affiche la liste lue et le nombre de liens et de mots
-  retirés.
+  courts. Chaque mot est aussi cherché sous la forme des anciens noms de fichier,
+  en minuscules, sans accent et avec des tirets (« Hélène Dupré » masque aussi
+  « helene-dupre »). Les accents comptent pour le reste : écrire aussi la variante
+  sans accent (« Helene Dupre »). Le script affiche la liste lue et le nombre de
+  liens et de mots retirés.
 
 Un mot à cacher découvert pendant la vérification s'ajoute à cette liste, puis on
 relance l'export : jamais de correction à la main dans le fichier exporté.
@@ -150,7 +225,8 @@ Avant le commit, sur les fichiers exportés :
   retirer le passage (liste de mots, ou correction du script pour un nouveau type
   de lien signé), relancer l'export et le signaler dans la PR ;
 - données personnelles, par script :
-  `uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/check_personal_data.py <fichiers exportés>`.
+  `uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/check_personal_data.py <fichiers exportés>`,
+  fichiers « Non réécrit » du bilan compris.
   Il cherche e-mails, téléphones, IBAN et civilités suivies d'un nom, et n'affiche
   que les valeurs absentes de `valeurs-ignorees.txt` (même dossier) ; les adresses
   réservées aux exemples (`example.com`, `.test`…) sont ignorées d'office. Montrer
@@ -161,6 +237,10 @@ Avant le commit, sur les fichiers exportés :
   - pseudonyme public d'un auteur de ressource (compte de réseau social, GitHub),
     que le script prend pour un e-mail : l'ajouter de même, avec la source
     « pseudonyme public, validé par <prénom> le <date> » ;
+  - faux positif connu : `\n@pytest.mark.parametrize` (code Python cité dans une
+    commande) lu comme un e-mail. Aucune donnée personnelle : rien à masquer,
+    liste inchangée, le signaler dans la PR ; le script n'est pas corrigé
+    (décision du projet d'origine) ;
   - réelle : l'ajouter à sa liste de mots à masquer, puis relancer l'export.
   Une valeur ne va dans `valeurs-ignorees.txt` que si elle vient des données de
   test du dépôt, ou si un membre l'a confirmée fictive ou publique : un nom réel
@@ -200,7 +280,8 @@ Depuis la racine du dépôt, ou d'une copie de travail :
 uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/count_tokens.py --member <Prénom>
 ```
 
-- Même contrôle des autres PR ouvertes que l'export (section 2), avant d'écrire.
+- Même contrôle avant écriture que l'export (section 2) ; le comptage se fait sur
+  la même branche que l'archive, celle de la PR publiée.
 - Mêmes conversations que l'export (dossier principal et copies de travail),
   sous-agents compris. Vérifier la liste des dossiers lus, comme pour l'export. Une
   réponse écrite plusieurs fois, ou recopiée dans une conversation copiée (« fork »),
@@ -232,7 +313,7 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   `gh pr list --state all --json number,headRefName`. « Branche inconnue » : lignes
   écrites par une version du script antérieure à la répartition par
   branche, réécrites au format actuel au comptage suivant ; celles d'une
-  conversation absente du poste le restent).
+  conversation absente du poste le restent.
 - Copie de travail de Claude Code : aucune PR ne part d'une branche `claude/...`.
   Dès le début de la tâche, renommer la branche au nom de la future PR
   (`git branch -m feat/...`), pour que son coût soit compté sur cette PR. Une
@@ -257,14 +338,24 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
 - Chaque comptage complet (sans `--source`) note sur le poste, hors du dépôt, sa
   date et rien d'autre (`~/.cache/projet-comptage-jetons/dernier-comptage.json`,
   nom fixé dans `count_tokens.py`) : le rappel hebdomadaire repart de là.
-- Branches empilées : après la mise à jour d'une branche, relancer le comptage
-  plutôt que de résoudre à la main un conflit dans le fichier.
+- Mesure des lectures : `measure_reads.py`, dans ce dossier, dit ce que les
+  conversations chargent et lisent, à quel moment, et si le skill attendu a été
+  ouvert (méthode de l'audit : `docs/consommation-ia/modele-audit.md`). Il n'écrit
+  rien et n'affiche que des chemins du dépôt et des nombres :
+  `uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/measure_reads.py --since <AAAA-MM-JJ>`
+  (`--report lectures`, `contexte` ou `skills` pour un seul rapport).
+- Branches empilées : la fusion d'un comptage se fait seule (pilote de fusion,
+  section 2). Si un conflit apparaît malgré tout (pilote non réglé), relancer le
+  comptage plutôt que de le résoudre à la main.
 - Prérequis : réglage `cleanupPeriodDays` dans `~/.claude/settings.json`, pour que
   les conversations restent sur le poste (`docs/outils.md`).
 - Trois fichiers, un par sujet : `count_tokens.py` compte et écrit,
   `usage_report.py` affiche `--summary` et `--by-branch`, `usage_files.py` fixe le
   format des fichiers de comptage. Seul `count_tokens.py` se lance ; `--dir` change
   le dossier des comptages, `--source` (répétable) celui des conversations.
+- `merge_archives.py` : le pilote de fusion des archives et des comptages
+  (section 2). Git le lance pendant une fusion, jamais à la main ; il reprend la
+  règle de fusion du comptage (`usage_files.merge_usage`).
 - Audit ponctuel des jetons (où part le coût, quels leviers) : méthode dans
   `docs/consommation-ia/modele-audit.md`.
 
@@ -277,9 +368,12 @@ Tests et types des scripts de ce dossier, vérifiés par la CI
 modification, avant de pousser, avec les versions figées de ce fichier :
 
 ```bash
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-project --python 3.12 --with pytest==9.2.0 pytest -p no:cacheprovider -q .claude/skills/archiver-les-conversations/tests
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 uv run --no-project --python 3.12 --with pytest==9.2.0 --with faker==40.43.0 pytest -p no:cacheprovider -q .claude/skills/archiver-les-conversations/tests
 ```
 
 ```bash
-uv run --no-project --python 3.12 --with mypy==2.4.1 --with pytest==9.2.0 mypy --strict --python-version 3.12 --explicit-package-bases .claude/skills/archiver-les-conversations
+uv run --no-project --python 3.12 --with mypy==2.4.1 --with pytest==9.2.0 --with faker==40.43.0 mypy --strict --python-version 3.12 --explicit-package-bases .claude/skills/archiver-les-conversations
 ```
+
+Faker donne aux tests des noms fictifs (masquage, pilote de fusion), jamais un nom
+réel : les scripts eux-mêmes ne s'en servent pas.

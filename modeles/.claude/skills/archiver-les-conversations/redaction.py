@@ -11,6 +11,8 @@ Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -53,15 +55,60 @@ def load_masked_words(path: Path) -> list[str]:
     return [w for w in (line.strip() for line in lines) if w and not w.startswith("#")]
 
 
+def file_name_form(text: str) -> str:
+    """Un texte sous la forme qu'avaient les titres dans les noms de fichier
+    avant les noms stables : minuscules, sans accent, tirets entre les
+    mots (« Hélène Dupré » donne « helene-dupre »)."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore")
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.decode("ascii").lower()).strip("-")
+
+
+# Longueur minimale de la forme de nom de fichier ajoutée à la recherche : un mot
+# réduit à une ou deux lettres une fois ses accents retirés (« Lé » donne « le »)
+# masquerait presque tout le texte.
+MIN_FILE_NAME_FORM = 3
+
+
+def masked_pattern(words: Sequence[str]) -> re.Pattern[str] | None:
+    """La recherche des mots à masquer, commune au masquage (`redact`) et à la
+    vérification des fichiers que l'export ne réécrit plus
+    (`contains_masked_word`) ; None sans liste.
+
+    Un mot est cherché partout, sans tenir compte des majuscules, même collé à
+    d'autres caractères (« Paris » trouve aussi « Parisien », ou « \\nParis »
+    écrit dans une commande) : mieux vaut masquer trop que laisser passer. Une
+    seule recherche, du plus long au plus court : avec « Marie » puis « Marie
+    Dupont » dans la liste, remplacer d'abord « Marie » laisserait « [retiré]
+    Dupont ».
+
+    Chaque mot est aussi cherché sous sa forme de nom de fichier
+    (`file_name_form`) : un ancien nom de fichier contenait le titre sous cette
+    forme, et il apparaît dans les commandes archivées, celles du renommage
+    que demande l'export en premier (relecture des corrections d'une revue de
+    sécurité)."""
+    if not words:
+        return None
+    forms = (file_name_form(word) for word in words)
+    variants = {*words, *(form for form in forms if len(form) >= MIN_FILE_NAME_FORM)}
+    longest_first = sorted(variants, key=len, reverse=True)
+    return re.compile("|".join(map(re.escape, longest_first)), re.IGNORECASE)
+
+
+def contains_masked_word(text: str, words: Sequence[str]) -> bool:
+    """Le texte contient-il un mot de la liste, cherché comme le masquage le
+    cherche ? Pour un fichier déjà archivé que l'export ne réécrit plus (relevé par
+    une revue de sécurité)."""
+    pattern = masked_pattern(words)
+    return pattern is not None and pattern.search(text) is not None
+
+
 def redact(conversation: Conversation, words: list[str]) -> tuple[int, int]:
     """Retire de la conversation les liens signés et masque les mots de la liste.
 
     Appliqué à chaque export : un nouvel export remplace le précédent, et
-    remettrait sinon ce qu'une relecture avait retiré à la main. Un mot est
-    masqué partout, sans tenir compte des majuscules, même collé à d'autres
-    caractères (« Paris » masque aussi « Parisien », ou « \\nParis » écrit dans
-    une commande) : mieux vaut masquer trop que laisser passer. Renvoie le
-    nombre de liens retirés et de mots masqués.
+    remettrait sinon ce qu'une relecture avait retiré à la main. Les mots sont
+    cherchés par `masked_pattern`. Renvoie le nombre de liens retirés et de
+    mots masqués.
     """
     links = 0
 
@@ -72,15 +119,7 @@ def redact(conversation: Conversation, words: list[str]) -> tuple[int, int]:
         links += 1
         return SIGNED_URL_REPLACEMENT
 
-    # Une seule recherche, du plus long au plus court : avec « Marie » puis
-    # « Marie Dupont » dans la liste, remplacer d'abord « Marie » laisserait
-    # « [retiré] Dupont ».
-    longest_first = sorted(words, key=len, reverse=True)
-    pattern = (
-        re.compile("|".join(map(re.escape, longest_first)), re.IGNORECASE)
-        if words
-        else None
-    )
+    pattern = masked_pattern(words)
     masked = 0
 
     def clean(text: str) -> str:
@@ -91,8 +130,10 @@ def redact(conversation: Conversation, words: list[str]) -> tuple[int, int]:
             masked += count
         return text
 
-    # Le titre aussi : il donne son nom au fichier. Et le modèle d'un sous-agent,
-    # écrit dans son en-tête.
+    # Le titre aussi : il est écrit en première ligne du fichier (avant les noms
+    # stables, il lui donnait aussi son nom ; un ancien nom gardé qui contient un
+    # mot masqué est refusé par l'export). Et le modèle d'un sous-agent, écrit
+    # dans son en-tête.
     conversation.title = clean(conversation.title)
     conversation.model = clean(conversation.model)
     for block in conversation.blocks:

@@ -5,7 +5,8 @@
 #
 # S'ajoute à ci-socle.yml. Indépendant du module backend : les scripts
 # n'utilisent que la bibliothèque standard, et les outils de vérification
-# (pytest, mypy) sont installés ici en version figée, sans environnement de
+# (pytest, mypy, et Faker pour les noms fictifs des tests du skill) sont
+# installés ici en version figée, sans environnement de
 # projet. Les mêmes commandes se lancent sur un poste (skill
 # archiver-les-conversations, section 6).
 #
@@ -18,7 +19,7 @@
 #   - outils installés en version figée ;
 #   - droits minimaux : la CI peut lire le dépôt, rien d'autre.
 #
-# <à adapter : versions de pytest et de mypy, à vérifier au moment de
+# <à adapter : versions de pytest, de mypy et de Faker, à vérifier au moment de
 # l'installation (README.md du kit) et à garder identiques à celles du skill
 # archiver-les-conversations, section 6.>
 
@@ -54,6 +55,9 @@ jobs:
       HOOK_DIR: .claude/hooks
       PYTEST_VERSION: "9.2.0"
       MYPY_VERSION: "2.4.1"
+      # Noms fictifs des tests du skill (masquage, pilote de fusion) : les
+      # scripts eux-mêmes ne s'en servent pas.
+      FAKER_VERSION: "40.43.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,11 +72,12 @@ jobs:
 
       - name: Vérifier les types (mypy, mode strict)
         # --no-project : aucune configuration de projet (pyproject.toml) n'est
-        # lue, d'où les options explicites. pytest est installé aussi : sans
-        # lui, mypy ne connaît pas les types des tests (« untyped decorator »).
+        # lue, d'où les options explicites. pytest et Faker sont installés
+        # aussi : sans eux, mypy ne connaît pas les types des tests
+        # (« untyped decorator », module introuvable).
         run: >-
           uv run --no-project --python 3.12 --with "mypy==$MYPY_VERSION"
-          --with "pytest==$PYTEST_VERSION"
+          --with "pytest==$PYTEST_VERSION" --with "faker==$FAKER_VERSION"
           mypy --strict --python-version 3.12 --explicit-package-bases
           "$SKILL_DIR"
 
@@ -83,6 +88,7 @@ jobs:
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
         run: >-
           uv run --no-project --python 3.12 --with "pytest==$PYTEST_VERSION"
+          --with "faker==$FAKER_VERSION"
           pytest -p no:cacheprovider -q "$SKILL_DIR/tests"
 
       - name: Vérifier les types des hooks (mypy, mode strict)

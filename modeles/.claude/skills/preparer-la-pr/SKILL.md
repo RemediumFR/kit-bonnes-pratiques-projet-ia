@@ -152,9 +152,10 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
 `travailler-en-mode-booste`, section 4, étape 6, et nulle part ailleurs.
 
 1. **Contrôle de la pile, juste avant de demander l'accord** (module « PR
-   empilées »). Une branche préparée hors du haut de la pile ne se voit sinon
-   qu'après l'ouverture, au refus de l'archive, d'où une mise à jour de la PR et
-   un conflit dans `docs/bienvenue.md`. Après un `git fetch` :
+   empilées »). Dans le projet d'origine, des branches préparées hors du haut de
+   la pile ne se sont vues qu'après l'ouverture, au refus de l'archive, d'où une
+   mise à jour de la PR et un conflit dans `docs/bienvenue.md`. Après un
+   `git fetch` :
 
    ```bash
    uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/stack_status.py
@@ -242,30 +243,55 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    dans la description (`docs/outils.md`, « Suite de l'ouverture d'une PR »). Un
    refus se règle en faisant l'étape, jamais en contournant le hook.
 
-   Une étape remise à plus tard (archive en attente d'une autre PR, jetons…) : une
-   case non cochée dans la description de la PR concernée, visible de toute
-   l'équipe, jamais seulement dans la mémoire de Claude d'un poste. La case commence
-   par un marqueur fixe, l'étape, puis la raison, pour qu'un humain comme un outil
-   la retrouvent :
+   Une étape remise à plus tard (archive refusée sur une branche plus ancienne
+   que le pilote de fusion des archives, jetons…) : une case non cochée dans la
+   description de la PR concernée, visible de toute l'équipe, jamais seulement
+   dans la mémoire de Claude d'un poste. La case commence par un marqueur fixe,
+   l'étape, puis la raison, pour qu'un humain comme un outil la retrouvent :
 
    ```text
-   - [ ] Reporté — archive : refusée par stack_check.py, faite sur la PR #N
+   - [ ] Reporté — archive : refusée par stack_check.py (branche plus ancienne que le pilote de fusion des archives)
    - [ ] Sans objet — jetons
    ```
 
-   La case « Reporté » est cochée quand l'étape est faite. Avec le module
-   « garde-fous de Claude Code », le hook lit la description sur GitHub au
-   moment de l'envoi : seule une case qui commence exactement par
+   Quand l'étape est faite sur une autre PR, la case « Reporté » n'est pas
+   cochée : elle est remplacée par une case cochée qui nomme cette PR, numéro
+   obligatoire, complément libre après lui (une case « Reporté » cochée fait
+   refuser l'envoi ; dans le projet d'origine, elle a bloqué toute une série de
+   PR) :
+
+   ```text
+   - [x] Archivé — sur la PR #42
+   - [x] Jetons — comptés sur la PR #42
+   ```
+
+   Le numéro de la PR elle-même n'est permis qu'à une branche plus ancienne que
+   le pilote de fusion des archives dont l'étape a été faite sur sa propre
+   branche, avant l'ouverture : elle ne peut plus archiver sur sa branche, et le
+   hook ne compte que les commits faits après l'ouverture. Une PR plus récente
+   refait l'archive et le comptage après l'ouverture (export à chaque
+   publication, ci-dessous), jamais une case avec son propre numéro (relevé par
+   une revue de sécurité). Ces cases s'écrivent dans la description telles
+   quelles, jamais dans un bloc de code ni un commentaire HTML.
+
+   Avec le module « garde-fous de Claude Code », le hook lit la description sur
+   GitHub au moment de l'envoi : seule une case qui commence exactement par
    « - [ ] Reporté — <étape> : <raison> » (non cochée, raison non vide) ou
    « - [ ] Sans objet — <étape> » vaut report ; les cases d'une réservation n'en
-   valent pas. Dans le projet
-   d'origine, l'archive, les jetons et le renommage ont été oubliés à l'ouverture
-   d'une PR : ces cases, puis un hook qui les lit, en sont nés.
+   valent pas. Dans le projet d'origine, l'archive, les jetons et le renommage ont
+   été oubliés à l'ouverture d'une PR : ces cases, puis un hook qui les lit, en
+   sont nés.
 
-   S'arrêter et demander seulement si la vérification des données personnelles de
-   l'archive affiche une valeur inconnue, ou si le contrôle des autres PR refuse
-   l'archive (archive alors faite sur la branche qu'il désigne). Un seul export par PR, après son ouverture : il contient la
-   conversation jusqu'à l'ouverture.
+   L'archive et le comptage se font sur la branche de la PR, même au milieu de la
+   pile : le pilote de fusion des archives règle leur fusion dans les PR du dessus
+   (skill `archiver-les-conversations`, section 2). S'arrêter et demander
+   seulement si la vérification des données personnelles de l'archive affiche une
+   valeur inconnue, ou si le contrôle avant écriture refuse (branche plus ancienne
+   que le pilote : archive reportée, avec sa case, sur une PR au-dessus d'elle,
+   puis la case « Archivé — sur la PR #N » une fois faite ; pilote non réglé sur le
+   poste : proposer les deux commandes du message). Un export à chaque
+   publication, après l'ouverture : il contient la conversation jusqu'à
+   l'ouverture, et le suivant l'actualise.
 
 ## Sources d'inspiration
 

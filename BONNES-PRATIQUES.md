@@ -305,22 +305,25 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   recherches, qui y descendaient malgré les permissions (module « conversations et
   jetons »).
 - **Archiver les conversations avec Claude Code** dans le dépôt, en version lisible,
-  à l'ouverture de chaque PR, pour les membres qui le choisissent : ce sont la source des décisions
-  (skill `archiver-les-conversations`) :
+  à chaque publication d'une PR, pour les membres qui le choisissent : ce sont la
+  source des décisions (skill `archiver-les-conversations`) :
   - un script exporte messages et réponses, sans résultats de commandes ni contenu
-    de fichiers ;
+    de fichiers, sous un nom de fichier stable (`<date>_<identifiant>.md`, titre
+    en première ligne) ; il n'efface jamais un fichier ;
   - à chaque export, il retire les liens signés (accès temporaire à un fichier) et
     les mots d'une liste personnelle gardée hors du dépôt
-    (`~/.claude/<projet>-mots-a-masquer.txt`) ;
+    (`~/.claude/<projet>-mots-a-masquer.txt`), aussi sous leur forme « nom de
+    fichier » (minuscules, sans accent, tirets) ;
   - jamais de correction à la main dans un export : le suivant l'écraserait ;
-  - avant d'écrire, il demande à GitHub les PR ouvertes et refuse si l'une d'elles
-    porte des archives absentes de la branche : il archive sur le haut de la pile,
-    jamais sur une branche à qui il manque des archives d'une autre PR ;
+  - archive et comptage se font sur la branche de la PR publiée, même au milieu de
+    la pile : un pilote de fusion Git, réglé une fois par poste, garde la version
+    la plus complète quand les PR du dessus les intègrent (jamais de résolution à
+    la main) ; sans lui, l'écriture est refusée ;
   - avant le commit : recherche de secrets (gitleaks), de données personnelles (par
     script : e-mails, téléphones, IBAN, civilités ; chaque valeur inconnue montrée
     au membre, une valeur fictive notée avec sa source), taille de moins de 500 Ko ;
   - commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
-- **Compter les jetons Claude Code** de chaque membre à l'ouverture de chaque PR
+- **Compter les jetons Claude Code** de chaque membre à chaque publication d'une PR
   (même skill, section 5) : un fichier CSV par membre, une ligne par conversation,
   branche, jour et modèle, donc un coût par PR, avec le prix de chaque jour relevé sur la
   page officielle des tarifs et daté (un changement de prix s'ajoute en nouvelle
@@ -328,7 +331,9 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   `~/.claude/settings.json`, pour garder l'historique sur le poste. Une branche
   de copie de travail au nom automatique se renomme dès le début, pour que son
   coût soit compté sur sa PR. Un audit ponctuel suit une méthode écrite, sans
-  publier les chiffres d'un autre projet.
+  publier les chiffres d'un autre projet ; un script mesure ce que Claude lit et
+  à quel moment, et si le skill attendu a été ouvert, sans rien afficher d'une
+  conversation.
   (`docs/outils.md`, « Comptage des jetons » ; `docs/consommation-ia/modele-audit.md`)
 - **Le tableau « Équipe » du dépôt** ne contient que les rôles, les apports et à qui
   s'adresser. Le niveau et les préférences de chacun restent dans la mémoire locale
@@ -377,7 +382,10 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   branche du dessous (arrivé au projet d'origine, et au kit).
 - **Fusionner en « Squash and merge »** (GitHub propose autre chose par défaut),
   supprimer la branche, et prévenir l'équipe si une action est nécessaire (nouvelle
-  variable d'environnement, dépendance, migration).
+  variable d'environnement, dépendance, migration). Le réglage du dépôt
+  « Automatically delete head branches » supprime la branche d'office : c'est cette
+  suppression qui fait viser `main` à la PR empilée suivante.
+  (`docs/guide-git.md`, « 8. Fusionner »)
 - **Une branche envoyée ne se réécrit plus** : aucun envoi forcé, même sur sa
   propre branche ; un commit envoyé se corrige par un nouveau commit, et une
   branche se met à jour en y intégrant sa base par une fusion. Seule exception, le
@@ -407,7 +415,11 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
     basse ;
   - **une étape remise à après l'ouverture** est une case de la description de la
     PR, au marqueur fixe (« Reporté — <étape> : <raison> », « Sans objet —
-    <étape> »), jamais une mémoire de poste.
+    <étape> »), jamais une mémoire de poste ; faite sur une autre PR, elle devient
+    une case cochée qui nomme cette PR (« Archivé — sur la PR #N »), écrite hors
+    d'un bloc de code ;
+  - **les branches mises à jour par un autre membre** se listent, une ligne par
+    branche avec sa commande sûre, et ne se récupèrent qu'après accord.
   (`docs/guide-git.md`, « PR empilées »)
 - **`git bisect`** pour retrouver le commit fautif, automatisé avec un test
   (`git bisect run pytest …`).

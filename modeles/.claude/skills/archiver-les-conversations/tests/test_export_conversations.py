@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import export_conversations as ec
 import pytest
 from conftest import MEMBER, SIGNED_S3, write_jsonl
+from faker import Faker
 
 # Dossier personnel vide pour chaque test de ce fichier (`empty_home`,
 # conftest.py).
@@ -26,9 +29,7 @@ def test_export_shows_folders_read(
     # chemin du dossier d'arrivée (qui est à l'intérieur).
     lines = capsys.readouterr().out.splitlines()
     assert any(str(tmp_path) in line and str(out) not in line for line in lines)
-    assert [p.name for p in out.iterdir()] == [
-        "2026-11-09_reglage-de-l-equipe_abcdef12.md"
-    ]
+    assert [p.name for p in out.iterdir()] == ["2026-11-09_abcdef12.md"]
 
 
 def test_missing_source_folder_is_an_error(tmp_path: Path) -> None:
@@ -48,7 +49,7 @@ def test_export_keeps_exchanges_and_drops_internal_content(
     assert conversation is not None
     written = ec.export(conversation, MEMBER, tmp_path / "out")
 
-    assert [p.name for p in written] == ["2026-11-09_reglage-de-l-equipe_abcdef12.md"]
+    assert [p.name for p in written] == ["2026-11-09_abcdef12.md"]
     text = written[0].read_text(encoding="utf-8")
     for kept in [
         "# Réglage de l'équipe",
@@ -73,9 +74,12 @@ def test_export_keeps_exchanges_and_drops_internal_content(
         assert dropped not in text, dropped
 
 
-def test_new_export_replaces_previous_one(
+def test_an_archived_conversation_keeps_its_name_when_its_title_changes(
     conversation_file: Path, tmp_path: Path
 ) -> None:
+    """Noms stables : la même conversation, archivée sur deux
+    branches de la pile, doit garder le même nom pour fusionner sans doublon.
+    L'archive existante est mise à jour sous son nom ; les autres restent."""
     dest = tmp_path / "out"
     dest.mkdir()
     (dest / "2026-11-01_ancien-titre_abcdef12.md").write_text(
@@ -89,9 +93,14 @@ def test_new_export_replaces_previous_one(
 
     names = sorted(p.name for p in dest.iterdir())
     assert names == [
+        "2026-11-01_ancien-titre_abcdef12.md",
         "2026-11-01_autre_99999999.md",
-        "2026-11-09_reglage-de-l-equipe_abcdef12.md",
     ]
+    text = (dest / "2026-11-01_ancien-titre_abcdef12.md").read_text(encoding="utf-8")
+    assert text.startswith("# Réglage de l'équipe")
+    assert (dest / "2026-11-01_autre_99999999.md").read_text(encoding="utf-8") == (
+        "autre"
+    )
 
 
 def exchanges(count: int) -> list[dict[str, object]]:
@@ -154,8 +163,8 @@ def test_different_sessions_are_all_exported(tmp_path: Path) -> None:
 
     assert code == 0
     assert sorted(p.name for p in out.iterdir()) == [
-        "2026-11-12_sans-titre_aaaaaaaa.md",
-        "2026-11-12_sans-titre_bbbbbbbb.md",
+        "2026-11-12_aaaaaaaa.md",
+        "2026-11-12_bbbbbbbb.md",
     ]
 
 
@@ -182,7 +191,12 @@ def test_long_conversation_is_split_under_size_limit(
     written = ec.export(conversation, MEMBER, tmp_path / "out")
 
     assert len(written) > 1
-    assert all("_partie-" in p.name for p in written)
+    # La première partie garde le nom de la conversation (une autre branche qui
+    # l'a modifiée fusionne sans conflit) ; les suivantes sont numérotées.
+    assert written[0].name == "2026-11-09_longue00.md"
+    assert [p.name for p in written[1:]] == [
+        f"2026-11-09_longue00_partie-{n}.md" for n in range(2, len(written) + 1)
+    ]
     assert all(p.stat().st_size <= 2_000 for p in written)
     joined = "".join(p.read_text(encoding="utf-8") for p in written)
     assert joined.count("x" * 500) == 10
@@ -359,8 +373,8 @@ def run_export(*sources: Path, dest: Path, extra: list[str] | None = None) -> in
     )
 
 
-PARENT_FILE = "2026-11-14_recherche-dans-le-code_cafe0123.md"
-SUBAGENT_FILE = f"2026-11-14_recherche-dans-le-code_cafe0123_sous-agent-{AGENT_ID}.md"
+PARENT_FILE = "2026-11-14_cafe0123.md"
+SUBAGENT_FILE = f"2026-11-14_cafe0123_sous-agent-{AGENT_ID}.md"
 
 
 def test_subagent_work_is_exported_next_to_its_conversation(tmp_path: Path) -> None:
@@ -496,7 +510,10 @@ def test_session_option_also_exports_its_subagents(tmp_path: Path) -> None:
     assert sorted(p.name for p in out.iterdir()) == [PARENT_FILE, SUBAGENT_FILE]
 
 
-def test_new_export_replaces_previous_subagent_files(tmp_path: Path) -> None:
+def test_export_deletes_nothing(tmp_path: Path) -> None:
+    """Rien n'est plus effacé : le fichier d'un sous-agent resté d'un
+    ancien export, ou dont la trace a disparu du poste, reste en place plutôt
+    que de faire un conflit avec une branche qui l'a modifié."""
     source = tmp_path / "conversations"
     parent_conversation(source)
     subagent_trace(source)
@@ -508,7 +525,34 @@ def test_new_export_replaces_previous_subagent_files(tmp_path: Path) -> None:
     assert run_export(source, dest=out) == 0
     assert run_export(source, dest=out) == 0
 
-    assert sorted(p.name for p in out.iterdir()) == [PARENT_FILE, SUBAGENT_FILE]
+    assert sorted(p.name for p in out.iterdir()) == sorted(
+        [stale.name, PARENT_FILE, SUBAGENT_FILE]
+    )
+    assert stale.read_text(encoding="utf-8") == "ancien"
+
+
+def test_a_conversation_split_before_the_change_keeps_its_numbered_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une conversation déjà découpée en `_partie-1`, `_partie-2` garde ces noms."""
+    monkeypatch.setattr(ec, "MAX_PART_BYTES", 2_000)
+    path = write_jsonl(tmp_path / "longue000-0000.jsonl", exchanges(40))
+    out = tmp_path / "out"
+    out.mkdir()
+    for index in (1, 2):
+        (out / f"2026-11-01_ancienne_longue00_partie-{index}.md").write_text(
+            "ancien", encoding="utf-8"
+        )
+    conversation = ec.read_conversation(path, MEMBER)
+    assert conversation is not None
+
+    written = ec.export(conversation, MEMBER, out)
+
+    assert len(written) >= 2
+    assert [p.name for p in written] == [
+        f"2026-11-01_ancienne_longue00_partie-{n}.md"
+        for n in range(1, len(written) + 1)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -695,12 +739,14 @@ def test_report_names_only_what_changed(
     run_export(source, dest=dest)
 
     output = capsys.readouterr().out
-    assert "Bilan : 2 nouveau(x), 1 mis à jour, 1 inchangé(s), 1 retiré(s)" in output
-    assert "Nouveau : 2026-11-01_nouveau-titre_bbbb0000.md" in output
-    assert "Nouveau : 2026-11-01_toute-neuve_dddd0000.md" in output
-    assert "Mis à jour : 2026-11-01_qui-continue_cccc0000.md" in output
-    assert "Retiré : 2026-11-01_ancien-titre_bbbb0000.md" in output
-    assert "inchangee" not in output.lower().split("bilan")[1]
+    # Le titre changé ne renomme plus le fichier : sa conversation est
+    # mise à jour sous son nom, rien n'est retiré.
+    assert "Bilan : 1 nouveau(x), 2 mis à jour, 1 inchangé(s), 0 retiré(s)" in output
+    assert "Nouveau : 2026-11-01_dddd0000.md" in output
+    assert "Mis à jour : 2026-11-01_bbbb0000.md" in output
+    assert "Mis à jour : 2026-11-01_cccc0000.md" in output
+    assert "Retiré" not in output
+    assert "aaaa0000" not in output.split("Bilan")[1]
 
 
 def test_a_conversation_with_a_recent_message_is_reported_as_active(
@@ -730,3 +776,140 @@ def test_no_active_conversation_no_warning(
     run_export(source, dest=tmp_path / "archives")
 
     assert "encore en cours" not in capsys.readouterr().out
+
+
+# --- Corrections relevées par une revue de sécurité des noms stables ---------
+#
+# Avec les noms stables, une conversation archivée garde son nom et l'export
+# n'efface plus rien. Ajouter un nom à la liste de mots, puis relancer l'export,
+# ne suffisait donc plus à le faire disparaître de l'archive.
+
+
+def fictional_name() -> str:
+    """Un nom fictif (Faker, fr_FR), toujours le même d'un lancement à l'autre."""
+    fake = Faker("fr_FR")
+    fake.seed_instance(140)
+    return str(fake.name())
+
+
+def old_file_name_form(text: str) -> str:
+    """Un texte sous la forme qu'avaient les titres dans les noms de fichier
+    avant les noms stables : minuscules, sans accent, tirets entre les mots."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore")
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.decode("ascii").lower()).strip("-")
+
+
+def mask(word: str) -> None:
+    """Liste de mots à masquer du poste, dans le dossier personnel du test."""
+    path = Path.home() / ".claude" / "projet-mots-a-masquer.txt"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(f"{word}\n", encoding="utf-8")
+
+
+def test_a_kept_name_holding_a_masked_word_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Une conversation archivée avant les noms stables garde son ancien nom, qui
+    contient son titre : un nom ajouté ensuite à la liste y resterait. L'export
+    refuse, sans rien écrire et sans afficher ni le mot ni le nom du fichier."""
+    name = fictional_name()
+    source = tmp_path / "conversations"
+    when = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
+    simple_conversation(source, "abcd1234", f"Appel {name}", when)
+    out = tmp_path / "out"
+    out.mkdir()
+    kept = out / f"2026-11-10_appel-{old_file_name_form(name)}_abcd1234.md"
+    kept.write_text(f"# Appel {name}\n", encoding="utf-8")
+    other = out / "2026-11-01_autre_99999999.md"
+    other.write_text("Autre conversation.\n", encoding="utf-8")
+    mask(name)
+
+    assert run_export(source, dest=out) == 1
+
+    assert sorted(p.name for p in out.iterdir()) == sorted([kept.name, other.name])
+    assert kept.read_text(encoding="utf-8") == f"# Appel {name}\n"
+    captured = capsys.readouterr()
+    shown = (captured.out + captured.err).lower()
+    assert "abcd1234" in captured.err
+    assert "git mv" in captured.err
+    assert name.lower() not in shown
+    assert old_file_name_form(name) not in shown
+
+
+def test_a_title_cut_inside_a_masked_word_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Relecture des corrections d'une revue de sécurité : les
+    anciens titres étaient coupés à 60 caractères. Un nom coupé en fin de titre
+    n'y figure pas en entier, mais son début suffit à le reconnaître : refus."""
+    name = fictional_name()
+    title = f"Préparation du rendez-vous de suivi annuel avec {name}"
+    cut = old_file_name_form(title)[:60].strip("-")
+    form = old_file_name_form(name)
+    assert form not in cut
+    assert any(cut.endswith(form[:n]) for n in range(4, len(form)))
+    source = tmp_path / "conversations"
+    simple_conversation(source, "abcd1234", title, datetime(2026, 11, 10, tzinfo=UTC))
+    out = tmp_path / "out"
+    out.mkdir()
+    kept = out / f"2026-11-10_{cut}_abcd1234.md"
+    kept.write_text("# Ancien export\n", encoding="utf-8")
+    mask(name)
+
+    assert run_export(source, dest=out) == 1
+
+    assert [p.name for p in out.iterdir()] == [kept.name]
+    assert cut not in capsys.readouterr().err
+
+
+def test_a_masked_word_only_in_the_text_is_not_refused(tmp_path: Path) -> None:
+    """Le refus ne vaut que pour le nom du fichier : dans le texte, le mot est
+    masqué par la relance de l'export, comme avant."""
+    name = fictional_name()
+    source = tmp_path / "conversations"
+    when = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
+    simple_conversation(source, "abcd1234", f"Appel {name}", when)
+    out = tmp_path / "out"
+    out.mkdir()
+    kept = out / "2026-11-10_appel_abcd1234.md"
+    kept.write_text(f"# Appel {name}\n", encoding="utf-8")
+    mask(name)
+
+    assert run_export(source, dest=out) == 0
+
+    assert [p.name for p in out.iterdir()] == [kept.name]
+    text = kept.read_text(encoding="utf-8")
+    assert name not in text
+    assert text.startswith("# Appel [retiré]")
+
+
+def test_files_the_export_no_longer_rewrites_are_named_and_checked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Le fichier d'un sous-agent disparu du poste, une partie en trop : l'export
+    ne les réécrit plus et ne les nommait nulle part, donc ni la vérification
+    des données personnelles ni la relance de l'export ne les voyaient. Le
+    bilan les nomme, et signale celui qui contient un mot de la liste ; les
+    fichiers d'une conversation qui n'est pas exportée n'y figurent pas."""
+    name = fictional_name()
+    source = tmp_path / "conversations"
+    when = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
+    simple_conversation(source, "abcd1234", "Appel", when)
+    out = tmp_path / "out"
+    out.mkdir()
+    orphan = out / "2026-11-10_abcd1234_sous-agent-a1b2c3d4.md"
+    orphan.write_text(f"Le dossier de {name}.\n", encoding="utf-8")
+    extra = out / "2026-11-10_abcd1234_partie-3.md"
+    extra.write_text("Suite sans nom.\n", encoding="utf-8")
+    other = out / "2026-11-01_autre_99999999.md"
+    other.write_text(f"Le dossier de {name}.\n", encoding="utf-8")
+    mask(name)
+
+    assert run_export(source, dest=out) == 0
+
+    output = capsys.readouterr().out
+    assert f"Non réécrit : {extra.name}\n" in output
+    assert f"Non réécrit : {orphan.name} (contient un mot de la liste" in output
+    assert other.name not in output
+    assert name not in output
+    assert orphan.read_text(encoding="utf-8") == f"Le dossier de {name}.\n"

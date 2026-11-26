@@ -37,7 +37,7 @@ import re
 import sys
 import tempfile
 import unicodedata
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -46,19 +46,20 @@ from pathlib import Path
 from typing import Any
 
 from conversation_folders import default_source_dirs
+from merge_archives import check_archive_target
 from redaction import load_masked_words
-from stack_check import StackCheckError, check_archive_target
+from stack_check import StackCheckError
 from usage_files import (
     OUTSIDE_REPOSITORY,
     PRICE_COLUMNS,
     RATES_FILE,
     TOKEN_TYPES,
     CountError,
+    merge_usage,
     parse_day,
     parse_decimal,
     read_csv,
     read_usage,
-    tokens_of,
     write_rows,
 )
 from usage_report import show_by_branch, summarize
@@ -472,51 +473,6 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
     return rows
 
 
-def merge(
-    existing: list[dict[str, str]], fresh: list[dict[str, str]]
-) -> tuple[list[dict[str, str]], list[str], list[str]]:
-    """Fusionne le fichier déjà enregistré avec le comptage du poste.
-
-    - Une conversation absente du poste (historique effacé, ou faite sur un autre
-      poste) garde ses lignes telles quelles.
-    - Une conversation présente est recalculée, sauf si le nouveau total est plus
-      petit que l'ancien : une partie de son historique a disparu du poste, et
-      l'ancien comptage, plus complet, est gardé.
-
-    Renvoie les lignes, les conversations gardées faute d'historique, et celles
-    protégées parce que leur historique est incomplet.
-    """
-    old: dict[str, list[dict[str, str]]] = defaultdict(list)
-    new: dict[str, list[dict[str, str]]] = defaultdict(list)
-    for row in existing:
-        old[row["session"]].append(row)
-    for row in fresh:
-        new[row["session"]].append(row)
-    rows: list[dict[str, str]] = []
-    kept: list[str] = []
-    protected: list[str] = []
-    for session in old.keys() | new.keys():
-        if session not in new:
-            kept.append(session)
-            rows.extend(old[session])
-        elif session in old and tokens_of(old[session]) > tokens_of(new[session]):
-            protected.append(session)
-            rows.extend(old[session])
-        else:
-            rows.extend(new[session])
-    rows.sort(
-        key=lambda r: (
-            r["jour"],
-            r["session"],
-            r["branche"],
-            r["modele"],
-            r["vitesse"],
-            int(r["palier_au_dela_de"]),
-        )
-    )
-    return rows, sorted(kept), sorted(protected)
-
-
 def personal_sources_file() -> Path:
     """Emplacement de la liste personnelle des dossiers de conversations hors
     dépôt, sur le poste du membre."""
@@ -587,8 +543,9 @@ def count_member(args: argparse.Namespace) -> None:
     for source in sources:
         if not source.is_dir():
             raise CountError(f"Dossier de conversations introuvable : {source}")
-    # Avant d'écrire : aucune autre PR ouverte ne doit porter de comptage absent
-    # de cette branche (stack_check.py).
+    # Avant d'écrire : la branche déclare le pilote de fusion et le poste l'a
+    # réglé, pour que les PR du dessus intègrent ce comptage sans conflit
+    # (merge_archives.py).
     check_archive_target(args.dir)
     existing = read_usage(target) if target.exists() else []
 
@@ -604,7 +561,7 @@ def count_member(args: argparse.Namespace) -> None:
         print(f"Dossier de la liste personnelle introuvable, ignoré : {folder}")
     report = read_requests(files, outside)
     fresh = build_rows(report.requests, rates)
-    rows, kept, protected = merge(existing, fresh)
+    rows, kept, protected = merge_usage(existing, fresh)
     write_rows(target, rows)
     if not args.source:
         # Comptage complet : le rappel du hook repart de cette date. Un repère

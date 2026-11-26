@@ -1,21 +1,20 @@
-"""Contrôle avant d'archiver les conversations ou de compter les jetons.
+"""Lecture des PR ouvertes et du dépôt Git, commune aux scripts du skill qui
+regardent la pile : `stack_status.py` (même dossier) dit, avant d'envoyer une
+branche, si elle est posée sur le haut de la pile ; `branch_copies.py` liste
+les copies locales à remettre à jour ; `usage_report.py` demande quelles
+branches ont une PR.
 
-Les deux scripts du skill réécrivent des fichiers que toutes les PR partagent :
-les conversations (`docs/archives/conversations/`) et les comptages
-(`docs/consommation-ia/`). Ils ne connaissent que la branche ouverte. Si une
-autre PR ouverte porte déjà des archives ou des comptages que cette branche n'a
-pas (une PR plus haute dans la pile, ou une branche partie de `main` alors que
-rien n'y est fusionné), écrire ici les réécrirait en arrière et ferait des
-conflits à la fusion (problème constaté dans le projet d'origine).
-
-Ce module demande donc à GitHub (outil `gh`) la liste des PR ouvertes, et
-refuse l'écriture si l'une d'elles contient des commits sur ces dossiers absents
-de la branche ouverte. Sans réponse de GitHub, il refuse aussi (décision
-d'équipe) : écrire sans vérifier, c'est le problème à éviter.
+Auparavant, ce module était aussi le contrôle avant d'archiver les
+conversations ou de compter les jetons : il refusait d'écrire sur une branche
+à laquelle manquaient des archives d'une autre PR ouverte (problèmes constatés
+dans le projet d'origine), au prix d'environ 75 appels à Git (de 15 à 21 s avec
+70 PR ouvertes). Depuis l'arrivée du pilote de fusion des archives
+(docs/outils.md, « Branche d'archivage et moment »), celui-ci règle
+ces conflits, et le contrôle avant écriture vit à côté de lui
+(`merge_archives.check_archive_target`), qui importe ce module, jamais
+l'inverse.
 
 Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
-`stack_status.py` (même dossier) réutilise ce module pour dire, avant d'envoyer
-une branche, si elle est posée sur le haut de la pile.
 """
 
 from __future__ import annotations
@@ -28,9 +27,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
-
-# Dossiers partagés par toutes les PR, relatifs à la racine du dépôt.
-ARCHIVE_PATHS: tuple[str, ...] = ("docs/archives/conversations", "docs/consommation-ia")
 
 # PR lues au plus : bien au-delà de la pile de l'équipe (une trentaine de PR
 # ouvertes et près de 80 de tous états dans le projet d'origine). `gh pr list`
@@ -67,14 +63,41 @@ GH_FAILED = (
     "gh : {detail}"
 )
 
-# Ajouté par le seul appelant qui écrit (`check_archive_target`) : les fonctions
-# communes servent aussi à stack_status.py, qui ne fait que lire.
-NOTHING_WRITTEN = "Rien n'a été écrit."
+
+# Nom du dépôt GitHub sur les postes de l'équipe.
+REMOTE = "origin"
+
+# Noms admis dans une commande affichée par stack_status.py. Elle est faite pour
+# être lancée (par Claude, après accord), et Git accepte `;`, `$` ou `&` dans un
+# nom de branche : un nom piégé y ferait exécuter autre chose (relevé par une
+# revue de sécurité). Pas de guillemets à la place : la commande peut être collée
+# dans Git Bash comme dans PowerShell, qui ne les lisent pas de la même façon.
+SAFE_NAME = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._/-]*")
+
+
+def safe_names(*names: str) -> bool:
+    """Tous ces noms peuvent-ils être affichés dans une commande à lancer ?"""
+    return all(SAFE_NAME.fullmatch(name) for name in names)
+
+
+def manual_line(what: str) -> str:
+    """Phrase qui remplace une commande qu'un nom de branche rend dangereuse."""
+    return (
+        f"{what}, à la main : un nom de branche contient des caractères qu'un "
+        "terminal interpréterait, la commande n'est donc pas affichée "
+        "(docs/guide-git.md, « PR empilées »)."
+    )
 
 
 class StackCheckError(Exception):
     """Le contrôle refuse, ou n'a pas pu se faire ; le message dit pourquoi et
     quoi faire."""
+
+
+class NotARepositoryError(StackCheckError):
+    """Le dossier n'est pas dans un dépôt Git : un refus pour le contrôle de la
+    pile, une écriture permise pour le contrôle avant écriture
+    (`merge_archives.check_archive_target`)."""
 
 
 @dataclass(frozen=True)
@@ -277,12 +300,21 @@ class Repository:
             [git, "rev-parse", "--show-toplevel"], _existing_folder(start)
         )
         if result.returncode != 0:
-            raise StackCheckError(
+            raise NotARepositoryError(
                 f"{start} n'est pas dans un dépôt Git : impossible de vérifier les "
                 "autres PR."
             )
         self.git = git
         self.root = Path(result.stdout.strip())
+
+    @classmethod
+    def find(cls, start: Path) -> Repository | None:
+        """Le dépôt qui contient `start`, ou None hors d'un dépôt (un seul appel
+        à Git) ; `StackCheckError` si Git est introuvable."""
+        try:
+            return cls(start)
+        except NotARepositoryError:
+            return None
 
     def run(self, *args: str) -> subprocess.CompletedProcess[str]:
         """Lance Git dans le dépôt, sans regarder son code de sortie."""
@@ -295,6 +327,17 @@ class Repository:
             detail = (result.stderr.strip().splitlines() or ["(aucun message)"])[0]
             raise StackCheckError(f"Git a échoué (`git {args[0]}`) : {detail}")
         return result.stdout.strip()
+
+    def fork_point(self, remote_ref: str, branch: str) -> str | None:
+        """Ancienne position de `remote_ref` (« origin/<nom> ») d'où part la
+        branche locale `branch`, d'après les positions successives notées par
+        `git fetch` (reflog). None si aucune : Git le dit en échouant."""
+        return self.optional_output(
+            "merge-base",
+            "--fork-point",
+            f"refs/remotes/{remote_ref}",
+            f"refs/heads/{branch}",
+        )
 
     def optional_output(self, *args: str) -> str | None:
         """Sortie de Git, ou None s'il échoue ou ne répond rien."""
@@ -318,117 +361,3 @@ def check_commits_present(repo: Repository, pulls: list[OpenPullRequest]) -> Non
                 "lancer `git fetch`, puis relancer."
             )
     raise StackCheckError("Git n'a pas pu lire les derniers commits des PR ouvertes.")
-
-
-def missing_archives_message(missing: list[OpenPullRequest]) -> str:
-    """Début commun des messages sur les archives absentes d'une branche ;
-    chaque appelant ajoute ce qu'il en conclut."""
-    return (
-        "Des conversations archivées ou des jetons comptés sont sur d'autres PR "
-        "ouvertes, absents de cette branche : "
-        + ", ".join(pull.name for pull in missing)
-        + "."
-    )
-
-
-def _archive_files(repo: Repository, *args: str) -> set[tuple[str, str]]:
-    """Couples (contenu, chemin) des fichiers de `ARCHIVE_PATHS` qu'écrit la
-    commande Git `args` (`ls-tree -r` ou `log --raw`), chemins non échappés.
-    Une ligne vaut `<métadonnées> <contenu>\t<chemin>` (ls-tree) ou
-    `:<modes> <ancien> <nouveau> <état>\t<chemin>` (log --raw) : le contenu
-    est le dernier mot avant la tabulation, sauf l'état de log --raw."""
-    output = repo.output("-c", "core.quotePath=false", *args, "--", *ARCHIVE_PATHS)
-    files: set[tuple[str, str]] = set()
-    for line in output.splitlines():
-        if not line.strip():
-            continue  # log --raw sépare les commits par une ligne vide
-        meta, separator, path = line.partition("\t")
-        words = meta.split()
-        # ls-tree : mode, type, contenu ; log --raw : modes, ancien, nouveau, état.
-        position = 3 if meta.startswith(":") else 2
-        if not separator or len(words) <= position:
-            raise StackCheckError(f"Git a répondu une ligne illisible : {line!r}")
-        files.add((words[position], path))
-    return files
-
-
-def _known_archive_files(repo: Repository, target: str) -> set[tuple[str, str]]:
-    """Couples (contenu, chemin) que `target` a eus un jour sous
-    `ARCHIVE_PATHS` : son état actuel, et chaque version écrite par un commit
-    de son historique (`-m` : y compris le résultat d'une fusion)."""
-    return _archive_files(repo, "ls-tree", "-r", target) | _archive_files(
-        repo, "log", "-m", "--format=", "--raw", "--no-abbrev", "--no-renames", target
-    )
-
-
-def archives_missing_from(
-    repo: Repository, pulls: list[OpenPullRequest], target: str
-) -> list[OpenPullRequest]:
-    """PR de `pulls` dont la branche apporte sur `ARCHIVE_PATHS` un contenu que
-    `target` n'a jamais eu. Les derniers commits des PR sont déjà présents sur
-    le poste (`check_commits_present`).
-
-    Le contrôle porte sur le contenu, pas seulement sur les commits
-    (diagnostic fait dans le projet d'origine) : une fusion en
-    « Squash and merge » dans `main`, puis la reposition des PR du dessus,
-    recopient des archives déjà présentes ici dans des commits nouveaux. Une
-    PR n'est retenue que si l'un de ses fichiers d'archive (même chemin, même
-    contenu) n'a jamais existé dans `target` ni dans son historique. Une
-    version plus ancienne d'un fichier que `target` a modifié depuis, ou un
-    fichier qu'il a renommé ou supprimé depuis, ne bloque donc pas.
-
-    `target` est `HEAD` ou un nom complet déjà vérifié (`refs/heads/<branche>`) :
-    il est passé à Git tel quel."""
-    if not pulls:
-        return []
-    # Cas courant, en une seule commande (un appel à Git par PR prenait une
-    # dizaine de secondes sous Windows avec 60 PR) : aucun commit sur ces
-    # dossiers n'est absent de `target`. Sinon, on cherche PR par PR lesquelles.
-    anywhere = repo.run(
-        "rev-list", f"^{target}", *(pull.head for pull in pulls), "--", *ARCHIVE_PATHS
-    )
-    if anywhere.returncode == 0 and not anywhere.stdout.strip():
-        return []
-    missing: list[OpenPullRequest] = []
-    # Lu une seule fois, et seulement si une PR a des commits absents d'ici.
-    known: set[tuple[str, str]] | None = None
-    for pull in pulls:
-        log = repo.run(
-            "log", "--format=%H", f"{target}..{pull.head}", "--", *ARCHIVE_PATHS
-        )
-        if log.returncode != 0:
-            raise StackCheckError(
-                f"Git n'a pas pu comparer cette branche à la PR #{pull.number}."
-            )
-        if not log.stdout.strip():
-            continue
-        if known is None:
-            known = _known_archive_files(repo, target)
-        if not _archive_files(repo, "ls-tree", "-r", pull.head) <= known:
-            missing.append(pull)
-    return missing
-
-
-def check_archive_target(start: Path) -> None:
-    """Refuse (`StackCheckError`) d'écrire des archives ou des comptages dans le
-    dépôt de `start` si une PR ouverte en porte que la branche ouverte n'a pas.
-
-    Le message nomme ces PR : archiver sur une branche qui les contient, en
-    pratique celle du haut de la pile. Il finit toujours par « Rien n'a été
-    écrit » : c'est le seul appelant des fonctions communes qui écrit.
-    """
-    try:
-        pulls = open_pull_requests(start)
-        if not pulls:
-            return
-        repo = Repository(start)
-        check_commits_present(repo, pulls)
-        missing = archives_missing_from(repo, pulls, "HEAD")
-    except StackCheckError as error:
-        raise StackCheckError(f"{error} {NOTHING_WRITTEN}") from error
-    if missing:
-        raise StackCheckError(
-            f"{missing_archives_message(missing)} Écrire ici les réécrirait en "
-            "arrière. Archiver sur une branche qui les contient (le haut de la "
-            "pile : la PR qui ne sert de base à aucune autre). " + NOTHING_WRITTEN
-        )
