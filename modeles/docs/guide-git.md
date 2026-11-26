@@ -347,9 +347,12 @@ Git n'a pas permis de vérifier.
     affiche pour une copie réécrite (elle ne rejoue que les commits non envoyés) ;
     jamais `git pull` dans ce cas.
   - **Récupérer les branches mises à jour par un autre membre.** Chacun met à jour
-    des branches que les autres ont sur leur poste : `stack_status.py
-    --other-branches`, lancé après un `git fetch`, liste les autres branches locales ayant une PR ouverte dont
-    la copie GitHub a des commits en plus, une ligne par branche avec sa commande :
+    des branches que les autres ont sur leur poste : au démarrage de chaque
+    session, le hook `stack_guard.py` (module « garde-fous de Claude Code ») liste
+    les autres branches locales ayant une PR ouverte dont la copie GitHub a des
+    commits en plus (sans ce module : lancer soi-même `stack_status.py
+    --other-branches` après un `git fetch`), une ligne par branche avec sa
+    commande :
     `git merge --ff-only` si la branche est seulement en retard, une fusion s'il y
     a aussi du travail non envoyé, `git rebase --onto` qui ne rejoue que les
     commits non envoyés si la copie a été réécrite. Au plus cinq branches
@@ -380,8 +383,9 @@ Git n'a pas permis de vérifier.
     porte l'étiquette `pile-parallele` sur la PR qui l'ouvre ; elle vaut pour toutes
     les PR posées au-dessus. Décision humaine, notée dans le plan ;
   - **plusieurs hauts sans cette étiquette** sont une anomalie : le contrôle refuse
-    alors tout envoi (code 1), même d'une branche posée sur l'un des hauts. On
-    remet la pile en une seule ligne (ci-dessous) ou on pose l'étiquette ;
+    alors tout envoi (code 1), même d'une branche posée sur l'un des hauts, et le
+    hook de démarrage l'affiche (module « garde-fous de Claude Code »). On remet
+    la pile en une seule ligne (ci-dessous) ou on pose l'étiquette ;
   - **ce qui reste à faire après l'ouverture** (par exemple l'archive et les
     jetons, avec le module « conversations et jetons », ou `bienvenue.md`) est une
     case à cocher dans la description de la PR, visible de tous ;

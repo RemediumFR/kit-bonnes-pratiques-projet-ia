@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -29,11 +30,13 @@ URL = f"https://github.com/exemple/depot/pull/{NUMBER}\n"
 
 
 class FakeGitHub:
-    """La PR telle que GitHub la décrirait : étiquettes et description."""
+    """La PR telle que GitHub la décrirait : étiquettes, description et branche
+    de base."""
 
     def __init__(self) -> None:
         self.labels: list[str] = []
         self.body = ""
+        self.base: Any = "feat/base"
         self.calls = 0
         self.answers = True
 
@@ -41,7 +44,11 @@ class FakeGitHub:
         self.calls += 1
         if not self.answers:
             return None
-        return {"labels": [{"name": name} for name in self.labels], "body": self.body}
+        return {
+            "labels": [{"name": name} for name in self.labels],
+            "body": self.body,
+            "baseRefName": self.base,
+        }
 
 
 @pytest.fixture
@@ -214,6 +221,121 @@ def test_steps_done_before_the_opening_do_not_count(
     assert decision == "deny" and "archive des conversations" in reason
 
 
+def test_an_archive_brought_by_merging_the_pr_below_does_not_count(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    """Fusion en cascade : la PR du dessous archive à chaque publication, et
+    celle-ci l'intègre par une fusion (cascade). Les commits d'archive et de
+    jetons de la PR du dessous ne prouvent rien pour celle-ci."""
+    shell(repo, CREATE, URL)
+    rename(repo, f"PR #{NUMBER} : sujet")
+    commit(
+        repo,
+        "docs/bienvenue.md",
+        f"- Suite des PR ([#{NUMBER}](lien))\n",
+        f"docs: ajoute la PR #{NUMBER} à bienvenue.md",
+    )
+    # La PR du dessous part d'avant le travail de celle-ci ; ses commits
+    # d'archive arrivent ici par la fusion, comme dans une cascade.
+    git(repo.repo, "switch", "--quiet", "-c", "feat/dessous", "HEAD~2")
+    commit(repo, "docs/archives/conversations/d.md", "x\n", "docs: archive (dessous)")
+    commit(repo, "docs/consommation-ia/d.csv", "x\n", "docs: jetons (dessous)")
+    git(repo.repo, "switch", "--quiet", BRANCH)
+    git(repo.repo, "merge", "--quiet", "--no-edit", "feat/dessous")
+
+    decision, reason = repo.command(PUSH)
+
+    assert decision == "deny"
+    assert "archive des conversations" in reason
+    assert "comptage des jetons" in reason
+    commit(repo, "docs/archives/conversations/c.md", "x\n", "docs: archive")
+    commit(repo, "docs/consommation-ia/t.csv", "x\n", "docs: jetons")
+    assert repo.command(PUSH) == (None, "")
+
+
+def base_branch_at(workspace: Workspace, revision: str) -> None:
+    """La branche de base de la PR, telle que GitHub la connaît (copie locale
+    `origin/feat/base`), placée sur `revision`."""
+    git(workspace.repo, "update-ref", "refs/remotes/origin/feat/base", revision)
+
+
+def finish_except_welcome(workspace: Workspace) -> None:
+    rename(workspace, f"PR #{NUMBER} : sujet")
+    commit(workspace, "docs/archives/conversations/c.md", "x\n", "archive")
+    commit(workspace, "docs/consommation-ia/t.csv", "x\n", "jetons")
+
+
+def test_welcome_line_written_before_the_opening_counts(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    """Ligne écrite avant l'ouverture : la ligne, écrite dans le commit même de
+    l'ouverture, fait partie des changements de la PR : elle compte."""
+    base_branch_at(repo, "HEAD~1")  # la base, sous le commit de travail
+    commit(repo, "docs/bienvenue.md", f"- PR [#{NUMBER}](lien)\n", "bienvenue")
+    shell(repo, CREATE, URL)
+    finish_except_welcome(repo)
+    assert repo.command(PUSH) == (None, "")
+
+
+def test_welcome_line_of_the_pr_below_does_not_count(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    """Une ligne qui cite #N mais vient de la branche de base (PR du dessous,
+    « reposée sous la #N ») ne fait pas partie des changements de la PR."""
+    commit(repo, "docs/bienvenue.md", f"- autre PR, sous la #{NUMBER}\n", "dessous")
+    base_branch_at(repo, "HEAD")
+    shell(repo, CREATE, URL)
+    finish_except_welcome(repo)
+    decision, reason = repo.command(PUSH)
+    assert decision == "deny" and "bienvenue" in reason
+
+
+@pytest.mark.parametrize("base", [None, "", "inconnue", "-x", 7])
+def test_unusable_base_branch_never_counts_the_welcome_line(
+    repo: Workspace, github: FakeGitHub, base: Any
+) -> None:
+    """Branche de base absente, inconnue en local ou illisible : la ligne
+    écrite avant l'ouverture ne compte pas (refus, comme avant)."""
+    base_branch_at(repo, "HEAD~1")
+    github.base = base
+    commit(repo, "docs/bienvenue.md", f"- PR #{NUMBER}\n", "bienvenue")
+    shell(repo, CREATE, URL)
+    finish_except_welcome(repo)
+    decision, reason = repo.command(PUSH)
+    assert decision == "deny" and "bienvenue" in reason
+
+
+def test_push_of_a_given_commit_is_judged_on_that_commit(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    """`git push origin <sha>:refs/heads/<branche>` : le commit envoyé est
+    jugé, pas la branche locale (envoi depuis un commit détaché)."""
+    shell(repo, CREATE, URL)
+    do_whole_followup(repo)
+    sent = git(repo.repo, "rev-parse", "HEAD").strip()
+    git(repo.repo, "reset", "--quiet", "--hard", "HEAD~1")  # branche sans la ligne
+    assert repo.command(f"git push origin {sent}:refs/heads/{BRANCH}") == (None, "")
+
+
+def test_push_of_an_older_commit_is_refused(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    """Le cas inverse : la branche locale a la ligne, le commit envoyé non."""
+    shell(repo, CREATE, URL)
+    do_whole_followup(repo)
+    decision, reason = repo.command(f"git push origin HEAD~1:{BRANCH}")
+    assert decision == "deny" and "bienvenue" in reason
+
+
+def test_push_of_an_unknown_commit_is_refused(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    shell(repo, CREATE, URL)
+    do_whole_followup(repo)
+    decision, reason = repo.command(f"git push origin {'0' * 40}:refs/heads/{BRANCH}")
+    assert decision == "deny" and "introuvable" in reason
+
+
 def test_rename_must_be_this_conversation_and_name_the_pr(
     repo: Workspace, github: FakeGitHub
 ) -> None:
@@ -262,9 +384,11 @@ def test_only_the_fixed_marker_defers_a_step(box: str) -> None:
 
 
 def test_examples_of_the_skill_are_deferrals() -> None:
-    """Les deux exemples du skill preparer-la-pr (section 6) valent report."""
-    text = skill_text("preparer-la-pr")
-    assert pr_followup.deferred_steps(text) == {
+    """Les deux exemples du skill preparer-la-pr (section 6) valent report,
+    une fois recopiés dans une description : lus ligne à ligne, car le skill
+    les montre dans un bloc de code, qui ne compte pas."""
+    lines = skill_text("preparer-la-pr").splitlines()
+    assert set().union(*(pr_followup.deferred_steps(line) for line in lines)) == {
         pr_followup.Step.ARCHIVE,
         pr_followup.Step.TOKENS,
     }
@@ -294,6 +418,178 @@ def reservation_description() -> str:
 
 def test_reservation_description_of_the_skill_defers_nothing() -> None:
     assert pr_followup.deferred_steps(reservation_description()) == set()
+
+
+# --- Étape faite sur une autre PR ----------------------------------------------------
+#
+# Décision du projet d'origine : le skill preparer-la-pr demandait de
+# cocher la case « Reporté » une fois l'étape faite, et le garde-fou refusait
+# alors l'envoi (pendant une fusion en cascade). Une étape faite sur une autre
+# PR s'écrit par une case cochée qui nomme cette PR.
+
+ARCHIVED = "- [x] Archivé — sur la PR #143"
+COUNTED = "- [x] Jetons — comptés sur la PR #143"
+
+
+def rename_and_welcome_done(workspace: Workspace) -> None:
+    """Renommage et ligne de docs/bienvenue.md faits : restent l'archive et
+    les jetons."""
+    rename(workspace, f"PR #{NUMBER} : sujet")
+    commit(workspace, "docs/bienvenue.md", f"- PR #{NUMBER}\n", "bienvenue")
+
+
+def test_steps_done_on_another_pr_let_the_push_through(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    shell(repo, CREATE, URL)
+    rename_and_welcome_done(repo)
+    github.body = f"## Suite de l'ouverture\n{ARCHIVED}\n{COUNTED}\n"
+    assert repo.command(PUSH) == (None, "")
+
+
+@pytest.mark.parametrize(
+    ("box", "still_missing"),
+    [(ARCHIVED, "comptage des jetons"), (COUNTED, "archive des conversations")],
+)
+def test_each_done_box_excuses_only_its_own_step(
+    repo: Workspace, github: FakeGitHub, box: str, still_missing: str
+) -> None:
+    shell(repo, CREATE, URL)
+    rename_and_welcome_done(repo)
+    github.body = f"{box}\n"
+    decision, reason = repo.command(PUSH)
+    assert decision == "deny"
+    assert f"Manque : {still_missing}." in reason
+
+
+@pytest.mark.parametrize(
+    ("box", "step"),
+    [
+        ("- [x] Archivé — ailleurs", "archive des conversations"),  # sans PR
+        ("- [x] Archivé — sur la PR #", "archive des conversations"),
+        ("- [x] Archivé — sur la PR #N", "archive des conversations"),
+        ("- [x] Archivé — sur la PR 143", "archive des conversations"),  # sans #
+        ("- [ ] Archivé — sur la PR #143", "archive des conversations"),  # non cochée
+        ("- [x] Archive — sur la PR #143", "archive des conversations"),  # accent
+        ("- [x] Archivé : sur la PR #143", "archive des conversations"),  # tiret
+        ("Archivé — sur la PR #143", "archive des conversations"),  # hors case
+        ("- [x] Jetons — sur la PR #143", "comptage des jetons"),  # « comptés »
+        ("- [ ] Jetons — comptés sur la PR #143", "comptage des jetons"),
+        # Ancienne forme, cochée une fois l'étape faite (décision du projet
+        # d'origine : seule la nouvelle forme vaut étape faite).
+        (
+            "- [x] Reporté — archive : reportée (fait sur la PR #112)",
+            "archive des conversations",
+        ),
+        # Case de la description de réservation, cochée.
+        ("- [x] Archive des conversations", "archive des conversations"),
+    ],
+)
+def test_other_boxes_do_not_count_as_done(
+    repo: Workspace, github: FakeGitHub, box: str, step: str
+) -> None:
+    shell(repo, CREATE, URL)
+    rename_and_welcome_done(repo)
+    github.body = f"{box}\n"
+    decision, reason = repo.command(PUSH)
+    assert decision == "deny" and step in reason
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        "* [X] archivé – sur la pr #143",  # majuscules, tiret demi-long
+        "- [x] ARCHIVÉ - sur la PR #143",  # tiret simple
+        "  - [x] Archivé — sur la PR #143",  # case imbriquée
+        # Complément après le numéro, pour garder le contexte utile.
+        "- [x] Archivé — sur la PR #112 (avec celles des PR #85 à #109)",
+    ],
+)
+def test_written_variants_of_the_done_box_count(box: str) -> None:
+    assert pr_followup.excused_steps(box) == {pr_followup.Step.ARCHIVE}
+
+
+def test_examples_copied_in_a_code_block_do_not_let_the_push_through(
+    repo: Workspace, github: FakeGitHub
+) -> None:
+    """Revue de sécurité : une description qui recopie les
+    exemples du skill dans un bloc de code ne montre aucune case cochée au
+    lecteur ; elle ne vaut pas étape faite."""
+    shell(repo, CREATE, URL)
+    rename_and_welcome_done(repo)
+    github.body = f"Forme des cases :\n\n```text\n{ARCHIVED}\n{COUNTED}\n```\n"
+    decision, reason = repo.command(PUSH)
+    assert decision == "deny"
+    assert "archive des conversations" in reason and "comptage des jetons" in reason
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"```text\n{ARCHIVED}\n```\n",
+        f"~~~\n{ARCHIVED}\n~~~\n",
+        f"  ```\n{ARCHIVED}\n  ```\n",  # bloc de code dans une liste
+        f"````\n```\n{ARCHIVED}\n````\n",  # fermé seulement par 4 accents
+        f"```\n```python\n{ARCHIVED}\n```\n",  # « ```python » ne ferme pas
+        f"<!--\n{ARCHIVED}\n-->\n",  # commentaire HTML, invisible sur GitHub
+        f"<!-- consigne\n{ARCHIVED}\n",  # commentaire jamais fermé
+        "<!--\n- [ ] Reporté — archive : plus tard\n-->\n",
+        "```\n- [ ] Reporté — archive : plus tard\n```\n",
+        "```\n- [ ] Sans objet — archive\n```\n",
+    ],
+)
+def test_a_box_the_reader_does_not_see_does_not_count(body: str) -> None:
+    assert pr_followup.Step.ARCHIVE not in pr_followup.excused_steps(body)
+
+
+def test_a_box_after_a_closed_code_block_or_comment_counts() -> None:
+    body = f"<!-- consigne -->\n<!--\nautre\n-->\n```text\nexemple\n```\n{ARCHIVED}\n"
+    assert pr_followup.excused_steps(body) == {pr_followup.Step.ARCHIVE}
+
+
+def test_the_skill_shows_both_boxes_of_a_step_done_elsewhere() -> None:
+    """Le skill preparer-la-pr (section 6) donne une case cochée pour l'archive
+    et une pour les jetons, et le garde-fou accepte les deux."""
+    checked = [
+        line
+        for line in skill_text("preparer-la-pr").splitlines()
+        if line.lstrip().startswith("- [x]")
+    ]
+    excused = set().union(*(pr_followup.excused_steps(line) for line in checked))
+    assert excused == {pr_followup.Step.ARCHIVE, pr_followup.Step.TOKENS}
+
+
+# Une case de suite d'une PR telle qu'un skill ou un document la montre : un
+# des marqueurs, suivi d'un tiret.
+FOLLOW_UP_BOX = re.compile(
+    r"^\s*[-*]\s*\[[ xX]\]\s*(Reporté|Sans objet|Archivé|Jetons)\s*[—–-]"
+)
+
+
+def follow_up_boxes_shown() -> list[tuple[str, str]]:
+    """Les cases de suite montrées par les skills et les documents (hors
+    archives, figées), avec leur fichier."""
+    root = SETTINGS.parents[1]
+    files = [*root.glob(".claude/skills/*/SKILL.md"), *root.glob("docs/**/*.md")]
+    return [
+        (path.relative_to(root).as_posix(), line)
+        for path in files
+        if "archives" not in path.relative_to(root).parts[1]
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if FOLLOW_UP_BOX.match(line)
+    ]
+
+
+def test_every_follow_up_box_shown_by_a_skill_or_a_document_is_accepted() -> None:
+    """Contrôle automatique : un exemple de case que le garde-fou
+    refuserait (une case « Reporté » cochée, par exemple) conduirait Claude à
+    une case qui bloque l'envoi."""
+    shown = follow_up_boxes_shown()
+    assert any(path.endswith("preparer-la-pr/SKILL.md") for path, _ in shown)
+    refused = [
+        (path, line) for path, line in shown if not pr_followup.excused_steps(line)
+    ]
+    assert refused == []
 
 
 def test_github_unreachable_refuses_with_an_explanation(
@@ -416,9 +712,12 @@ def test_settings_run_the_followup_hook_after_pr_commands_and_rename() -> None:
     seen: dict[str, set[str | None]] = {}
     for group in settings["hooks"]["PostToolUse"]:
         for hook in group["hooks"]:
-            assert "pr_followup_guard.py" in hook["command"]
+            # Aucun hook lancé après un outil ne bloque en panne.
             assert hook["command"].endswith("|| exit 1")
-            seen.setdefault(group["matcher"], set()).add(hook.get("if"))
+            # D'autres hooks tournent aussi après un outil (skill_reminder.py) :
+            # seuls ceux de ce hook sont comparés ci-dessous.
+            if "pr_followup_guard.py" in hook["command"]:
+                seen.setdefault(group["matcher"], set()).add(hook.get("if"))
     assert seen == {
         "Bash": {"Bash(*pr create*)", "Bash(*pr new*)", "Bash(*pr edit*)"},
         "PowerShell": {

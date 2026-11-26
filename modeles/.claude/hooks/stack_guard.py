@@ -12,7 +12,14 @@ reprise ou `/clear` d'une session, sans attendre que Claude y pense :
    Il vient avec le module « PR empilées » (dossier du skill
    `archiver-les-conversations`) : sans lui, ce hook ne sert pas ;
 3. un message court si le dossier est sur le haut de la pile, un avertissement
-   sinon, à signaler par Claude avant tout travail.
+   sinon, à signaler par Claude avant tout travail ;
+4. dans les deux cas, les autres branches locales ayant une PR ouverte qu'un
+   autre membre a mises à jour sur GitHub, une ligne par branche avec la
+   commande pour la récupérer (`--other-branches`) :
+   Claude les signale et propose, l'humain valide, rien n'est récupéré seul ;
+5. si la branche déclare le pilote de fusion des archives sans que le poste
+   l'ait réglé, un avertissement avec les deux commandes du réglage : Claude le
+   propose, l'humain valide.
 
 Avertir, jamais bloquer : sans réseau, `git fetch` échoue, et le script dit que
 la vérification n'a pas été faite. Un `SessionStart` ne peut de toute façon pas
@@ -22,12 +29,19 @@ script sort toujours avec 0, et toute erreur imprévue le rend muet.
 Effet sur le dépôt : `git fetch` met à jour les copies locales des branches de
 GitHub (`origin/...`), comme le demande la règle. Rien d'autre n'est écrit.
 
-Décision : docs/outils.md, « Vérification de la version au démarrage ».
+Le message porte aussi les nouveautés de
+`docs/bienvenue.md` pas encore lues par le membre, à la première session du
+jour ou après une nouvelle PR (`welcome.py`, `add_welcome_digest`). Seul
+l'état des lectures, hors du dépôt, est alors écrit.
+
+Décisions : docs/outils.md, « Vérification de la version au démarrage » et
+« Nouveautés de bienvenue.md au démarrage ».
 """
 
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -42,11 +56,13 @@ from typing import Any, TextIO
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Import placé après l'ajout du dossier au chemin (voir conversation_guard.py).
+import welcome
 from hook_support import (
     find_program,
     harden_environment,
     prompt_output,
     repository_root,
+    run_git,
     use_utf8_streams,
 )
 
@@ -61,10 +77,27 @@ STATUS_SCRIPT = (
 )
 
 # Délais, en secondes. Mesures sur un poste du projet d'origine : 6 s pour
-# `git fetch`, 5,4 s pour le contrôle. Leur somme reste sous le délai du réglage
-# (60 s, `.claude/settings.json`), pour que ce script avertisse lui-même.
+# `git fetch`, 5,4 s pour le contrôle. Avec 59 branches de PR sur le poste :
+# de 3,3 à 4 s pour le contrôle avec les autres branches, de 15 à 25 s quand
+# le contrôle des archives cherchait PR par PR, retiré depuis
+# (docs/outils.md, « Vérification de la version au démarrage »).
+# Pire cas, en série : lecture de la racine (5 s, délai par défaut de
+# `run_git`), `git fetch` (20), contrôle de la pile (30), les deux lectures
+# du pilote (2 + 2, `DRIVER_TIMEOUT`), puis le résumé de bienvenue.md :
+# `git show` (5 s) et un ou deux appels à GitHub de `welcome.GH_TIMEOUT` (10 s)
+# chacun, le second (compte du membre) une fois par poste. Total : 84 s, sous
+# le délai du réglage (100 s, `.claude/settings.json`) avec une marge pour le
+# démarrage de Python, pour que ce script avertisse lui-même. Au-delà, Claude
+# Code l'arrêterait et tout son message disparaîtrait. Un test le vérifie
+# (revue de sécurité, qui avait trouvé 65 s ; /simplify ; somme des deux
+# reprise à la fusion des deux PR).
 FETCH_TIMEOUT = 20
 STATUS_TIMEOUT = 30
+
+# Première ligne du rapport quand la pile a un seul haut : « Haut de la pile :
+# PR #N (branche) … » (stack_status.py, `label_of`). Le nom de branche est
+# limité aux caractères d'un nom ordinaire : il est passé à `git show`.
+TOP_LINE = re.compile(r"^Haut de la pile : PR #\d+ \(([A-Za-z0-9._/-]+)\)")
 
 # Le rapport recopié pour Claude contient des noms de branches lus sur GitHub.
 # Git y permet des caractères invisibles (espaces Unicode, remplissages coréens,
@@ -91,6 +124,53 @@ BEHIND = (
     "ce dossier n'est pas sur le haut de la pile, ou la pile a plusieurs hauts "
     "non voulus"
 )
+# Début de la section des autres branches à récupérer dans le rapport du
+# contrôle : branch_copies.OTHER_BRANCHES_HEADER, recopié ici car le hook lance
+# le contrôle sans l'importer (un test vérifie que les deux sont les mêmes).
+OTHER_BRANCHES_HEADER = "Autres branches de PR à récupérer"
+# Commande de la liste complète, et ligne qui la donne quand des branches ne
+# sont pas affichées : branch_copies.FULL_LIST_COMMAND, recopiée de même.
+FULL_LIST_COMMAND = (
+    "python .claude/skills/archiver-les-conversations/stack_status.py "
+    "--other-branches --limit 0"
+)
+MORE_LINE = re.compile(r"- et (\d+) autres : ")
+# Pilote de fusion des archives : nom, commande et
+# fichier témoin, recopiés de merge_archives.py (skill
+# archiver-les-conversations), que le hook n'importe pas ; un test vérifie
+# qu'ils restent les mêmes. Une branche qui déclare le pilote sur un poste qui
+# ne l'a pas réglé refuserait l'archive et le comptage, et une fusion de la
+# pile y ferait un conflit : le hook le dit dès le démarrage.
+ARCHIVE_DRIVER_NAME = "projet-archives"  # <à adapter : nom du projet>
+ARCHIVE_DRIVER_COMMAND = (
+    "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I "
+    ".claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
+)
+ARCHIVE_DRIVER_LABEL = "archives : garder la version la plus complète"
+ARCHIVE_SAMPLE = "docs/archives/conversations/exemple.md"
+# Délai de chacune des deux lectures de Git, en secondes : lecture locale, de
+# 251 à 293 ms pour `git config --get` sur un poste du projet d'origine
+# (relecture structurelle) ; 2 s pour que la somme des délais tienne sous le
+# réglage (voir FETCH_TIMEOUT).
+DRIVER_TIMEOUT = 2
+ARCHIVE_DRIVER_WARNING = (
+    "Le pilote de fusion des archives n'est pas réglé sur ce poste, ou pas avec "
+    "la commande attendue : l'archive des conversations et le comptage des "
+    "jetons seront refusés, et une fusion de la pile ferait un conflit sur ces "
+    "fichiers. À régler une fois, après accord (skill archiver-les-conversations, "
+    "section 2) : "
+    f'git config merge.{ARCHIVE_DRIVER_NAME}.name "{ARCHIVE_DRIVER_LABEL}" ; puis '
+    f'git config merge.{ARCHIVE_DRIVER_NAME}.driver "{ARCHIVE_DRIVER_COMMAND}"'
+)
+ARCHIVE_DRIVER_NOTE = (
+    "Signale-le à l'utilisateur et propose ce réglage ; ne le fais pas sans son accord."
+)
+
+OTHER_BRANCHES_NOTE = (
+    "Signale aussi à l'utilisateur, au début de ta première réponse, les autres "
+    "branches à récupérer ci-dessus, une ligne par branche, et propose de les "
+    "récupérer avec leur commande : n'en récupère aucune sans son accord."
+)
 
 
 class Verdict(Enum):
@@ -109,15 +189,57 @@ class Check:
     report: str
 
 
-def clean_report(text: str) -> str:
-    """Rapport sûr à recopier : caractères permis seulement (les autres
-    deviennent « ? »), lignes vides retirées, longueur bornée."""
+def clean_text(text: str) -> str:
+    """Texte sûr à recopier : caractères permis seulement (les autres
+    deviennent « ? »), lignes vides retirées. Longueur non bornée."""
     kept = "".join(char if _allowed(char) else "?" for char in text)
-    lines = [line.strip() for line in kept.splitlines() if line.strip()]
-    report = "\n".join(lines)
+    return "\n".join(line.strip() for line in kept.splitlines() if line.strip())
+
+
+def clean_report(text: str) -> str:
+    """Rapport sûr à recopier : `clean_text`, et longueur bornée."""
+    report = clean_text(text)
     if len(report) > MAX_REPORT_LENGTH:
         report = report[:MAX_REPORT_LENGTH] + "…"
     return report
+
+
+def fitted_report(text: str) -> str:
+    """Rapport du contrôle sûr à recopier, borné à `MAX_REPORT_LENGTH` en tout
+    (sans compter le « … » d'une coupe) : le rapport principal d'abord, coupé
+    comme avant s'il est trop long, puis la section des autres branches dans la
+    place qui reste, par lignes entières."""
+    report, others = split_other_branches(clean_text(text))
+    report = clean_report(report)
+    room = MAX_REPORT_LENGTH - len(report) - 1  # -1 : le retour à la ligne
+    others = fit_other_branches(others, room) if others else ""
+    return "\n".join(part for part in (report, others) if part)
+
+
+def fit_other_branches(section: str, budget: int) -> str:
+    """La section des autres branches, réduite à `budget` caractères en ne
+    retirant que des lignes entières, depuis la fin : une commande coupée en
+    plein milieu serait lancée fausse (relecture structurelle).
+    Les branches retirées s'ajoutent au nombre de la ligne « et N autres »,
+    qui donne la commande de la liste complète. Vide si même l'en-tête et
+    cette ligne ne tiennent pas."""
+    header, *items = section.splitlines()
+    hidden = 0
+    more = MORE_LINE.match(items[-1]) if items else None
+    if more is not None:
+        hidden = int(more.group(1))
+        items = items[:-1]
+
+    def joined(kept: list[str]) -> str:
+        dropped = hidden + len(items) - len(kept)
+        tail = [f"- et {dropped} autres : {FULL_LIST_COMMAND}"] if dropped else []
+        return "\n".join([header, *kept, *tail])
+
+    kept = list(items)
+    while kept and len(joined(kept)) > budget:
+        kept.pop()
+    fitted = joined(kept)
+    return fitted if len(fitted) <= budget else ""
 
 
 def _allowed(char: str) -> bool:
@@ -173,7 +295,7 @@ def stack_status(
         # même en cas de plantage (sous Windows, Python prendrait sinon la page
         # de code de la console, et les accents seraient perdus).
         result = subprocess.run(  # noqa: S603
-            [sys.executable, "-E", "-s", "-X", "utf8", str(script)],
+            [sys.executable, "-E", "-s", "-X", "utf8", str(script), "--other-branches"],
             cwd=root,
             capture_output=True,
             text=True,
@@ -187,7 +309,7 @@ def stack_status(
             Verdict.UNCHECKED,
             f"le contrôle de la pile n'a pas répondu en {timeout:g} s",
         )
-    output = clean_report(result.stdout)
+    output = fitted_report(result.stdout)
     # Codes 0 et 1 : le contrôle a abouti, et il l'écrit toujours. Une sortie
     # vide (Python qui plante avant même de lancer le contrôle sort aussi
     # avec 1) n'est pas un verdict, mais une vérification impossible.
@@ -204,6 +326,32 @@ def stack_status(
     )
 
 
+def archive_driver_warning(root: Path) -> str | None:
+    """L'avertissement du pilote de fusion des archives, si la branche le
+    déclare (`.gitattributes`) sans que le poste l'ait réglé ; None sinon, ou si
+    Git ne répond pas (le hook ne doit jamais retenir le démarrage)."""
+    try:
+        # Le réglage d'abord : sur un poste déjà réglé, le cas courant, une
+        # seule lecture suffit.
+        configured = run_git(
+            root,
+            "config",
+            "--get",
+            f"merge.{ARCHIVE_DRIVER_NAME}.driver",
+            timeout=DRIVER_TIMEOUT,
+        )
+        if configured == ARCHIVE_DRIVER_COMMAND:
+            return None
+        declared = run_git(
+            root, "check-attr", "merge", "--", ARCHIVE_SAMPLE, timeout=DRIVER_TIMEOUT
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if declared is None or not declared.endswith(f": {ARCHIVE_DRIVER_NAME}"):
+        return None  # branche plus ancienne que le pilote, ou Git muet
+    return ARCHIVE_DRIVER_WARNING
+
+
 def check(root: Path, script: Path = STATUS_SCRIPT) -> Check:
     """`git fetch`, puis le contrôle de la pile s'il a réussi : sur des copies
     de GitHub périmées, le contrôle se tromperait."""
@@ -215,23 +363,39 @@ def check(root: Path, script: Path = STATUS_SCRIPT) -> Check:
     return stack_status(root, script, STATUS_TIMEOUT)
 
 
-def build_output(result: Check) -> dict[str, Any]:
-    """Message pour l'humain (systemMessage) et consigne pour Claude."""
-    report = result.report
+def split_other_branches(report: str) -> tuple[str, str]:
+    """Le rapport sans la section des autres branches à récupérer, et cette
+    section à part (vide s'il n'y en a pas) : elle vient toujours en dernier."""
+    lines = report.splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith(OTHER_BRANCHES_HEADER):
+            return "\n".join(lines[:index]), "\n".join(lines[index:])
+    return report, ""
+
+
+def build_output(result: Check, driver_warning: str | None = None) -> dict[str, Any]:
+    """Message pour l'humain (systemMessage) et consigne pour Claude, avec, à la
+    fin, l'avertissement du pilote de fusion des archives s'il y en a un."""
+    report, others = split_other_branches(result.report)
+    # Les autres branches à récupérer, sur leurs lignes, après le message.
+    others_human = f"\n{others}" if others else ""
+    others_model = f"\n{others}\n{OTHER_BRANCHES_NOTE}" if others else ""
     if result.verdict is Verdict.ON_TOP:
         # Les deux premières lignes (haut de la pile, position de la branche) :
-        # celle des autres branches locales ne sert qu'avant un envoi.
+        # celle des autres branches locales non envoyées ne sert qu'avant un
+        # envoi.
         short = _one_line("\n".join(report.splitlines()[:2]))
-        human = f"Version vérifiée au démarrage. {short}"
+        human = f"Version vérifiée au démarrage. {short}{others_human}"
         model = (
-            "Contrôle automatique de la version au démarrage (hook stack_guard). "
-            f"{DATA_NOTE} {short} Rien à signaler à l'utilisateur."
+            "Contrôle automatique de la version au démarrage (hook "
+            f"stack_guard). {DATA_NOTE} {short}"
+            + (others_model or " Rien à signaler à l'utilisateur.")
         )
     elif result.verdict is Verdict.BEHIND:
         human = (
             f"Attention, {BEHIND} :\n"
             f"{report}\nLes skills et les règles en vigueur sont ceux du haut de "
-            f"la pile ({RULE})."
+            f"la pile ({RULE}).{others_human}"
         )
         model = (
             f"Avertissement automatique du hook stack_guard : {BEHIND}."
@@ -240,7 +404,7 @@ def build_output(result: Check) -> dict[str, Any]:
             "les skills et les règles en vigueur sont ceux du haut de la pile, pas "
             "ceux de ce dossier. Propose de partir du haut de la pile (nouvelle "
             "branche, ou mise à jour avec la commande ci-dessus) et attends son accord "
-            "avant de modifier quoi que ce soit."
+            f"avant de modifier quoi que ce soit.{others_model}"
         )
     else:
         human = (
@@ -253,6 +417,9 @@ def build_output(result: Check) -> dict[str, Any]:
             "l'utilisateur en une phrase, sans bloquer le travail, et refais la "
             f"vérification dès que possible : {MANUAL_CHECK}."
         )
+    if driver_warning is not None:
+        human += f"\n{driver_warning}"
+        model += f"\n{driver_warning} {ARCHIVE_DRIVER_NOTE}"
     return prompt_output(human, model, event="SessionStart")
 
 
@@ -262,6 +429,36 @@ def _one_line(report: str) -> str:
         line if line.endswith((".", ":")) else f"{line}."
         for line in report.splitlines()
     )
+
+
+def top_branch(report: str) -> str | None:
+    """Branche du haut de la pile, lue sur la première ligne du rapport ; None
+    s'il y a plusieurs hauts, aucune PR, ou un nom inattendu."""
+    lines = report.splitlines()
+    match = TOP_LINE.match(lines[0]) if lines else None
+    return match.group(1) if match else None
+
+
+def add_welcome_digest(output: dict[str, Any], root: Path, result: Check) -> None:
+    """Ajoute au message les nouveautés de docs/bienvenue.md pas encore lues
+    (welcome.py), lues dans la version du haut de la pile, après `git fetch`.
+    Sans réponse de GitHub, ou sur une pile à plusieurs hauts, le résumé
+    attend le démarrage suivant. Une erreur (délai de `git show` dépassé…)
+    remonte à `run`, qui la rattrape sans perdre l'avertissement de la pile."""
+    if result.verdict is Verdict.UNCHECKED:
+        return
+    branch = top_branch(result.report)
+    if branch is None:
+        return
+    text = run_git(root, "show", f"origin/{branch}:{welcome.WELCOME_FILE}")
+    digest = welcome.session_digest(root, text, clean_text)
+    if digest is None:
+        return
+    human, model = digest
+    output["systemMessage"] += f"\n{human}"
+    if model:
+        context = output["hookSpecificOutput"]
+        context["additionalContext"] += f"\n\n{model}"
 
 
 def run(stdin: TextIO, stdout: TextIO, script: Path = STATUS_SCRIPT) -> None:
@@ -275,7 +472,18 @@ def run(stdin: TextIO, stdout: TextIO, script: Path = STATUS_SCRIPT) -> None:
     root = repository_root(Path(cwd))
     if root is None:
         return  # hors d'un dépôt Git : rien à vérifier
-    json.dump(build_output(check(root, script)), stdout, ensure_ascii=False)
+    result = check(root, script)
+    output = build_output(result, archive_driver_warning(root))
+    try:
+        add_welcome_digest(output, root, result)
+    except Exception:  # noqa: BLE001, S110
+        # Le résumé de bienvenue.md entier est protégé ici, pas seulement une
+        # partie : un résumé manqué (délai de `git show` ou de GitHub dépassé,
+        # fichier illisible…) ne doit jamais faire perdre l'avertissement de la
+        # pile, déjà prêt (relecture structurelle ;
+        # règles ruff BLE001 et S110 levées pour cette raison).
+        pass
+    json.dump(output, stdout, ensure_ascii=False)
 
 
 def main() -> int:
@@ -286,7 +494,7 @@ def main() -> int:
     harden_environment()
     try:
         run(sys.stdin, sys.stdout)
-    except Exception:  # noqa: S110
+    except Exception:  # noqa: BLE001, S110
         # Une vérification manquée vaut mieux qu'une erreur affichée à chaque
         # démarrage : toute erreur imprévue rend le hook muet (règles ruff
         # BLE001, « exception trop large », et S110, « exception ignorée »,

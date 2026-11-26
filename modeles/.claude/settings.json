@@ -16,7 +16,13 @@
             "type": "command",
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stack_guard.py\" || exit 1",
             "shell": "bash",
-            "timeout": 60
+            "timeout": 100
+          },
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/project_guard.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 20
           }
         ]
       }
@@ -200,6 +206,29 @@
             "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/pr_followup_guard.py\" || exit 1",
             "shell": "bash",
             "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill_reminder.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Read(**/SKILL.md)",
+            "command": "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I \"${CLAUDE_PROJECT_DIR}/.claude/hooks/skill_reminder.py\" || exit 1",
+            "shell": "bash",
+            "timeout": 15
           }
         ]
       }

@@ -76,7 +76,8 @@ pre-commit install
 ```
 
 À chaque `git commit`, pre-commit bloque les commits sur `main`, recherche les
-secrets (gitleaks) et contrôle les fichiers. Le premier commit est lent : les outils
+secrets (gitleaks) et contrôle les fichiers, dont la longueur de
+`docs/bienvenue.md`. Le premier commit est lent : les outils
 sont téléchargés une fois.
 
 ### 3. Démarrer l'application

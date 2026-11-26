@@ -89,8 +89,9 @@ git config merge.projet-archives.name "archives : garder la version la plus comp
 git config merge.projet-archives.driver "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I .claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
 ```
 
-Sans ce réglage, Git revient à sa fusion ligne à ligne et signale un conflit sur
-ces fichiers.
+Avec les modules « garde-fous de Claude Code » et « PR empilées », le hook de
+démarrage (`stack_guard.py`) signale un poste où il manque. Sans ce réglage, Git
+revient à sa fusion ligne à ligne et signale un conflit sur ces fichiers.
 
 **Contrôle avant écriture** (`merge_archives.py`, sans GitHub, trois appels à Git
 quel que soit le nombre de PR) : les deux scripts **refusent** d'écrire, avec ce
@@ -119,9 +120,10 @@ Si une fusion signale malgré tout un conflit sur une archive ou un comptage :
   <identifiant>`, lu dans le nom du fichier) ou le comptage, qui réécrivent le
   fichier avec la liste de mots à jour ; vérifier les données personnelles
   (section 3), `git add`, puis finir la fusion. Si la suite de l'ouverture de la
-  PR attend encore son archive, la refaire ensuite dans un commit séparé. La
-  conversation d'un autre membre ne se réexporte pas d'un autre poste : `git merge
-  --abort`, et le lui demander.
+  PR attend encore son archive, la refaire ensuite dans un commit séparé : le
+  hook de suite d'une PR ne compte pas une archive écrite dans le commit de
+  fusion lui-même. La conversation d'un autre membre ne se réexporte pas d'un
+  autre poste : `git merge --abort`, et le lui demander.
 
 Jamais de résolution à la main.
 

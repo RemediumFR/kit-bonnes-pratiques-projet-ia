@@ -342,6 +342,15 @@ projet d'origine :
 | « À l'ouverture de chaque PR » pour l'archive et le comptage (`CLAUDE.md`, skill d'archivage section 5, `preparer-la-pr` section 4, `docs/outils.md`) | la source archive et compte désormais à chaque publication d'une PR (skill d'archivage, section 1). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
 | Faux positif connu `\n@pytest.mark.parametrize` : la règle dit « liste inchangée », mais la source a ajouté la valeur à `valeurs-ignorees.txt` quelques minutes après | valeur générique (tout projet qui archive du code pytest la rencontre) ; le kit garde la règle et sa liste vide (tri : valeurs N). À trancher d'abord dans la source |
 
+Repéré en écrivant le lot 5C (25/11/2026), à aligner d'abord dans le projet
+d'origine :
+
+| Point | État au 25/11/2026 |
+|---|---|
+| `docs/outils.md`, « Vérification de la version au démarrage », « Où le hook est lu » : « la règle exacte reste inconnue » | la section « Dossier du projet au démarrage » de la même source établit désormais la règle (une session dont l'application crée la copie prend ses hooks et skills dans le dossier principal), et son hook `project_guard.py` s'appuie dessus. Le kit reste identique à la source dans les deux sections ; à aligner d'abord dans le projet d'origine |
+| Nouveautés de `docs/bienvenue.md` au démarrage : aucun résumé quand aucune PR n'est ouverte (`stack_status.py` écrit alors « Haut de la pile : main (aucune PR ouverte) », que `stack_guard.TOP_LINE` ne reconnaît pas) ; aucun test ne couvre ce cas | comportement du code de la source, repris tel quel ; le kit le dit dans les limites de `docs/outils.md`. Une équipe qui fusionne chaque PR avant d'ouvrir la suivante ne voit jamais les nouveautés : à corriger d'abord dans la source (lire `docs/bienvenue.md` sur `main` dans ce cas, par exemple) |
+| `docs/securite.md`, risque « environnement Python d'un dossier parent » : la source n'énumère que cinq hooks, alors que `project_guard.py` et `skill_reminder.py` sont lancés de la même façon | le kit nomme les sept hooks (description du fonctionnement réel, sans règle nouvelle) ; à compléter dans la source |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1076,6 +1085,117 @@ Résultats dans la description de la PR : recherche des noms du projet d'origine
 gitleaks, ruff et mypy strict sur les scripts, tests des scripts du skill et des
 hooks, repères recomptés, comparaison du code avec la source, relecture
 indépendante.
+
+### Lot 5C : garde-fous de Claude Code et mode boosté (25/11/2026)
+
+État lu : le commit `08c8731` du projet d'origine, toujours le haut de sa pile au
+moment d'écrire (après `git fetch`, sa PR #150), lu par `git show` et
+`git diff 41e5cc5 08c8731`, sans changer de branche dans sa copie de travail. Écrit
+sur `maj/lot-5c-garde-fous-boost`, posée sur le lot 5B (`0530dff`) ; **se fusionne
+avec la PR du lot 5B** (cases « Archivé — sur la PR #N » écrites par le 5B,
+acceptées par le garde-fou de ce lot). Le code des hooks est repris par report du
+diff de la source (fusion à trois versions : le kit, la source au `41e5cc5`, la
+source au `08c8731` ; quatre conflits, tous dans des commentaires), puis
+généralisé. Comparé ensuite à la source sans commentaires ni docstrings (arbre
+syntaxique) : il n'en diffère que par les noms (dossiers d'état, variables,
+pilote, prénoms et comptes des tests, adresse du dépôt, dossiers surveillés) et
+par le minimum de six skills du test des descriptions (lot 5A). Repères :
+132 lignes dans 60 fichiers (127 dans 57 avant ce lot).
+
+| Ligne de la section 12 | Ce qui a été fait |
+|---|---|
+| Nouveautés de la page d'accueil au démarrage | `welcome.py` (nouveau : `check`, `count`, `read`, `removable` ; dossier d'état `projet-bienvenue`, repère), appelé par `stack_guard.py` (`add_welcome_digest`) ; bloc local de `.pre-commit-config.yaml` (contrôle au commit) ; `test_welcome.py` ; `CLAUDE.md` (« Façon de travailler », nouveautés de l'équipe ; « Documentation du projet », « (contrôle au commit) ») ; `accueillir-un-membre` ; `docs/outils.md`, « Nouveautés de bienvenue.md au démarrage » ; mode d'emploi de `docs/bienvenue.md` (`removable`, `count`, contrôle au commit, lecture au démarrage) ; `preparer-la-pr`, section 4 ; ligne de l'index ; catalogue. « L'autre membre » devient « les autres membres », jusque dans le message du hook et son test. Le contrôle au commit sert sans le module : `welcome.py` n'importe que `hook_support.py` (`README.md`, `docs/outils.md`, commentaire du bloc) |
+| Dossier du projet au démarrage | `project_guard.py` (nouveau), son entrée `SessionStart` (20 s), `test_project_guard.py`, aides communes de `guard_helpers.py` ; `docs/outils.md`, « Dossier du projet au démarrage » ; `CLAUDE.md` (« Structure du dépôt ») ; catalogue |
+| Rappel du skill attendu (dossiers surveillés : repère) | `skill_reminder.py` (nouveau ; `CODE_FOLDERS` réduit à `backend`, repère, comme `_backend` de `measure_reads.py` au lot 5B), ses deux entrées `PostToolUse` (15 s), `test_skill_reminder.py` ; `docs/outils.md`, « Rappel du skill attendu » (repère) ; `README.md` (lié au module backend) ; catalogue |
+| Rapport d'une session lancée, attente du tour précédent | `turn_guard.py` et `test_turn_guard.py`, `test_turn_guard_report.py` (nouveau) ; `docs/outils.md`, « Contrôles de fin de tour » ; `docs/guide-prompting.md` : message d'attente « pendant ce tour ou le précédent », et relance d'office et contrôle par `turn_guard.py` dans « Erreurs de Claude constatées » (laissés par le lot 5A) ; `travailler-en-mode-booste`, section 8 ; catalogue |
+| Suite de l'ouverture d'une PR jugée sur le commit envoyé | `pr_followup.py` (commit envoyé, `--first-parent --no-merges`, ligne de la page d'accueil cherchée depuis la base, cases visibles seulement, `DONE_ELSEWHERE`), `pr_followup_guard.py`, `push_guard.py`, `push_guard_commands.py` (`REMOTE`, `sources`), `hook_support.py`, tests ; `docs/outils.md`, « Suite de l'ouverture d'une PR » (rubrique « étape faite sur une autre PR », laissée par le lot 5B) et « Branche d'archivage et moment » (conséquence `--first-parent`) ; `preparer-la-pr`, section 6 (« un test du hook lit ces deux exemples », « le hook ne les y lit pas », un test vérifie chaque case montrée, cases « Archivé — sur la PR #N » acceptées) ; skill d'archivage, section 2 (« le hook ne compte pas une archive écrite dans le commit de fusion ») ; catalogue |
+| Rapport de démarrage borné, pilote non réglé, délai 100 s | `stack_guard.py` (`--other-branches`, `OTHER_BRANCHES_HEADER` et `FULL_LIST_COMMAND` recopiés de `branch_copies.py`, rapport borné par lignes entières, avertissement du pilote `projet-archives` avec repère, résumé de bienvenue.md), `test_stack_guard.py` ; délai à 100 s ; `docs/outils.md`, « Vérification de la version au démarrage » ; mentions du hook remises (laissées par le lot 5B) : `completer-une-pr-empilee`, section 5 ; `docs/guide-git.md`, « Récupérer les branches mises à jour par un autre membre » et « plusieurs hauts » ; skill d'archivage, section 2 (poste sans pilote) |
+| `settings.json` | bloc `hooks` identique à celui de la source (vérifié par script) ; JSON valide |
+| Détail du mode boosté et de l'avancée express (R−) | retiré de `modeles/CLAUDE.md`, qui renvoie aux skills, comme la source |
+| Ajouts de `travailler-en-mode-booste` | libérer la dernière branche réservée (`git switch --detach`, section 4) ; série complète des tests une seule fois, hash dans le rapport ; tests pas relancés si la branche n'a pas changé ; relance d'office et contrôle automatique du rapport (section 8). Remote Control au premier tour : déjà fait au lot 5A |
+| Plans du mode boosté de la source (N) | rien à faire |
+
+Autres fichiers touchés : `README.md` du kit (statut ; lignes des modules
+« garde-fous » et « mode boosté » ; dépendances : résumé de bienvenue.md lié à
+`stack_guard.py`, contrôle au commit sans le module, `skill_reminder.py` lié au
+backend ; étape 2 ; tableau et compte des repères ; noms génériques) ;
+`docs/outils.md`, liste des hooks de « Environnement » ; `conversation_guard.py`
+(`# noqa: BLE001` remis) ; catalogue, section 1 et page d'accueil ; section 8.
+
+#### Décisions prises seul
+
+L'utilisateur a autorisé ce lot à aller jusqu'au bout sans attendre ses réponses :
+chaque question a été tranchée par l'option la plus prudente et la plus fidèle à la
+source.
+
+| Question | Décision et résolution appliquée |
+|---|---|
+| `# noqa: BLE001` retirés des hooks au lot 4B, présents dans la source ; ruff 0.17.0 signale cinq alertes sans eux | remis sur les cinq lignes (`conversation_guard.py`, `pr_followup_guard.py`, `push_guard.py`, `stack_guard.py`, `turn_guard.py`), comme dans la source, avec leur commentaire de justification déjà présent ; les nouveaux hooks les ont d'origine. `ruff check` passe sans alerte |
+| Second dossier surveillé par le rappel du skill attendu (second service, propre à la source) | `CODE_FOLDERS = {"backend"}`, avec repère, comme `measure_reads.py` au lot 5B ; dans les tests, les trois chemins de ce second dossier deviennent des chemins équivalents sous `backend/` (même nombre de cas, même skill attendu) ; le repère dit d'adapter aussi les chemins du test |
+| Message « Aucune nouveauté de l'autre membre » | « des autres membres », dans le hook et l'assertion du test (tri de la section 12) ; la limite à deux membres du retrait reste écrite (section 8, lot 5A ; `docs/outils.md`, limites) |
+| Prénoms et comptes des tests de la source | prénoms « Camille » et « Dominique », comptes `camille` et `dominique`, comme au lot 5B ; adresse du dépôt `organisation/projet` ; branches d'exemple `boost/chaine/…` (le nom de la chaîne de la source est un mot du métier). Numéros de PR des données de test gardés tels quels (`#143`, `#112`…), simples nombres |
+| Commentaires qui citent des dates, des PR ou des prénoms de la source | retirés ou rendus en « projet d'origine », « revue de sécurité », « relecture structurelle » ; mesures gardées, sans date ; le fichier d'audit de la source cité par `skill_reminder.py` devient le modèle d'audit du kit (méthode) |
+| Mise en forme après les noms (des lignes des tests dépassent 88 caractères) | `ruff format`, qui les écrit sur plusieurs lignes (`AUTHORS` et un état de `test_welcome.py`, une liste de `test_stack_guard.py`) : seules différences de forme avec la source |
+| Contrôle au commit sans le module « garde-fous » (tri : « peut servir sans le module ») | garder `welcome.py` et `hook_support.py`, ou retirer le bloc de `.pre-commit-config.yaml` : écrit dans `README.md` (étape 2 et dépendances), `docs/outils.md` et le commentaire du bloc. Écarté : déplacer `welcome.py` hors de `.claude/hooks/`, qui ferait différer le code de la source |
+| Mentions du hook de démarrage dans les skills et les documents (laissées par le lot 5B) | remises avec le nom du module (« avec le module garde-fous ») ; sans lui, la commande à lancer soi-même reste écrite |
+| `CLAUDE.md` du modèle : détail du mode boosté (R−) | remplacé par le texte court de la source, généralisé ; la mention du module et « à l'essai » gardées |
+| Statut du module « mode boosté » dans `README.md` (« nouveau (lot 3D) ») | « à jour (lot 5C), à l'essai » |
+| Incohérence de la source sur « Où le hook est lu » | texte gardé identique à la source ; inscrit en section 8 |
+| « Relancer le comptage ou l'export » de `travailler-en-mode-booste` (laissé par le lot 5B) | inchangé, identique à la source ; déjà en section 8 (lot 5B) |
+| Titre de la puce « Rapport par message » du skill du mode boosté (lot 4B), alors que le message de `turn_guard.py`, identique à la source, renvoie à « Rapport par SendMessage » | titre de la source remis dans le skill et dans le renvoi du guide-prompting |
+| Trois commentaires de `branch_copies.py` et `stack_status.py` qui citaient déjà le hook de démarrage (laissés par le lot 5B) | rien à changer : vrais avec ce lot |
+| Risque des hooks dans `docs/securite.md` : la source n'énumère que cinq hooks | les sept hooks lancés par `uv run --no-project` nommés ; écart inscrit en section 8 |
+
+#### Laissé au lot 5D
+
+- `lancer-la-demo` : sa description au format « À suivre quand… » (le test
+  `test_skill_descriptions.py` la vérifiera), déjà noté par le lot 5A.
+- `skill_reminder.py` et `measure_reads.py` surveillent `backend/` : si le lot 5D
+  ajoute au kit un second service (pont), l'ajouter aux deux repères.
+
+#### Relecture indépendante
+
+Un sous-agent (effort élevé, lecture seule) a relu tout le diff contre la source
+au `08c8731` : code des hooks, tests, `settings.json` et `.pre-commit-config.yaml`
+comparés fichier par fichier (seuls les noms annoncés diffèrent, aucun test retiré
+ni affaibli), tests relancés (957 réussis), repères recomptés (concordent).
+Seize remarques, six à corriger et dix suggestions. Corrigés :
+
+- un numéro de PR de la source resté dans un commentaire de `pr_followup.py`,
+  coupé par un retour à la ligne (la recherche `PR #\d+` ne le trouvait pas) ;
+- titre « Rapport par SendMessage » (ci-dessus, « Décisions prises seul ») ;
+- `welcome.py removable` présenté comme marchant seul : il ne rend que les
+  lectures notées au démarrage ; sans les modules, l'auteur repère lui-même les
+  lignes lues (`preparer-la-pr`, mode d'emploi de `docs/bienvenue.md`) ;
+- limite non dite : aucun résumé quand aucune PR n'est ouverte (`docs/outils.md`,
+  section 8) ;
+- catalogue : c'est Claude qui note la lecture, pas le hook ;
+- `README.md`, retrait du module « garde-fous » : ce qui se retire et ce qui se
+  garde, en deux phrases ; retrait de `skill_reminder.py` sans backend complété
+  (section de `docs/outils.md`, mention de `CLAUDE.md`) ; contrôle au commit
+  décrit en entier ;
+- `docs/outils.md` : mention « le hook de démarrage signale un poste où il
+  manque » remise dans « Branche d'archivage et moment » ; nouveautés ajoutées
+  seulement quand la vérification a pu se faire ; plus de renvoi à l'inventaire
+  du kit depuis un modèle ; « deux des trois arrêts sont refusés » au lieu d'une
+  formule qui semblait contredire « trois sur trois » (aussi dans le guide) ;
+- `docs/securite.md` : les sept hooks lancés par `uv run --no-project` ;
+- formulations : guide Git (« sans ce module »), `README.md` du modèle
+  (contrôle de `docs/bienvenue.md` au commit), repère et ligne du tableau de
+  `skill_reminder.py` (chemins du test) ; cette entrée (différences de forme,
+  second service non nommé, points du lot 5B clos).
+
+Gardé tel quel : « 11 fois sur 16 » du contexte du rappel du skill attendu,
+identique à la source ; la relecture le juge ambigu (ouvertures ou oublis), mais
+son sens exact n'est pas vérifiable sans la mesure de la source.
+
+#### Vérifications
+
+Résultats dans la description de la PR : recherche des noms du projet d'origine,
+gitleaks, ruff et mypy strict sur les hooks, tests des hooks et des scripts du
+skill, `settings.json` valide et identique à la source (bloc `hooks`), contrôle
+au commit de `docs/bienvenue.md` sur le modèle, repères recomptés, comparaison du
+code avec la source, relecture indépendante.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

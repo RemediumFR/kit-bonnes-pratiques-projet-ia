@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,21 @@ def tool_result_entry(content: object = "ok") -> dict[str, Any]:
 
 
 TOOL_RESULT = tool_result_entry()
+
+
+def meta_entry(content: str, sender: str | None = None) -> dict[str, Any]:
+    """Un message méta : consigne d'un skill, ou message d'un sous-agent ou
+    d'une autre session reçu en fin de tour (`sender`), tel que Claude Code
+    l'écrit."""
+    entry: dict[str, Any] = {
+        "type": "user",
+        "isMeta": True,
+        "message": {"role": "user", "content": content},
+    }
+    if sender is not None:
+        entry["origin"] = {"kind": "peer", "from": sender}
+    return entry
+
 
 Q2_FILLED = "Q2 (Go pour le plan) : oui"
 
@@ -127,6 +143,36 @@ class Conversation:
         """Un appel d'outil dont le résultat annonce un travail en arrière-plan."""
         self.append(assistant_entry("Je lance le travail.", tool=True))
         self.append(tool_result_entry([{"type": "text", "text": result}]))
+
+    def notify(self, task_id: str, *, while_working: bool = False) -> None:
+        """La notification de fin d'un travail en arrière-plan, qui reprend son
+        identifiant comme le fait Claude Code : un message reçu, ou, livrée
+        pendant que Claude travaille (`while_working`), une entrée
+        « attachment » de type `queued_command`."""
+        text = (
+            f"<task-notification>\n<task-id>{task_id}</task-id>\n"
+            "<status>completed</status>\n</task-notification>"
+        )
+        if not while_working:
+            self.user(text, "task-notification")
+            return
+        self.append(
+            {
+                "type": "attachment",
+                "isSidechain": False,
+                "attachment": {"type": "queued_command", "prompt": text},
+            }
+        )
+
+    def fill(self) -> None:
+        """Environ 600 ko de réponses et de résultats d'outil, plus que le
+        premier morceau lu par le hook, écrits en une fois."""
+        filler = "x" * 1000
+        entries: list[dict[str, Any]] = []
+        for _ in range(600):
+            entries.append(assistant_entry(filler, tool=True))
+            entries.append(TOOL_RESULT)
+        self.append(*entries)
 
     def claude(self, *texts: str, tool: bool = False, sidechain: bool = False) -> None:
         """Une réponse de Claude : des blocs de texte, et un appel d'outil suivi
@@ -466,13 +512,167 @@ def test_waiting_message_while_work_runs_in_background_passes(
     assert conversation.stop("J'attends la fin de la suite.") is None
 
 
+@pytest.mark.parametrize("launch", LAUNCHES)
+def test_waiting_for_work_launched_in_the_previous_turn_passes(
+    conversation: Conversation, launch: str
+) -> None:
+    """Faux refus constaté : une suite de tests lancée en
+    arrière-plan au tour précédent tourne encore quand le membre écrit ; le
+    message qui l'attend est un message d'attente."""
+    conversation.claude(TOP, tool=True)
+    conversation.background(launch)
+    conversation.claude("Je reviens quand la suite a fini.")
+    conversation.user("Nouvelle demande.", "human")
+    conversation.claude("Je règle le pilote.", tool=True)
+    assert conversation.stop("J'attends la fin de la suite.") is None
+
+
 def test_final_message_after_the_work_is_back_is_checked(
     conversation: Conversation,
 ) -> None:
     conversation.claude(TOP, tool=True)
     conversation.background(LAUNCHES[0])
-    conversation.user("<task-notification>…</task-notification>", "task-notification")
+    conversation.notify("b1")
     assert "modèle rempli manque" in reason(conversation.stop("Les tests passent."))
+
+
+def test_work_back_in_the_previous_turn_is_not_waited_for(
+    conversation: Conversation,
+) -> None:
+    conversation.background(LAUNCHES[0])
+    conversation.notify("b1")
+    conversation.claude(WHOLE)
+    conversation.user("Nouvelle demande.", "human")
+    assert "modèle rempli manque" in reason(conversation.stop("C'est fait."))
+
+
+def test_work_launched_two_turns_ago_is_not_waited_for(
+    conversation: Conversation,
+) -> None:
+    """Un travail jamais revenu (serveur laissé en marche) ne fait pas taire le
+    contrôle plus d'un tour."""
+    conversation.background(LAUNCHES[0])
+    conversation.claude(WHOLE)
+    conversation.user("Deuxième demande.", "human")
+    conversation.claude(WHOLE)
+    conversation.user("Troisième demande.", "human")
+    assert "modèle rempli manque" in reason(conversation.stop("C'est fait."))
+
+
+def test_work_back_while_claude_works_is_not_waited_for(
+    conversation: Conversation,
+) -> None:
+    """Notification livrée pendant que Claude travaille : une entrée
+    « attachment » de type `queued_command`, pas un message reçu."""
+    conversation.background(LAUNCHES[0])
+    conversation.notify("b1", while_working=True)
+    conversation.claude(WHOLE)
+    conversation.user("Nouvelle demande.", "human")
+    assert "modèle rempli manque" in reason(conversation.stop("C'est fait."))
+
+
+def test_notification_of_another_work_does_not_end_the_wait(
+    conversation: Conversation,
+) -> None:
+    """« b1 » n'est pas revenu parce que « b12 » l'est."""
+    conversation.background(LAUNCHES[0])
+    conversation.notify("b12")
+    conversation.user("Nouvelle demande.", "human")
+    assert conversation.stop("J'attends la fin de la suite.") is None
+
+
+def test_waiting_found_when_the_previous_turn_starts_far_from_the_end(
+    conversation: Conversation,
+) -> None:
+    conversation.background(LAUNCHES[0])
+    conversation.user("Nouvelle demande.", "human")
+    conversation.fill()
+    assert conversation.stop("J'attends la fin de la suite.") is None
+
+
+def test_many_launches_and_long_reports_stay_fast(conversation: Conversation) -> None:
+    """Revue de sécurité : 200 lancements suivis de 200 comptes
+    rendus de 20 ko prenaient environ 29 s, au-delà du délai de 10 s du hook
+    (contrôle sauté, fin du tour retardée). Seuil de 5 s, la moitié de ce
+    délai : la correction met entre 0,3 et 1,4 s selon la charge du poste,
+    l'ancien code bien plus de 10 s ; un seuil d'une seconde échouait parfois."""
+    report = "Compte rendu. " + "x" * 20_000
+    for number in range(200):
+        conversation.background(
+            f"Async agent launched successfully.\nagentId: a{number}"
+        )
+    for number in range(200):
+        conversation.user(
+            f"<task-notification>\n<task-id>a{number}</task-id>\n{report}",
+            "task-notification",
+        )
+    started = time.perf_counter()
+    output = conversation.stop("C'est fait.")
+    assert time.perf_counter() - started < 5
+    assert "modèle rempli manque" in reason(output)
+
+
+def test_quoted_announcement_takes_no_id_from_further_down(
+    conversation: Conversation,
+) -> None:
+    """Revue de sécurité : un `grep` du code du hook cite une
+    annonce ; l'identifiant d'un exemple écrit plus bas n'est pas le sien. Sans
+    identifiant, la première notification vaut retour."""
+    quoted = (
+        'turn_guard.py:336:    "Command running in background with ID",\n'
+        'turn_guard.py:337:    "was moved to the background",\n'
+        'turn_guard.py:338:    "Async agent launched successfully",\n'
+        "turn_guard.py:339:# exemple : (ID: b2)\n"
+    )
+    conversation.background(quoted)
+    conversation.notify("autre")
+    conversation.user("Nouvelle demande.", "human")
+    assert "modèle rempli manque" in reason(conversation.stop("C'est fait."))
+
+
+# Annonce reconnue, mais sans identifiant lisible.
+UNNAMED_LAUNCH = "Async agent launched successfully. The agent is working."
+
+
+def test_launch_without_a_readable_id_is_back_with_any_notification(
+    conversation: Conversation,
+) -> None:
+    """Si Claude Code change le texte de l'identifiant, la première
+    notification qui suit le lancement vaut retour."""
+    conversation.background(UNNAMED_LAUNCH)
+    assert conversation.stop("J'attends la fin de la suite.") is None
+    conversation.user("<task-notification>…</task-notification>", "task-notification")
+    assert "modèle rempli manque" in reason(conversation.stop("C'est fait."))
+
+
+def test_launch_without_a_readable_id_in_the_previous_turn_is_waited_for(
+    conversation: Conversation,
+) -> None:
+    conversation.background(UNNAMED_LAUNCH)
+    conversation.user("Nouvelle demande.", "human")
+    assert conversation.stop("J'attends la fin de la suite.") is None
+
+
+def test_subagent_back_before_its_notification_ends_the_wait(
+    conversation: Conversation,
+) -> None:
+    """Le retour d'un sous-agent arrive en deux temps : son message (méta),
+    puis sa notification. Claude peut rendre la main entre les deux (arrêt
+    après /security-review) : le message suffit."""
+    conversation.claude("Je commence.", tool=True)
+    conversation.background(LAUNCHES[2])
+    hand_back = 'Another Claude session sent a message:\n<agent-message from="a1">\n.'
+    conversation.append(meta_entry(hand_back, "a1"))
+    assert "modèle rempli manque" in reason(conversation.stop("Revue faite."))
+
+
+def test_skill_instructions_do_not_end_the_wait(conversation: Conversation) -> None:
+    """La consigne d'un skill est un message méta sans `origin` : pas un retour,
+    même pour un lancement sans identifiant lisible."""
+    conversation.claude(TOP, tool=True)
+    conversation.background(UNNAMED_LAUNCH)
+    conversation.append(meta_entry("Consigne du skill."))
+    assert conversation.stop("J'attends le sous-agent.") is None
 
 
 @pytest.mark.parametrize("kind", ["task-notification", "peer"])
@@ -489,7 +689,7 @@ def test_automatic_message_does_not_start_a_turn(
 def test_automatic_message_keeps_the_top_check(conversation: Conversation) -> None:
     conversation.claude("Je commence.", tool=True)
     conversation.background(LAUNCHES[0])
-    conversation.user("<task-notification>…</task-notification>", "task-notification")
+    conversation.notify("b1")
     assert "modèle vide manque" in reason(conversation.stop(BOTTOM))
 
 
@@ -530,13 +730,7 @@ def test_subagent_texts_are_ignored(conversation: Conversation) -> None:
 
 def test_turn_start_found_far_from_the_end(conversation: Conversation) -> None:
     conversation.claude(TOP, tool=True)
-    filler = "x" * 1000
-    # Environ 600 ko, plus que le premier morceau lu, écrits en une fois.
-    entries: list[dict[str, Any]] = []
-    for _ in range(600):
-        entries.append(assistant_entry(filler, tool=True))
-        entries.append(TOOL_RESULT)
-    conversation.append(*entries)
+    conversation.fill()
     assert conversation.stop(BOTTOM) is None
 
 

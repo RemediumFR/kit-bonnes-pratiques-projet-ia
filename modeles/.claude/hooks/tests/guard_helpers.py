@@ -1,5 +1,5 @@
-"""Outils communs aux tests des hooks : Git, et pour push_guard.py, dépôt fictif,
-plan, appels du hook.
+"""Outils communs aux tests des hooks : Git, réglage des hooks de démarrage, et
+pour push_guard.py, dépôt fictif, plan, appels du hook.
 
 Rien n'est simulé : de vrais dépôts Git temporaires, de vrais plans écrits dans
 `docs/plans-boost/`. Aucune commande testée n'est exécutée : seule la décision du
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -53,6 +54,39 @@ def git(repo: Path, *args: str) -> str:
         text=True,
     )
     return result.stdout.strip()
+
+
+def session_start_entry(script: str) -> dict[str, Any]:
+    """L'entrée d'un hook de démarrage dans `.claude/settings.json`, avec le
+    filtre de son groupe. Plusieurs hooks tournent au démarrage (stack_guard.py,
+    et project_guard.py) : seule l'entrée du script
+    demandé est rendue."""
+    settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    (group,) = settings["hooks"]["SessionStart"]
+    (entry,) = [hook for hook in group["hooks"] if script in hook["command"]]
+    assert isinstance(entry, dict)
+    return {**entry, "matcher": group["matcher"]}
+
+
+def run_settings_command(
+    script: str, project_dir: Path, tmp_path: Path
+) -> subprocess.CompletedProcess[str]:
+    """Lance la commande du réglage d'un hook de démarrage par bash, comme Claude
+    Code, avec un objet JSON vide pour toute entrée."""
+    bash = shutil.which("bash")
+    assert bash is not None, "bash (Git Bash sous Windows) est nécessaire à ce test"
+    environ = {**os.environ, "CLAUDE_PROJECT_DIR": str(project_dir)}
+    environ.update({"TMP": str(tmp_path), "TEMP": str(tmp_path)})
+    # bash et la commande versionnée du dépôt, sans autre saisie (règle ruff S603).
+    return subprocess.run(  # noqa: S603
+        [bash, "-c", session_start_entry(script)["command"]],
+        input="{}",
+        env=environ,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
 
 
 def plan_with(count: int) -> str:

@@ -47,7 +47,10 @@ ce qui est fusionné et ce qui attend une relecture. Puis dire, en quelques lign
 
 - **ce que la personne a manqué** : partir de `docs/bienvenue.md`, rubriques « Où en
   est le projet » et « Depuis la dernière étape close », et le compléter avec les PR
-  fusionnées ou ouvertes depuis ;
+  fusionnées ou ouvertes depuis. Pour un membre déjà connu, le hook de démarrage
+  donne d'office, à la première session du jour ou après une nouvelle PR, les
+  nouveautés qu'il n'a pas encore lues (`CLAUDE.md`, « Façon de travailler » ;
+  modules « garde-fous de Claude Code » et « PR empilées ») ;
 - **ce qui l'attend** : PR à relire, étape en cours de la feuille de route
   (`docs/plan-et-decisions.md`) et, pour son rôle, la liste concernée de
   `docs/listes-de-controle.md`.
