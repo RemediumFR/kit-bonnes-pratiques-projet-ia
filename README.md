@@ -25,8 +25,8 @@ commun et PR empilées) et 4B (garde-fous, mode boosté, conversations et jetons
 son lot 4C, jamais écrit, est absorbé par la mise à jour 5. Celle-ci reprend ce
 que le projet d'origine a appris jusqu'au 25/11/2026, en cinq lots (section 12) :
 les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
-(garde-fous et mode boosté) et 5D (backend, pont, données personnelles) sont
-faits ; le lot 5E (interface et veille) reste à écrire. La plupart de ces pratiques
+(garde-fous et mode boosté), 5D (backend, pont, données personnelles) et 5E
+(interface et veille) sont faits. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée. Un module né hors du projet d'origine,
 « pause avant la limite d'usage », est entré à l'essai le 26/11/2026, par décision

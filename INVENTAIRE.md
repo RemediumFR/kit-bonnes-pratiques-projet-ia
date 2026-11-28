@@ -1471,7 +1471,7 @@ fichiers, inchangés.
 | Fichier | Ce qui a été fait |
 |---|---|
 | `LICENSE` | nouveau : texte de la licence MIT, titulaire Remedium |
-| `README.md` | ligne `LICENSE` du tableau du contenu, section « Licence et auteur » |
+| `README.md` | ligne `LICENSE` du tableau du contenu, section « Licence et auteur » ; statut : le lot 5E est fait (PR #17), et non plus « à écrire » |
 | `INVENTAIRE.md` | cette entrée |
 
 Vérifié avant le passage en public, sur tout l'historique (toutes les branches)
