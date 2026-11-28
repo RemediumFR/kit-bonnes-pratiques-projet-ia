@@ -375,6 +375,14 @@ d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 |---|---|
 | Module « pause avant la limite d'usage » (skill `pause-avant-limite`) : lire l'usage du forfait avant chaque étape lourde, s'arrêter à un point stable à 95 %, programmer un réveil après la remise à zéro | né d'une demande d'un membre pendant une longue session d'orchestration, dans un autre projet, où la consigne a été appliquée à la main ; pas encore essayé comme skill, ni dans le projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
 
+Mentions de licence ajoutées avant le passage en public, par décision humaine du
+29/11/2026 : obligation de la licence MIT des sources, et non règle de travail.
+Section 10, entrée « Licence et passage en public ».
+
+| Point | État au 29/11/2026 |
+|---|---|
+| `LICENCES-TIERCES.md` (mentions de copyright des six sources MIT traduites de près), crédits de Ponytail dans `CLAUDE.md` et de pstack dans le modèle de PR, deux crédits sans correspondance retirés | faits dans le kit ; le projet d'origine, d'où viennent ces textes, n'a pas été comparé aux sources. À vérifier chez lui, et à y ajouter les mêmes mentions si ses fichiers portent les mêmes traductions |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1462,16 +1470,21 @@ des skills, recherche des noms du projet d'origine, gitleaks, repères recompté
 
 ### Licence et passage en public (29/11/2026)
 
-Hors des mises à jour : aucun état de la source n'est lu, rien ne change dans
-`modeles/`. Écrit sur `docs/licence`, posée sur `main` (`6d84e23`). Décision
-humaine du 29/11/2026 : rendre le dépôt public pour le partager, sous licence
-MIT, au nom de Remedium, avec Theoz pour auteur. Repères : 141 lignes dans 61
-fichiers, inchangés.
+Hors des mises à jour : aucun état de la source n'est lu. Écrit sur
+`docs/licence`, posée sur `main` (`6d84e23`). Décisions humaines du 29/11/2026 :
+rendre le dépôt public pour le partager, sous licence MIT, au nom de Remedium,
+avec Theoz pour auteur ; puis, après la comparaison du kit aux sources MIT qu'il
+cite, ajouter leurs mentions et corriger deux crédits. Repères : 141 lignes dans
+61 fichiers, inchangés.
 
 | Fichier | Ce qui a été fait |
 |---|---|
 | `LICENSE` | nouveau : texte de la licence MIT, titulaire Remedium |
-| `README.md` | ligne `LICENSE` du tableau du contenu, section « Licence et auteur » ; statut : le lot 5E est fait (PR #17), et non plus « à écrire » |
+| `modeles/LICENCES-TIERCES.md` | nouveau : mention du kit et des six sources MIT traduites de près (dépôt, commit comparé, fichiers concernés, ligne de copyright), texte de la licence MIT |
+| `modeles/CLAUDE.md` | « Avant d'écrire du code » : crédit de Ponytail, qui manquait |
+| `modeles/.github/pull_request_template.md` | commentaire final : crédit de pstack, qui manquait |
+| skills `preparer-la-pr` et `concevoir-un-ecran` | « Sources d'inspiration » : retrait de deux crédits sans correspondance dans leur source (« sans objet » pour pstack, polices pour taste-skill) |
+| `README.md` | ligne `LICENSE` du tableau du contenu, `LICENCES-TIERCES.md` dans le tronc commun, section « Licence et auteur » ; statut : le lot 5E est fait (PR #17), et non plus « à écrire » |
 | `INVENTAIRE.md` | cette entrée |
 
 Vérifié avant le passage en public, sur tout l'historique (toutes les branches)
@@ -1479,9 +1492,11 @@ et sur les textes des 18 premières PR : aucun secret (gitleaks) ni aucun nom du
 projet d'origine. Trois mots du métier restent dans d'anciennes versions de
 `BONNES-PRATIQUES.md` et `INVENTAIRE.md`, effacées depuis ; ils sont gardés tels
 quels, car réécrire l'historique casserait les liens des PR et les commits cités
-dans ce document. La comparaison du kit aux sources MIT qu'il cite (pas de
-passage recopié mot pour mot) se fait à part ; son résultat est dans la
-description de la PR.
+dans ce document. La comparaison du kit aux sources MIT qu'il cite, faite dans
+une session à part, ne trouve aucun passage recopié mot pour mot, mais des
+traductions proches de chacune des six sources dans 10 fichiers (détail dans la
+description de la PR). D'où les mentions ci-dessus. Le projet d'origine porte
+sans doute les mêmes traductions, sans mention : à vérifier chez lui (section 8).
 
 ## 11. Mise à jour 4 (21/11/2026)
 

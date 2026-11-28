@@ -54,3 +54,6 @@ Ce qui n'a pas pu être vérifié, et les risques à connaître.
 
 <!-- Remarques de relecture : un cas concret par remarque, et sa gravité :
      à corriger avant fusion / à corriger de préférence / suggestion. -->
+
+<!-- Rubriques adaptées de pstack, de Lauren Tan (`cursor/plugins`, licence MIT :
+     `LICENCES-TIERCES.md`). -->
