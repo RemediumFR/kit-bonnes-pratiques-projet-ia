@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 26/11/2026.
+Dernière mise à jour : 29/11/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -14,6 +14,7 @@ Dernière mise à jour : 26/11/2026.
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
 | `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, noms propres, inventaire, repères. |
+| `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
 d'origine au 17/11/2026 : tronc commun et catalogue (lot 1), backend et interface
@@ -332,3 +333,10 @@ est dans `INVENTAIRE.md`, section 4.
 Les règles et procédures s'inspirent de ressources publiques, citées dans chaque
 skill concerné et dans `BONNES-PRATIQUES.md` (« Sources d'inspiration ») : garder ces
 mentions en adaptant les fichiers.
+
+## Licence et auteur
+
+Kit écrit par Theoz, publié par Remedium sous licence MIT (fichier `LICENSE`).
+Chacun peut le copier, le modifier et s'en servir, y compris dans un projet
+commercial. La seule condition : garder la mention de copyright et le texte de la
+licence dans toute copie du kit ou d'une partie substantielle de celui-ci.

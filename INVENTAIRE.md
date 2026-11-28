@@ -6,7 +6,7 @@ puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que l
 projet d'origine a appris après le 17/11/2026, a sa propre section (11) ; la mise
 à jour 5, qui absorbe son lot 4C jamais écrit, aussi (12).
 
-Dernière mise à jour : 26/11/2026.
+Dernière mise à jour : 29/11/2026.
 
 ## 1. Source
 
@@ -1459,6 +1459,29 @@ plutôt que de le laisser en attente du projet d'origine (section 8). Repères :
 
 Résultats des vérifications dans la description de la PR : test des descriptions
 des skills, recherche des noms du projet d'origine, gitleaks, repères recomptés.
+
+### Licence et passage en public (29/11/2026)
+
+Hors des mises à jour : aucun état de la source n'est lu, rien ne change dans
+`modeles/`. Écrit sur `docs/licence`, posée sur `main` (`6d84e23`). Décision
+humaine du 29/11/2026 : rendre le dépôt public pour le partager, sous licence
+MIT, au nom de Remedium, avec Theoz pour auteur. Repères : 141 lignes dans 61
+fichiers, inchangés.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `LICENSE` | nouveau : texte de la licence MIT, titulaire Remedium |
+| `README.md` | ligne `LICENSE` du tableau du contenu, section « Licence et auteur » |
+| `INVENTAIRE.md` | cette entrée |
+
+Vérifié avant le passage en public, sur tout l'historique (toutes les branches)
+et sur les textes des 18 premières PR : aucun secret (gitleaks) ni aucun nom du
+projet d'origine. Trois mots du métier restent dans d'anciennes versions de
+`BONNES-PRATIQUES.md` et `INVENTAIRE.md`, effacées depuis ; ils sont gardés tels
+quels, car réécrire l'historique casserait les liens des PR et les commits cités
+dans ce document. La comparaison du kit aux sources MIT qu'il cite (pas de
+passage recopié mot pour mot) se fait à part ; son résultat est dans la
+description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
