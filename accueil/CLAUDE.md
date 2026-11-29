@@ -14,10 +14,12 @@ demandes, et à tenir la documentation du poste (`README.md`).
   pas.
 - Avant tout travail sur un dépôt, lire son `CLAUDE.md` et sa fiche
   (`docs/depots.md`).
-- Rien n'est envoyé depuis l'accueil : ni push ni PR, dans aucun dépôt. L'accueil
-  n'a pas de dépôt distant.
-- Les données personnelles (chemins, notes, listes de mots à masquer) restent
-  dans l'accueil : jamais recopiées dans un dépôt géré ni dans une demande.
+- Rien n'est envoyé depuis l'accueil vers un dépôt géré : ni push ni PR.
+  L'accueil n'a pas de dépôt distant, sauf décision du membre (`README.md`,
+  « Mise en place »).
+- Les données personnelles restent hors des dépôts gérés : chemins et notes
+  dans l'accueil, listes de mots à masquer dans `~/.claude` ; jamais recopiées
+  dans un dépôt géré ni dans une demande.
 - Mettre à jour la fiche d'un dépôt quand ses outils du kit changent, et
   `docs/poste.md` quand un outil du poste change.
 - <à adapter : façon de répondre, par exemple en important le guide de réponse

@@ -18,8 +18,8 @@ Dernière mise à jour : JJ/MM/AAAA.
 | `CLAUDE.md` | règles de l'accueil et tableau des dépôts gérés ; chargé à chaque conversation, donc court |
 | `docs/depots.md` | une fiche par dépôt : outils du kit présents, version du kit reprise, adaptations, réglages personnels hors du dépôt, outils personnels qui s'y appliquent |
 | `docs/poste.md` | outils du poste et leurs versions, réglages personnels de Claude Code, outils personnels, limites du poste, à faire |
-| `outils/` | outils personnels (skills, agents) en une seule copie, liée dans `~/.claude` (`outils/README.md`) |
-| `docs/revues/` | documents de travail archivés, par exemple ceux des revues de ressources |
+| `outils/` | outils personnels (skills) en une seule copie, liée dans `~/.claude` (`outils/README.md`) |
+| `docs/revues/` | documents de travail archivés, par exemple ceux des revues de ressources (dossier à créer au besoin) |
 | `.claude/settings.json` | lecture permise et modification refusée dans les dépôts gérés |
 
 ## Mise en place
@@ -27,8 +27,8 @@ Dernière mise à jour : JJ/MM/AAAA.
 1. **Créer le dépôt** à côté des autres : copier le modèle depuis Git Bash
    (`cp -r <dossier du kit>/accueil/. ~/accueil/`), puis `git init -b main`.
    Pas de dépôt distant : l'accueil contient des chemins, des notes et des
-   réglages personnels. Un dépôt distant privé seulement sur décision, et jamais
-   avec les listes de mots à masquer.
+   réglages personnels. Un dépôt distant privé seulement sur décision du membre ;
+   les listes de mots à masquer restent dans `~/.claude`, hors de l'accueil.
 2. **Remplir le tableau des dépôts gérés** (`CLAUDE.md`) et une fiche par dépôt
    (`docs/depots.md`). La version du kit reprise reste « inconnue » tant qu'elle
    n'a pas été notée.
@@ -39,8 +39,9 @@ Dernière mise à jour : JJ/MM/AAAA.
    l'acceptation de la confiance du dossier ; les règles `deny`, tout de suite.
 4. **Remplir `docs/poste.md`.**
 5. **Ranger les outils personnels** dans `outils/` et les lier (`outils/README.md`).
-6. **Traiter les repères** `<à adapter : …>` (`git grep -n "<à adapter"`), et mettre
-   la date du jour à la place de `JJ/MM/AAAA`.
+6. **Traiter les repères** (textes entre chevrons qui commencent par « à adapter
+   : ») : `git grep --untracked -n "à adapter :"`, qui voit aussi les fichiers
+   pas encore commités ; mettre la date du jour à la place de `JJ/MM/AAAA`.
 7. **Essayer** : une conversation ouverte dans l'accueil répond sans chercher à
    « où est tel dépôt, quels outils du kit a-t-il » ; l'écriture d'un fichier
    d'un dépôt géré y est refusée.

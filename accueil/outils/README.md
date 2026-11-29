@@ -1,7 +1,8 @@
 # Outils personnels
 
-Skills et agents qu'un membre veut dans tous ses dépôts sans les mettre dans les
-dépôts d'équipe. Une seule copie, ici, suivie par Git ; `~/.claude/skills/<nom>`
+Skills qu'un membre veut dans tous ses dépôts sans les mettre dans les dépôts
+d'équipe. Un agent est un fichier, qu'une jonction ne relie pas : non traité
+ici. Une seule copie, ici, suivie par Git ; `~/.claude/skills/<nom>`
 pointe vers elle.
 
 ## Liste

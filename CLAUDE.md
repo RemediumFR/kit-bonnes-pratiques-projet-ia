@@ -20,9 +20,10 @@ ni avec `accueil/CLAUDE.md`, le modèle du dépôt d'accueil d'un poste.
 
 - Le kit rassemble les améliorations nées dans les dépôts qui l'utilisent (le
   projet d'origine et les autres) et celles écrites directement dans le kit ;
-  `INVENTAIRE.md` dit d'où vient chaque partie. Une amélioration qui n'a encore
-  servi dans aucun projet reste marquée « à l'essai » jusqu'à son premier usage
-  réel.
+  `INVENTAIRE.md` dit d'où vient chaque partie. Une amélioration qui n'a pas
+  encore fait ses preuves dans un projet reste « à l'essai » jusqu'à ce qu'un
+  membre décide de la garder, après ses premiers usages réels (`INVENTAIRE.md`,
+  section 8).
 - Les dépôts sources sont en lecture seule depuis le kit.
 - Le kit ne contient aucun nom propre d'un dépôt source (nom, prénoms, logiciels
   repris, mots du métier) : recherche `git grep -n -i -E` avant chaque PR.

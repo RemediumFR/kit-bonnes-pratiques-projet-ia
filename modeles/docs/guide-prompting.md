@@ -42,8 +42,8 @@ session (skill `travailler-en-mode-booste`, section 8).
 
 Une conversation ouverte ailleurs que dans le dossier du dépôt ne charge ni
 `CLAUDE.md`, ni les skills, ni les hooks : ouvrir chaque conversation de travail
-dans le dépôt. Un membre qui a un dépôt d'accueil (un dépôt personnel d'où il
-s'oriente entre ses dépôts) y lit et y prépare sa demande ; la conversation de
+dans le dépôt. Un membre qui a un dépôt d'accueil (à l'essai : un dépôt personnel
+d'où il s'oriente entre ses dépôts, modèle `accueil/` du kit) y lit et y prépare sa demande ; la conversation de
 travail s'ouvre, ou se lance, dans le dépôt concerné, car les hooks d'un dépôt ne
 s'appliquent pas depuis une autre session.
 

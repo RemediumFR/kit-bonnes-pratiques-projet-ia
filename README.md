@@ -241,7 +241,7 @@ le dépôt concerné, la seule où ses règles, ses skills et ses hooks s'appliq
 les dépôts d'équipe gardent leur copie des outils du kit.
 
 Mise en place : `accueil/README.md`, « Mise en place ». Le modèle a ses propres
-repères `<à adapter : …>` (13 lignes dans 6 fichiers : `git grep -c "<à adapter"
+repères `<à adapter : …>` (12 lignes dans 6 fichiers : `git grep -c "<à adapter"
 -- accueil`). Entré le 29/11/2026, premier usage sur un poste le même jour
 (`INVENTAIRE.md`, section 8).
 

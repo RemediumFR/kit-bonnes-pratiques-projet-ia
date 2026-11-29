@@ -14,7 +14,7 @@ Dernière mise à jour : JJ/MM/AAAA.
 | Chemin | |
 | Adresse | dépôt distant, ou « aucune » |
 | Rôle | |
-| Outils du kit présents | modules (`README.md` du kit, « Ce que contient `modeles/` »), skills, hooks, agents |
+| Outils du kit présents | modules (`README.md` du kit, « Ce que contient `modeles/`, bloc par bloc »), skills, hooks, agents |
 | Version du kit reprise | inconnue |
 | Adaptations propres au dépôt | ce que le dépôt a changé dans les outils du kit, et pourquoi |
 | Réglages personnels hors du dépôt | pilote de fusion des archives, liste de mots à masquer (`~/.claude/<projet>-mots-a-masquer.txt`), chemins locaux de `.claude/launch.json`… |
