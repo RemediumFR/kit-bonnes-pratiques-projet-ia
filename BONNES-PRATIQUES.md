@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 26/11/2026.
+Dernière mise à jour : 29/11/2026.
 
 ## À savoir avant de lire
 
@@ -16,9 +16,9 @@ Dernière mise à jour : 26/11/2026.
   la #66 à la #150) étaient encore ouvertes, sauf la #118 (fusionnée) et la #113
   (fermée sans fusion). La plupart de ces pratiques n'ont donc **pas encore été
   relues par un autre membre de l'équipe**. À considérer comme une base solide,
-  mais pas encore éprouvée par une relecture humaine. Une exception : le module
-  « pause avant la limite d'usage », à l'essai, né hors du projet d'origine
-  (`INVENTAIRE.md`, section 8).
+  mais pas encore éprouvée par une relecture humaine. Deux exceptions : les
+  modules « pause avant la limite d'usage » et « choix du modèle et de l'effort »,
+  à l'essai, nés hors du projet d'origine (`INVENTAIRE.md`, section 8).
 - **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
   dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
   10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
@@ -30,7 +30,7 @@ Dernière mise à jour : 26/11/2026.
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
   existant, garde-fous de Claude Code, mode boosté, veille, pause avant la limite
-  d'usage (`README.md`).
+  d'usage, choix du modèle et de l'effort (`README.md`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -201,6 +201,14 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   d'être coupée, s'arrête à un point stable et programme son réveil quelques
   minutes après la remise à zéro. Jamais d'usage supplémentaire payant. (skill
   `pause-avant-limite` du kit, absent du projet d'origine)
+- **Choix du modèle et de l'effort, à l'essai** (module né hors du projet
+  d'origine, d'un seul essai comparé) : Opus orchestre, implémente et rédige ;
+  Fable conçoit (spécification, architecture), en effort Élevé plutôt qu'Extra ;
+  Sonnet relit, Haiku lit. Avant la fusion, chaque branche est vérifiée par un
+  autre modèle que celui qui l'a écrite, puis dans l'application : le compte rendu
+  d'une session est exact mais incomplet. Prix datés, phrases de consigne par
+  modèle et protocole d'un second essai. (`docs/choix-des-modeles.md` du kit,
+  absent du projet d'origine)
 - **Le rapport d'un sous-agent est vérifié avant usage** et se termine par ses
   preuves (commandes, fichiers lus, extraits). Les sous-agents lancés sont listés en
   fin de réponse. Leur consigne est archivée : ni donnée réelle ni secret dedans.

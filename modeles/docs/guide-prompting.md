@@ -331,6 +331,10 @@ ce que Claude lui écrit, et rend un rapport.
   `CLAUDE.md` préfère relire dans une nouvelle conversation : le sous-agent en est
   la version possible sans quitter la conversation en cours ; une relecture
   humaine ou en nouvelle conversation reste la meilleure.
+- **Avec le module « choix du modèle et de l'effort »** (à l'essai) : le modèle et
+  l'effort de chaque rôle suivent `docs/choix-des-modeles.md`, section 3 (Fable en
+  Élevé pour concevoir, une branche relue par un autre modèle que celui qui l'a
+  écrite). Sans ce module, retirer ce paragraphe.
 - **Des tâches indépendantes peuvent tourner en même temps** (deux revues sans
   lien, plusieurs recherches), chacune dans son sous-agent ; jamais deux sur les
   mêmes fichiers.
