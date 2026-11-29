@@ -19,13 +19,14 @@ Dernière mise à jour : 29/11/2026.
   mais pas encore éprouvée par une relecture humaine. Trois exceptions : les
   modules « pause avant la limite d'usage », « choix du modèle et de l'effort » et
   « nettoyage de projet », à l'essai, nés hors du projet d'origine
-  (`INVENTAIRE.md`, section 8).
+  (`INVENTAIRE.md`, section 8). Depuis le 29/11/2026, le kit rassemble les
+  améliorations de tous les dépôts qui l'utilisent.
 - **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
   dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
   10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
   jetons, les garde-fous et le mode boosté, le backend, le pont et les données
-  personnelles, puis l'interface et la veille. Ce que le kit attend encore du
-  projet d'origine, ou fait autrement que lui, est listé dans `INVENTAIRE.md`,
+  personnelles, puis l'interface et la veille. Ce que le kit fait autrement que
+  ses sources, et ce qui y est à l'essai, est listé dans `INVENTAIRE.md`,
   section 8.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données

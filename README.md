@@ -13,7 +13,7 @@ Dernière mise à jour : 29/11/2026.
 | `modeles/` | Les fichiers prêts à copier à la racine du nouveau dépôt : règles pour Claude, procédures (skills), configuration, CI, documents. |
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
-| `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, noms propres, inventaire, repères. |
+| `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, sources et noms propres, inventaire, repères. |
 | `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
@@ -31,7 +31,9 @@ n'avaient pas encore été relues par un autre membre de l'équipe du projet d'o
 une base solide, pas encore éprouvée. Trois modules nés hors du projet d'origine
 sont entrés à l'essai, par décision humaine (`INVENTAIRE.md`, section 8) : « pause
 avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort » et
-« nettoyage de projet » le 29/11/2026.
+« nettoyage de projet » le 29/11/2026. Depuis le 29/11/2026, le kit rassemble les
+améliorations nées dans tous les dépôts qui l'utilisent, ou écrites directement
+dans le kit ; ce qui n'a encore servi dans aucun projet est marqué « à l'essai ».
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude

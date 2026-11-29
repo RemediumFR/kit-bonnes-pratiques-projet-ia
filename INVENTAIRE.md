@@ -23,6 +23,12 @@ contrôles automatiques et configuration), vérifiées par sondage. Limites : le
 hooks et des scripts n'a été lu que par ses en-têtes ; aucun test n'a été lancé ; les
 versions figées n'ont pas été contrôlées en ligne.
 
+Depuis le 29/11/2026 (`CLAUDE.md` du kit), le kit rassemble aussi les
+améliorations nées dans les autres dépôts qui l'utilisent, et celles écrites
+directement dans le kit. Chaque entrée de la section 10 dit sa source : le projet
+d'origine, un autre dépôt (jamais nommé), ou le kit lui-même. Ce qui n'a encore
+servi dans aucun projet est marqué « à l'essai » (section 8).
+
 ## 2. Décisions du 16 et du 17/11/2026
 
 1. Mettre à jour le kit existant, sans repartir de zéro.
@@ -283,9 +289,14 @@ versions figées n'ont pas été contrôlées en ligne.
 - **Versions figées à reprendre telles quelles**, puis à vérifier au moment de
   l'installation (mode d'emploi, étape 9).
 
-## 8. En attente du projet d'origine
+## 8. Écarts avec les sources et ajouts à l'essai
 
-Ces points se corrigent d'abord dans le projet d'origine, puis s'importent ici.
+Ce qui diffère d'une source, et ce qui est entré dans le kit à l'essai. Jusqu'au
+29/11/2026, la règle était de corriger d'abord dans le projet d'origine, puis
+d'importer ici ; les tableaux datés d'avant gardent cette formulation. Depuis
+(`CLAUDE.md` du kit), un point encore ouvert peut se corriger directement dans le
+kit : ceux des tableaux ci-dessous seront repris à part, dans leur propre PR
+(revue de ressources du 29/11/2026, décision D7).
 
 | Point | État au 17/11/2026 |
 |---|---|
