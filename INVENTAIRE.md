@@ -393,6 +393,14 @@ d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 | Puce de `modeles/CLAUDE.md` qui fait appliquer le tableau des rôles : l'effort d'un sous-agent ne se fixe que sur demande expresse du membre, de `CLAUDE.md` ou d'un skill | ajoutée avec le module ; l'autre projet ne l'a pas encore écrite, son document dit seulement qu'il le faudrait |
 | Relecture sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet. Un agent de relecture sur Sonnet serait à créer d'abord dans un projet, si la relecture par Sonnet se confirme |
 
+Troisième ajout né hors du projet d'origine, entré à l'essai par décision humaine
+du 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le
+projet d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
+
+| Point | État au 29/11/2026 |
+|---|---|
+| Module « nettoyage de projet » (skill `nettoyer-le-projet` et `inventaire.sh`) : inventaire en lecture seule, branches en quatre classes, une seule question, suppression par liste nommée ; partie poste (`Temp`, caches des outils, Docker) sur demande | tiré du nettoyage fait à la main le 29/11/2026 sur le dépôt du kit (copies de travail, 19 branches locales, 10 branches distantes) et sur un poste plein à 98 %, et de la méthode d'archivage d'un skill de clôture de session d'un autre projet, que le kit ne nomme pas. Script essayé en lecture seule sur le kit et sur le projet d'origine ; aucune suppression faite par le skill lui-même. À essayer dans le projet d'origine et sur un autre poste ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1540,6 +1548,35 @@ L'effort des sessions de l'essai est gardé là où il conditionne un chiffre re
 comportements des modèles revérifiés dans le skill `claude-api` (version groupée
 2.1.330 : tableau des modèles du 03/11/2026, guide de migration). La version
 d'origine reste archivée dans l'autre projet, par une session à part. Résultats
+des vérifications dans la description de la PR.
+
+### Module « nettoyage de projet », à l'essai (29/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu pour écrire le
+module. Écrit sur `maj/nettoyer-le-projet`, posée sur `main` (`0928d06`).
+Décision humaine du 29/11/2026 : un skill de nettoyage applicable à tout projet
+et à tout poste, entré directement dans le kit, à l'essai, plutôt qu'en skill
+personnel. Repères : 144 lignes dans 62 fichiers, inchangés (aucun repère dans le
+module).
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/.claude/skills/nettoyer-le-projet/SKILL.md` | nouveau : règles (inventaire d'abord, une seule question, accord dans la session qui nettoie, suppression par liste nommée, jamais le travail d'une autre session, ce qu'on ne touche jamais), inventaire, classement de la partie projet, partie poste, question, ordre d'exécution, bilan, lien avec la clôture d'une session, pièges. Description à la forme du test (« À suivre quand », 300 caractères au plus) |
+| `modeles/.claude/skills/nettoyer-le-projet/inventaire.sh` | nouveau : inventaire en lecture seule sous Git Bash (copies de travail, branches locales en quatre classes, branches distantes et état de leur PR, `stash`, caches du projet ; avec `--poste` : espace libre, `Temp` et dossiers des sessions, caches des outils, Docker). Seule écriture : `git fetch --prune`, sautée avec `--sans-reseau` |
+| `modeles/CLAUDE.md` | ligne du tableau « Procédures » |
+| `modeles/docs/questions-ouvertes.md` | ligne « à l'essai » : ce qu'il faudra juger après les premiers usages |
+| `README.md` | statut, ligne du tableau des modules, retrait du module |
+| `BONNES-PRATIQUES.md` | statut, liste des modules, pratique dans « Conversations, sous-agents et coût » |
+| `INVENTAIRE.md` | section 8 (exception à la règle) et cette entrée |
+
+Généralisé : aucun nom de projet, de membre ni de chemin de poste ; les chemins
+viennent de Git (`--git-common-dir`), de `$HOME` et de `$LOCALAPPDATA`. Leçons du
+nettoyage à la main reprises : `git clean -X` efface `.claude/` et les copies de
+travail ; une branche non fusionnée peut avoir tout son contenu dans la principale
+(`git cherry`) ; mesurer des projets entiers avec `du` prend des dizaines de
+minutes sur un disque plein ; le mode auto refuse une suppression par règle sans
+liste montrée ; le disque virtuel de Docker ne rétrécit qu'après compactage ; le
+dossier `LocalCache` du Python du Microsoft Store n'est pas un cache. Résultats
 des vérifications dans la description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
