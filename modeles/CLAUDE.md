@@ -363,6 +363,9 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
   `docs/choix-des-modeles.md`, section 3, et mets dans leur consigne les phrases de
   sa section 4. Cette ligne vaut demande expresse de fixer l'effort des
   sous-agents selon ce tableau.
+- Avec le module « orchestration de sous-sessions » (à l'essai) : pour confier un
+  travail à une sous-session, suis `docs/orchestrer-des-sessions.md` (choix,
+  brief, repli si le lancement est refusé, vérification de la branche).
 - Après une modification, lance le lint et les tests, et corrige avant de rendre la main.
 - Prouve ce que tu affirmes : la commande réellement lancée et un extrait du
   résultat. Distingue ce qui est vérifié, déduit ou supposé. Lance toi-même les
@@ -411,6 +414,7 @@ se propager une fois le plan validé.
 | Avancer seul sur un plan validé en avancée express, décisions consignées au journal (module mode boosté ; d'office en mode boosté) | `avancer-en-express` |
 | Commencer un long travail, ou approcher de la limite d'usage du forfait : pause à 95 %, réveil après la remise à zéro (module pause avant la limite d'usage) | `pause-avant-limite` |
 | Nettoyer le projet après des fusions (copies de travail, branches, caches), ou le poste quand le disque est presque plein (module nettoyage de projet) | `nettoyer-le-projet` |
+| Finir le travail d'une sous-session, ou demander sa clôture (module orchestration de sous-sessions) | `cloturer-session` |
 
 <à adapter : retirer les lignes des modules absents.>
 

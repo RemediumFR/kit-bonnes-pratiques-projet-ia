@@ -28,10 +28,10 @@ les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
 (garde-fous et mode boosté), 5D (backend, pont, données personnelles) et 5E
 (interface et veille) sont faits. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
-une base solide, pas encore éprouvée. Trois modules nés hors du projet d'origine
+une base solide, pas encore éprouvée. Quatre modules nés hors du projet d'origine
 sont entrés à l'essai, par décision humaine (`INVENTAIRE.md`, section 8) : « pause
-avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort » et
-« nettoyage de projet » le 29/11/2026.
+avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort »,
+« nettoyage de projet » et « orchestration de sous-sessions » le 29/11/2026.
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
@@ -59,6 +59,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Pause avant la limite d'usage (à l'essai) | skill `pause-avant-limite` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 26/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lecture de l'usage, tâches planifiées) |
 | Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; sa puce de `CLAUDE.md` (« Façon de travailler »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle |
 | Nettoyage de projet (à l'essai) | skill `nettoyer-le-projet` (partie projet : copies de travail, branches locales et distantes, caches ; partie poste : `Temp`, caches des outils, Docker) et son script d'inventaire en lecture seule `inventaire.sh` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; Git Bash ; `gh` pour l'état des PR, l'application de bureau Claude pour les sessions (sans elles, ces étapes se sautent) |
+| Orchestration de sous-sessions (à l'essai) | `docs/orchestrer-des-sessions.md` (sous-agent, sous-session ou session indépendante ; brief ; repli quand le lancement est refusé ; suivi et vérification ; recette lourde en sous-agent ; pièges) ; skill `cloturer-session` et ses trois références ; sa puce de `CLAUDE.md` (« Façon de travailler ») et sa ligne du tableau « Procédures », ses deux paragraphes de `docs/guide-prompting.md`, ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lancement des sessions, messages, archivage) ; s'appuie, s'ils sont installés, sur les modules « choix du modèle et de l'effort », « pause avant la limite d'usage » et « nettoyage de projet » |
 
 **Dépendances entre ces modules.** Le mode boosté ne tient pas sans le hook de
 garde (`push_guard.py`), qui en vérifie le cadre ; ce hook, lui, sert seul : il
@@ -145,7 +146,12 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    (« Sous-agents »), de `docs/index-des-documents.md` et de
    `docs/questions-ouvertes.md`. Sans le module « nettoyage de projet » : retirer
    le dossier du skill `nettoyer-le-projet` et ses lignes de `CLAUDE.md`
-   (« Procédures ») et de `docs/questions-ouvertes.md`.
+   (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module
+   « orchestration de sous-sessions » : retirer `docs/orchestrer-des-sessions.md`,
+   le dossier du skill `cloturer-session`, et leurs lignes de `CLAUDE.md`
+   (« Façon de travailler », « Procédures »), de `docs/guide-prompting.md` (deux
+   paragraphes), de `docs/index-des-documents.md` et de
+   `docs/questions-ouvertes.md`.
 
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 
@@ -217,7 +223,7 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
 ## Les repères à adapter
 
-144 lignes à repère dans 62 fichiers de `modeles/`. Pour les compter :
+147 lignes à repère dans 64 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -287,6 +293,8 @@ git grep -c "<à adapter" -- modeles
 | `.claude/skills/travailler-en-mode-booste/SKILL.md` | 3 | Fichiers générés et leurs commandes, outils du projet, fichier de la CI (module mode boosté). |
 | `docs/plans-boost/README.md` | 2 | Fichiers générés et outils du projet, dans le modèle de plan (module mode boosté). |
 | `docs/choix-des-modeles.md` | 3 | Plafonds du second essai, en part de la limite hebdomadaire de Fable : décision, arrêt, essai de l'orchestration (module choix du modèle et de l'effort). |
+| `.claude/skills/cloturer-session/SKILL.md` | 2 | Fichiers communs que seule l'orchestration modifie ; commandes de lint et de tests (module orchestration de sous-sessions). |
+| `.claude/skills/cloturer-session/references/modele-compte-rendu.md` | 1 | Fichiers communs du projet et ce qu'on y reporte d'ordinaire, dans le modèle du compte rendu (module orchestration de sous-sessions). |
 
 `frontend/package.json` et `.claude/launch.json` sont en JSON, qui n'admet pas de
 commentaire : leur nom de projet (`projet-frontend`), leurs versions et leurs ports
