@@ -412,6 +412,15 @@ projet d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 |---|---|
 | Module « nettoyage de projet » (skill `nettoyer-le-projet` et `inventaire.sh`) : inventaire en lecture seule, branches en quatre classes, une seule question, suppression par liste nommée ; partie poste (`Temp`, caches des outils, Docker) sur demande | tiré du nettoyage fait à la main le 29/11/2026 sur le dépôt du kit (copies de travail, 19 branches locales, 10 branches distantes) et sur un poste plein à 98 %, et de la méthode d'archivage d'un skill de clôture de session d'un autre projet, que le kit ne nomme pas. Script essayé en lecture seule sur le kit et sur le projet d'origine ; aucune suppression faite par le skill lui-même. À essayer dans le projet d'origine et sur un autre poste ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
 
+Ajouts de la revue de ressources du 29/11/2026 (« dépôt d'accueil et méthode
+vidéo »), entrés à l'essai sous la nouvelle règle (`CLAUDE.md` du kit). Section
+10, entrée du même nom.
+
+| Point | État au 29/11/2026 |
+|---|---|
+| Revue des ressources : images aux changements de plan, horodatées, nombre selon la durée, consignes de lecture des images (idées de `claude-video`) | essayé sur la vidéo de la revue (10 images de plus que la grille de 3 s, dont 4 pendant un défilement de 0,4 s qui montrent une liste entière, coupée sur la grille). L'essai prévu sur deux autres vidéos (YouTube, Instagram) n'est pas fait : le membre a choisi d'avancer sans lui. À faire à la prochaine revue ; à garder, corriger ou retirer ensuite |
+| Modèle du dépôt d'accueil (`accueil/`) | premier usage sur le poste d'un membre depuis le 29/11/2026 : jonction suivie par Claude Code, écriture dans un dépôt géré refusée, texte du hook de démarrage reçu (essai sans interface) ; règles de lecture en attente de la confiance du dossier. À revoir le 06/12/2026, avec l'import du script de contrôle des outils personnels (essayé dans cet accueil seulement, décision D20) et le rangement des notes de reprise |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1589,6 +1598,66 @@ minutes sur un disque plein ; le mode auto refuse une suppression par règle san
 liste montrée ; le disque virtuel de Docker ne rétrécit qu'après compactage ; le
 dossier `LocalCache` du Python du Microsoft Store n'est pas un cache. Résultats
 des vérifications dans la description de la PR.
+
+### Revue de ressources : dépôt d'accueil et méthode vidéo (29/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu, sauf pour
+vérifier qu'il ne parle ni de dépôt d'accueil ni de `claude-video` (rien
+trouvé). Écrit sur `docs/revue-depot-accueil`, posée sur `main` (`2b7a1b9`).
+Revue faite avec le skill `revue-des-ressources` ; document de travail archivé
+dans le dépôt d'accueil du poste du membre, hors du kit. Deux ressources : le
+dépôt `bradautomates/claude-video` (lu en ligne par un sous-agent, rien
+installé) et une vidéo de Matt Pocock sur le « home repo » (12/11/2026),
+transcrite et découpée en images sur le poste, sans réseau. Repères : 144 lignes
+dans 62 fichiers de `modeles/`, inchangés ; 13 lignes dans 6 fichiers de
+`accueil/`, nouveaux.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `CLAUDE.md` du kit | nouvelle règle : le kit rassemble les améliorations de tous les dépôts qui l'utilisent et celles écrites dans le kit, « à l'essai » jusqu'au premier usage réel ; lecture seule et absence de noms propres pour tous les dépôts sources ; modèle `accueil/` et ses repères |
+| `modeles/.claude/skills/revue-des-ressources/SKILL.md` | section 1 : images aux changements de plan en plus de la grille, horodatage, nombre d'images selon la durée, trois consignes de lecture, aucun retrait des doublons ; « Sources d'inspiration » : `claude-video` |
+| `modeles/docs/outils.md` | ligne `claude-video` : écarté, idées reprises |
+| `modeles/docs/guide-prompting.md` | « Une conversation par sujet » : une phrase sur le dépôt d'accueil |
+| `accueil/` | nouveau modèle : `README.md` (mise en place, façon de travailler, deux procédures, ce qui ne change pas, source), `CLAUDE.md`, `docs/depots.md`, `docs/poste.md`, `outils/README.md` (jonction, priorité des skills personnels, comparaison à trois états), `.claude/settings.json` |
+| `README.md` | contenu, statut, ligne « Veille », section « Mettre en place un dépôt d'accueil » |
+| `BONNES-PRATIQUES.md` | statut, mises à jour, modules, « Ouvrir chaque session dans le dépôt » (constat), pratique du dépôt d'accueil, revue de veille, sources |
+| `INVENTAIRE.md` | section 1 (sources), section 8 (titre, introduction, ajouts de la revue) et cette entrée |
+
+Décisions du membre (relevé de la revue, résumé) :
+
+| N° | Décision |
+|---|---|
+| D1 | classement : A1 méthode vidéo, A2 principe dans le kit, A3 accueil du poste, A4 outils personnels liés ; B1 notes de reprise et listes de mots à masquer (06/12/2026) ; C1 à C4 écartés |
+| D2, D6 | règle « rien de neuf dans le kit avant le projet d'origine » remplacée (formulation ci-dessus) |
+| D3 | document de travail hors suivi Git, archivé dans le dépôt d'accueil ; relevé ici |
+| D4 | A1 validé |
+| D5 | vidéos d'essai fournies par le membre (C2 : aucun téléchargement par adresse) ; essai non fait avant la PR, par décision du membre |
+| D7, D13 | points de la section 8 désormais faisables dans le kit, et absence de hook à la racine du kit : traités après la revue, dans leur propre PR |
+| D8 | A2 : on ne modifie jamais un autre dépôt depuis l'accueil ; modèle `accueil/` à la racine du kit |
+| D9 à D14 | A3 : accueil local sans dépôt distant, six dépôts gérés, garde-fou de lecture et d'écriture, version du kit « inconnue » puis notée, accueil validé |
+| D15 à D17 | A4 : une seule copie des outils personnels dans l'accueil, jonction après essai, version du kit de `pause-avant-limite` |
+| D18 à D21 | synchronisation : liste des sources, script de contrôle à trois points et cinq états lancé au démarrage, mise à jour refusée sur une copie modifiée ; script dans l'accueil seul, repris dans le kit le 06/12/2026 ; B2, même contrôle pour les dépôts |
+| D22, D23 | B1 validé ; C1 à C4 écartés comme proposé |
+| D24, D25 | brouillons présentés puis validés ; guide de réponse copié dans l'accueil |
+
+Constats de la revue, repris dans les fichiers :
+
+- depuis une session ouverte dans le kit, `git -C <autre dépôt> push --dry-run
+  ./depot-inexistant HEAD:main` n'a pas été refusé par le garde-fou d'envoi de
+  cet autre dépôt (Git a échoué seul, sans réseau) : les hooks d'un dépôt ne
+  s'appliquent pas depuis une autre session ;
+- un skill personnel du même nom l'emportait sur celui du kit dans toutes les
+  sessions du poste, dans une version antérieure (documentation de Claude Code :
+  le personnel passe avant le projet) ;
+- sous Windows, un lien symbolique demande les droits d'administrateur ; une
+  jonction n'en demande pas, et Claude Code la suit (skill d'essai chargé et
+  lancé dans une session sans interface) ;
+- une règle `Edit` interdite avec un chemin absolu qui contient une espace
+  (`//c/Users/<nom avec espace>/…/**`) refuse bien l'écriture ; les règles
+  `allow` d'un projet attendent la confiance du dossier.
+
+Relecture indépendante non faite avant l'envoi de la branche. Résultats des
+vérifications dans la description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
