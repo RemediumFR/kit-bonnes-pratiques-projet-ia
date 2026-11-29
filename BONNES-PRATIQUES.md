@@ -16,13 +16,13 @@ Dernière mise à jour : 29/11/2026.
   la #66 à la #150) étaient encore ouvertes, sauf la #118 (fusionnée) et la #113
   (fermée sans fusion). La plupart de ces pratiques n'ont donc **pas encore été
   relues par un autre membre de l'équipe**. À considérer comme une base solide,
-  mais pas encore éprouvée par une relecture humaine. Trois exceptions : les
-  modules « pause avant la limite d'usage », « choix du modèle et de l'effort » et
-  « nettoyage de projet », à l'essai, nés hors du projet d'origine
-  (`INVENTAIRE.md`, section 8). Depuis le 29/11/2026, le kit rassemble les
-  améliorations de tous les dépôts qui l'utilisent : le dépôt d'accueil et les
-  images aux changements de plan de la revue de veille y sont entrés à l'essai le
-  même jour.
+  mais pas encore éprouvée par une relecture humaine. Exceptions, à l'essai, nées
+  hors du projet d'origine (`INVENTAIRE.md`, section 8) : les modules « pause avant
+  la limite d'usage », « choix du modèle et de l'effort », « nettoyage de projet »
+  et « orchestration de sous-sessions », le dépôt d'accueil et les images aux
+  changements de plan de la revue de veille. Depuis le 29/11/2026, le kit
+  rassemble les améliorations de tous les dépôts qui l'utilisent (`CLAUDE.md` du
+  kit).
 - **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
   dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
   10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
@@ -34,9 +34,9 @@ Dernière mise à jour : 29/11/2026.
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
   existant, garde-fous de Claude Code, mode boosté, veille, pause avant la limite
-  d'usage, choix du modèle et de l'effort, nettoyage de projet (`README.md`). Hors
-  des modèles de projet, le kit propose aussi un dépôt d'accueil pour le poste de
-  chaque membre (`accueil/`).
+  d'usage, choix du modèle et de l'effort, nettoyage de projet, orchestration de
+  sous-sessions (`README.md`). Hors des modèles de projet, le kit propose aussi un
+  dépôt d'accueil pour le poste de chaque membre (`accueil/`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -55,6 +55,9 @@ Dernière mise à jour : 29/11/2026.
     tranche les questions métier et réglementaires.
   - *Sous-agent* : un agent que Claude lance pour une tâche précise ; il ne sait que
     ce que Claude lui écrit, et rend un rapport.
+  - *Sous-session* : une session que Claude lance depuis la conversation ; le
+    membre la voit et peut lui répondre ; elle travaille dans sa copie de travail et
+    finit par une branche (module « orchestration de sous-sessions »).
 
 ## Par où commencer dans un nouveau projet
 
@@ -223,6 +226,16 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   par liste nommée, jamais par règle ; rien de pris au travail d'une autre session ;
   Docker garde la place dans son disque virtuel jusqu'au compactage. (skill
   `nettoyer-le-projet` du kit, absent du projet d'origine)
+- **Orchestration de sous-sessions, à l'essai** (module né hors du projet
+  d'origine) : une livraison entière part dans une sous-session, sous une
+  conversation d'orchestration qui ne code pas, au plus trois à la fois. Brief
+  commun (branche de départ vérifiée, fichiers permis et interdits, décisions déjà
+  prises, fin attendue) ; quand le lancement est refusé (membre à distance, autre
+  dossier), repli sur un sous-agent ou sur un brief écrit dans un fichier ; une
+  recette lourde dans le navigateur part en sous-agent ; clôture par un compte
+  rendu, un commit et un seul message, l'archivage seulement avec l'accord du
+  membre donné dans la session. (`docs/orchestrer-des-sessions.md` et skill
+  `cloturer-session` du kit, absents du projet d'origine)
 - **Le rapport d'un sous-agent est vérifié avant usage** et se termine par ses
   preuves (commandes, fichiers lus, extraits). Les sous-agents lancés sont listés en
   fin de réponse. Leur consigne est archivée : ni donnée réelle ni secret dedans.

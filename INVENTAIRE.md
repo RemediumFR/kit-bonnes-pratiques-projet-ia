@@ -402,7 +402,7 @@ d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 |---|---|
 | Module « choix du modèle et de l'effort » (`modeles/docs/choix-des-modeles.md`) : modèle et effort de chaque rôle, phrases de consigne par modèle, vérification croisée avant fusion, protocole d'un second essai | tiré d'un essai comparé de Fable 5.2 et d'Opus 5.5 mené le 28/11/2026 dans un autre projet, que le kit ne nomme pas ; là-bas, le document de méthode n'était pas encore fusionné. Un seul essai ; absent du projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après le second essai (`modeles/docs/questions-ouvertes.md`) |
 | Puce de `modeles/CLAUDE.md` qui fait appliquer le tableau des rôles : l'effort d'un sous-agent ne se fixe que sur demande expresse du membre, de `CLAUDE.md` ou d'un skill | ajoutée avec le module ; l'autre projet ne l'a pas encore écrite, son document dit seulement qu'il le faudrait |
-| Relecture sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet. Un agent de relecture sur Sonnet serait à créer d'abord dans un projet, si la relecture par Sonnet se confirme |
+| Relecture et rédaction en volume sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet pour la relecture ; depuis le 29/11/2026, il garde la rédaction en volume et les lectures des sous-agents sur le modèle de la session ou sur l'agent `lecteur` (section 10, « Corrections des modules « choix du modèle » et « pause avant la limite d'usage » »). Un agent sur Sonnet serait à créer d'abord dans un projet, si l'un de ces usages se confirme |
 
 Troisième ajout né hors du projet d'origine, entré à l'essai par décision humaine
 du 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le
@@ -411,6 +411,23 @@ projet d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 | Point | État au 29/11/2026 |
 |---|---|
 | Module « nettoyage de projet » (skill `nettoyer-le-projet` et `inventaire.sh`) : inventaire en lecture seule, branches en quatre classes, une seule question, suppression par liste nommée ; partie poste (`Temp`, caches des outils, Docker) sur demande | tiré du nettoyage fait à la main le 29/11/2026 sur le dépôt du kit (copies de travail, 19 branches locales, 10 branches distantes) et sur un poste plein à 98 %, et de la méthode d'archivage d'un skill de clôture de session d'un autre projet, que le kit ne nomme pas. Script essayé en lecture seule sur le kit et sur le projet d'origine ; aucune suppression faite par le skill lui-même. À essayer dans le projet d'origine et sur un autre poste ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+
+Quatrième ajout né hors du projet d'origine, entré à l'essai par décision humaine
+du 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le
+projet d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
+
+| Point | État au 29/11/2026 |
+|---|---|
+| Module « orchestration de sous-sessions » (`modeles/docs/orchestrer-des-sessions.md` et skill `cloturer-session`) : sous-agent, sous-session ou session indépendante ; brief ; repli quand le lancement est refusé ; vérification de la branche ; recette lourde en sous-agent ; clôture, compte rendu, archivage avec l'accord du membre | tiré du même autre projet que le module « choix du modèle », que le kit ne nomme pas : plusieurs lots de sous-sessions menés du 26 au 29/11/2026, son skill de clôture (écrit le 28/11/2026, suivi depuis) et une analyse des consignes du kit validée par un membre le 29/11/2026. Absent du projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+| Fusion par l'orchestration : dans l'autre projet, l'orchestration fusionne elle-même les branches des sous-sessions, en local, avec l'accord du membre, et reporte les lignes des fichiers communs dans le commit de fusion | non repris, par décision humaine du 29/11/2026 : le kit garde sa règle (une PR, relue et fusionnée par un humain). Les lignes à reporter vont sur la branche, dans un commit à part, avant la PR ; cette étape n'a encore été suivie nulle part |
+
+Repéré en écrivant l'analyse du 29/11/2026, à aligner d'abord dans le projet
+d'origine :
+
+| Point | État au 29/11/2026 |
+|---|---|
+| `docs/guide-prompting.md` : « Une session liée ne sert pas à alléger le contexte », alors que le skill `travailler-en-mode-booste`, section 8, prépare chaque PR dans sa session pour « un petit contexte par tâche » | même écart dans la source ; le kit reste identique à elle. À aligner d'abord dans le projet d'origine : dire que la règle vaut hors du mode boosté, ou la retirer |
+| `docs/guide-prompting.md`, « Sous-agents » : « jamais deux sous-agents sur les mêmes fichiers » écrit dans deux puces de la même liste | doublon de la source, sans effet ; à réunir d'abord chez elle |
 
 Ajouts de la revue de ressources du 29/11/2026 (« dépôt d'accueil et méthode
 vidéo »), entrés à l'essai sous la nouvelle règle (`CLAUDE.md` du kit). Section
@@ -1598,6 +1615,74 @@ minutes sur un disque plein ; le mode auto refuse une suppression par règle san
 liste montrée ; le disque virtuel de Docker ne rétrécit qu'après compactage ; le
 dossier `LocalCache` du Python du Microsoft Store n'est pas un cache. Résultats
 des vérifications dans la description de la PR.
+
+### Corrections des modules « choix du modèle » et « pause avant la limite d'usage » (29/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Les corrections
+viennent du même autre projet que ces deux modules : une analyse des consignes du
+kit sur les sessions, le prompting et l'effort, menée le 29/11/2026 à partir des
+constats de ce projet, et validée proposition par proposition par un membre.
+Écrit sur `maj/corrections-modeles-pause`, posée sur `main` (`2b7a1b9`). Décision
+humaine du 29/11/2026 : corriger d'abord ces deux modules dans une petite PR, puis
+proposer le module « orchestration de sous-sessions » dans une seconde. Repères :
+144 lignes dans 62 fichiers, inchangés.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/docs/choix-des-modeles.md` | section 3 : la rédaction en volume des sous-agents reste sur le modèle de la session ; section 3.1 : plafond d'effort d'une session lancée, et vraie consigne envoyée seulement après le bon réglage ; phrase 4.1 et étape 3 du second essai : lectures confiées à l'agent `lecteur` |
+| `modeles/.claude/skills/pause-avant-limite/SKILL.md` | section 3 : repère de coût de six à sept sous-agents lancés en même temps |
+| `INVENTAIRE.md` | section 8 (ligne « Sonnet » étendue à la rédaction en volume et aux lectures) et cette entrée |
+
+Contradiction corrigée : le document confiait à Sonnet des sous-agents de
+rédaction et de lecture, alors que sa section 3.1 dit qu'aucun agent fourni ne
+fixe ce modèle et que `docs/guide-prompting.md` écarte le paramètre `model` à
+l'appel. Le plafond d'effort est lu dans la description de l'outil de lancement
+des sessions, pas essayé : le texte le dit. Résultats des vérifications dans la
+description de la PR.
+
+### Module « orchestration de sous-sessions », à l'essai (29/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Le module vient
+du même autre projet que le module « choix du modèle » : ses comptes rendus de
+sous-sessions, son skill de clôture et ses références, et une analyse des
+consignes du kit sur les sessions, le prompting et l'effort, menée le 29/11/2026
+et validée proposition par proposition par un membre. Écrit sur
+`maj/orchestrer-des-sessions`, posée sur `maj/corrections-modeles-pause`
+(`6b3d669`), elle-même posée sur `main` (`2b7a1b9`). Décisions humaines du
+29/11/2026 : un troisième module à l'essai né de cet autre projet (le quatrième
+né hors du projet d'origine) ; le kit garde sa règle de fusion (une PR, relue et
+fusionnée par un humain) ; écrire après la fusion de la PR du module « nettoyage
+de projet ». Repères : 147 lignes dans 64 fichiers (3 ajoutées, dans le skill et
+son modèle de compte rendu).
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/docs/orchestrer-des-sessions.md` | nouveau : sous-agent, sous-session ou session indépendante (tableau et exemples) ; une livraison entière par sous-session et ses conditions ; modèle de brief (branche de départ vérifiée, fichiers permis et interdits, décisions, fin) ; dossier de notes partagé ; repli quand le lancement est refusé (Remote Control, autre dossier, réglage plus haut) ; suivi, vérification et clôture ; recette lourde en sous-agent et lecture de sa trace ; pièges (panneau du navigateur caché, construction longue, coût en parallèle, serveurs d'essai) |
+| `modeles/.claude/skills/cloturer-session/SKILL.md` | nouveau : règles, partie à appliquer, moments, étapes de la sous-session (état, documenter, vérifier, commiter, compte rendu, prévenir, archivage avec accord, dernier message), résumé côté orchestration, pièges. Description à la forme du test (« À suivre quand », 290 caractères) |
+| `modeles/.claude/skills/cloturer-session/references/` | nouveaux : `archivage.md` (effets, accord, refus, après), `orchestration.md` (lancement, demande de clôture en deux modèles, ne pas valider à la place du membre, réception et PR, nettoyage après la fusion), `modele-compte-rendu.md` (compte rendu et message à l'orchestration) |
+| `modeles/CLAUDE.md` | « Façon de travailler » : puce du module ; ligne du tableau « Procédures » |
+| `modeles/docs/guide-prompting.md` | deux paragraphes du module : après « Sous-agent, session liée ou nouvelle conversation », et dans « Sous-agents » |
+| `modeles/docs/index-des-documents.md` | ligne du document |
+| `modeles/docs/questions-ouvertes.md` | ligne « à l'essai » : ce qu'il faudra juger après les premiers usages |
+| `README.md` | statut, ligne du tableau des modules, retrait du module, repères |
+| `BONNES-PRATIQUES.md` | statut, liste des modules, mot « sous-session », pratique dans « Conversations, sous-agents et coût » |
+| `INVENTAIRE.md` | section 8 (exception à la règle, fusion non reprise, deux points à aligner dans le projet d'origine) et cette entrée |
+
+Généralisé : aucun nom de l'autre projet, de son métier, de ses dossiers, de ses
+outils ni de ses membres ; « l'utilisateur » devient « le membre ». Retiré du
+skill d'origine : la fusion par l'orchestration (remplacée par le commit des
+lignes à reporter et la PR), la règle de non-publication propre aux contenus de
+l'autre projet, ses fichiers communs et ses commandes (devenus des repères), le
+détail du nettoyage après la fusion quand le module « nettoyage de projet » est
+installé. Gardé : l'accord d'archivage donné dans la session qui archive, le
+message de clôture jamais contradictoire, le compte rendu prêt à coller, la
+première ligne autonome du message, les pièges d'outils. Ajouté au skill, depuis
+les constats du même projet : l'échec de `archive_session` au premier appel en
+mode auto. Le document reprend le texte validé de l'analyse, avec deux renvois
+précisés (module « choix du modèle » nommé, section citée). Constats rapportés et
+non essayés (Remote Control, carte vers un autre dossier, fichier `.output` vide,
+`requestIdleCallback` suspendu) : dans la description de la PR. Résultats des
+vérifications dans la description de la PR.
 
 ### Revue de ressources : dépôt d'accueil et méthode vidéo (29/11/2026)
 
