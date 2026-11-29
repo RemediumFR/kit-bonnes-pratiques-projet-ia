@@ -1,7 +1,8 @@
 # CLAUDE.md — kit de bonnes pratiques
 
 Règles de Claude Code pour travailler dans ce dépôt, le kit lui-même. Ne pas
-confondre avec `modeles/CLAUDE.md`, le modèle à copier dans un nouveau projet.
+confondre avec `modeles/CLAUDE.md`, le modèle à copier dans un nouveau projet,
+ni avec `accueil/CLAUDE.md`, le modèle du dépôt d'accueil d'un poste.
 
 ## Façon de répondre et de travailler
 
@@ -27,8 +28,9 @@ confondre avec `modeles/CLAUDE.md`, le modèle à copier dans un nouveau projet.
   repris, mots du métier) : recherche `git grep -n -i -E` avant chaque PR.
 - `INVENTAIRE.md` dit aussi ce qui reste à faire : le mettre à jour (section 10)
   dans chaque PR de mise à jour.
-- Après toute modification de `modeles/`, recompter les repères
-  (`git grep -c "<à adapter" -- modeles`) et reporter le chiffre dans `README.md`.
+- Après toute modification de `modeles/` ou de `accueil/`, recompter les repères
+  (`git grep -c "<à adapter" -- modeles`, puis `-- accueil`) et reporter les
+  chiffres dans `README.md`.
 - Aucun secret : gitleaks avant chaque PR.
 - Commits et PR en français ; rien n'est envoyé ni ouvert sans accord explicite ;
   jamais de fusion par Claude.

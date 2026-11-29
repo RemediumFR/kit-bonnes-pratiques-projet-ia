@@ -20,7 +20,9 @@ Dernière mise à jour : 29/11/2026.
   modules « pause avant la limite d'usage », « choix du modèle et de l'effort » et
   « nettoyage de projet », à l'essai, nés hors du projet d'origine
   (`INVENTAIRE.md`, section 8). Depuis le 29/11/2026, le kit rassemble les
-  améliorations de tous les dépôts qui l'utilisent.
+  améliorations de tous les dépôts qui l'utilisent : le dépôt d'accueil et les
+  images aux changements de plan de la revue de veille y sont entrés à l'essai le
+  même jour.
 - **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
   dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
   10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
@@ -32,7 +34,9 @@ Dernière mise à jour : 29/11/2026.
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
   existant, garde-fous de Claude Code, mode boosté, veille, pause avant la limite
-  d'usage, choix du modèle et de l'effort, nettoyage de projet (`README.md`).
+  d'usage, choix du modèle et de l'effort, nettoyage de projet (`README.md`). Hors
+  des modèles de projet, le kit propose aussi un dépôt d'accueil pour le poste de
+  chaque membre (`accueil/`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -229,7 +233,15 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   question posée (un coût n'est pas un nombre de jetons), citer le fichier et la
   colonne. Une répartition couvre tout, et la somme de ses parts égale le total.
 - **Ouvrir chaque session dans le dépôt** : ailleurs, ni les règles, ni les skills,
-  ni les hooks ne sont chargés.
+  ni les hooks ne sont chargés. Constaté : le garde-fou d'envoi d'un dépôt ne
+  s'applique pas depuis une session ouverte dans un autre dossier.
+- **Un dépôt d'accueil par poste, à l'essai** (idée née hors du projet
+  d'origine) : un dépôt personnel d'où l'on lit et compare ses dépôts et prépare
+  ses demandes, sans jamais les modifier ; il dit quels outils du kit a chaque
+  dépôt et dans quelle version, garde la documentation du poste, et range les
+  outils personnels en une seule copie liée dans `~/.claude` (un skill personnel
+  l'emporte sur celui du projet). (`accueil/` du kit, absent du projet
+  d'origine)
 - **Aucune PR depuis une branche au nom automatique** : la renommer dès le début, au
   nom de la future PR.
 
@@ -1224,5 +1236,6 @@ leur partage.
   (épisode 6) : la demande en trois parties.
 - `claude-video` de Bradley Bonanno (`bradautomates/claude-video`, licence
   MIT) : images aux changements de plan dans la revue de veille.
+- Vidéo de Matt Pocock sur le « home repo » (12/11/2026) : le dépôt d'accueil.
 - Publications de @paigethepm, The SaaS Daddy et JPLoft : listes de mise en
   production et de sécurité.
