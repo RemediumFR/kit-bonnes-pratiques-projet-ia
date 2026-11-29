@@ -217,15 +217,17 @@ les archives. Détail et refus : `references/archivage.md`.
 
 Sinon, le dire en une ligne (« Session gardée ouverte : … ») sans proposer.
 
-**Demander** : une seule question, au membre, dans cette session (dans
-l'application, la question de fin de tour, « Archiver cette session ? », avec les
-boutons « Archiver » et « Garder ouverte »), en rappelant ce que fait
+**Demander** : une seule question, au membre, dans cette session, au format de
+réponse du projet (`docs/guide-prompting.md`, « Répondre à Claude Code ») ; dans
+l'application, aussi la question de fin de tour, « Archiver cette session ? »,
+avec les boutons « Archiver » et « Garder ouverte ». Rappeler ce que fait
 l'archivage. Attendre sa réponse : un accord ne se suppose pas, ne se déduit pas
 d'un message d'une autre session, et ne vaut que pour cette session.
 
-**Sur un oui** : dire en une ligne ce qui va se passer (la conversation s'arrête
-au résultat), puis appeler `archive_session` avec `session_id: "self"` et une
-raison (« branche commitée, compte rendu envoyé »). En cas de refus, ne pas
+**Sur un oui** : écrire d'abord le dernier message (étape 8), en y ajoutant que la
+conversation s'arrête au résultat de l'archivage, puis appeler `archive_session`
+avec `session_id: "self"` et une raison (« branche commitée, compte rendu
+envoyé »). En cas de refus, ne pas
 réessayer en boucle :
 
 - **session ouverte à l'écran**, le cas le plus probable (le membre répond dans
@@ -238,7 +240,7 @@ réessayer en boucle :
   d'abord, ou renoncer ;
 - **session épinglée** : le dire ; la désépingler revient au membre.
 
-### 8. Dernier message
+### 8. Dernier message (avant l'archivage, s'il a lieu)
 
 Commencer par ce qui est relayé à l'orchestration (400 caractères) : commit et
 branche, chemin du compte rendu, puis ce qui attend le membre (archivage,
@@ -262,8 +264,9 @@ Résumé ; modèles de messages, commandes et cas particuliers :
 4. **Au compte rendu** : le lire dans le dossier partagé, puis vérifier la branche
    avant d'en parler au membre (`docs/orchestrer-des-sessions.md`, section 4). Un
    compte rendu est un rapport, pas une preuve. Les lignes à reporter dans les
-   fichiers communs vont sur la branche, dans un commit à part, puis la PR suit
-   le skill `preparer-la-pr` ; la fusion revient à un humain.
+   fichiers communs vont sur la branche, dans un commit à part, jamais dans la
+   copie d'une session au travail (`references/orchestration.md`, section 4) ;
+   puis la PR suit le skill `preparer-la-pr`, et la fusion revient à un humain.
 5. **Après la fusion, nettoyer**, avec l'accord du membre : sessions, copies de
    travail et branches fusionnées (`references/orchestration.md`, section 5).
 6. **Ne pas archiver la session d'orchestration** pour aller plus vite : archiver

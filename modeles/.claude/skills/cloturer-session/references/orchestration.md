@@ -78,10 +78,20 @@ fusion) :
   `git diff --stat <branche principale>...<branche>` (rien hors des fichiers
   permis), lint et tests dans la copie de la sous-session,
   `git merge-tree --write-tree <branche principale> <branche>` (conflits
-  prévisibles), et `git -C "<copie>" status --short` vide.
+  prévisibles ; Git 2.38 ou plus, il n'écrit que des objets dans le dépôt), et
+  `git -C "<copie>" status --short` vide.
 - Reporter les lignes de la rubrique « À reporter dans les fichiers communs » sur
-  la branche, dans un commit à part, puis préparer la PR (skill
-  `preparer-la-pr`) avec l'accord du membre. La fusion revient à un humain.
+  la branche, dans un commit à part. Git refuse d'extraire une même branche dans
+  deux copies de travail, et l'orchestration ne touche jamais la copie d'une
+  session au travail :
+  - sous-session archivée (sa copie est retirée, sa branche reste) :
+    l'orchestration extrait la branche dans sa propre copie de travail
+    (`git worktree add "<chemin>" <branche>`) et y fait le commit ;
+  - sous-session gardée jusqu'à la fusion (fin B) : l'orchestration lui envoie
+    les lignes et le nom des fichiers communs qu'elle peut toucher pour ce seul
+    commit ; la sous-session le fait et répond avec son identifiant court.
+- Puis préparer la PR (skill `preparer-la-pr`) avec l'accord du membre. La fusion
+  revient à un humain.
 
 ## 5. Nettoyage après la fusion
 
@@ -89,12 +99,21 @@ Pour chaque sous-session dont la branche est fusionnée, avec l'accord du membre
 Avec le module « nettoyage de projet » : skill `nettoyer-le-projet` (sessions à
 archiver, copies de travail, branches). Sans lui :
 
-1. **Contrôles**, une commande git par appel :
-   `git merge-base --is-ancestor refs/heads/<branche> <branche principale>` (rend
-   0 si la branche est entièrement fusionnée ; sinon ne rien nettoyer et le dire),
-   `git worktree list`, `git -C "<copie>" status --short` (vide ; sinon montrer la
-   liste au membre avant toute chose). La session est inactive, pas épinglée, sans
-   question en attente du membre, et son compte rendu est lu.
+1. **Contrôles**, une commande git par appel. D'abord `git fetch --prune` : après
+   une fusion sur GitHub, la branche principale locale est en retard. Puis, la
+   branche est fusionnée si l'un des deux est vrai, sinon ne rien nettoyer et le
+   dire :
+   - `git merge-base --is-ancestor refs/heads/<branche> origin/<branche principale>`
+     rend 0 (fusion ordinaire) ;
+   - après une fusion par écrasement (« Squash and merge », celle de
+     `docs/guide-git.md`), la branche n'est jamais ancêtre de la principale :
+     `gh pr view <branche> --json state,headRefOid` répond `MERGED`, et
+     `headRefOid` est égal à `git rev-parse refs/heads/<branche>` (rien n'a été
+     ajouté après la fusion).
+
+   Puis `git worktree list` et `git -C "<copie>" status --short` (vide ; sinon
+   montrer la liste au membre avant toute chose). La session est inactive, pas
+   épinglée, sans question en attente du membre, et son compte rendu est lu.
 2. **Une seule question**, qui nomme chaque session, sa copie et sa branche, et dit
    ce qui en reste. Par exemple : « Les branches de A et B sont fusionnées.
    J'archive leurs sessions ? L'archivage arrête chaque session et supprime sa
@@ -106,7 +125,9 @@ archiver, copies de travail, branches). Sans lui :
    à la fin) ; `git worktree list`, puis `git worktree prune` si la copie est
    marquée `prunable`, ou `git worktree remove "<chemin>"` si elle est présente et
    propre (avec des modifications : ne pas forcer, montrer la liste au membre) ;
-   `git branch -d <branche>`, jamais `-D` sans l'accord du membre.
+   `git branch -d <branche>`. Après une fusion par écrasement, `-d` refuse :
+   `git branch -D <branche>`, seulement après le contrôle du point 1, refait juste
+   avant, et pour une branche que la question nommait.
 4. **Dire au membre**, une ligne par session : archivée ou non, copie retirée ou
    non, branche supprimée ou non, et pourquoi.
 

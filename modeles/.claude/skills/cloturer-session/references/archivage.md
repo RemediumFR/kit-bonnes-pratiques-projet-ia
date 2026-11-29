@@ -57,7 +57,9 @@ refus joue. Prévoir la solution de repli dans la question.
 
 - **Copie de travail** : `git worktree list` depuis le dossier principal du dépôt.
   Si elle reste : `references/orchestration.md`, section 5.
-- **Branche** : elle reste. La supprimer seulement une fois fusionnée
-  (`git branch -d`), avec l'accord du membre donné dans la question du nettoyage.
+- **Branche** : elle reste. La supprimer seulement une fois fusionnée, avec
+  l'accord du membre donné dans la question du nettoyage
+  (`references/orchestration.md`, section 5 : `git branch -d`, ou `-D` après une
+  fusion par écrasement et son contrôle).
 - **Compte rendu** : il est dans le dossier de notes partagé, hors de la copie ;
   l'archivage n'y touche pas.

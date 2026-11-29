@@ -43,6 +43,7 @@ une conversation d'orchestration qui ne code pas. Conditions :
 
 ## 2. Le brief d'une sous-session
 
+Le brief est la consigne de départ d'une sous-session : elle ne sait rien d'autre.
 Il suit les trois parties de `docs/guide-prompting.md` et se suffit à lui-même.
 Modèle :
 
@@ -69,8 +70,8 @@ de notes partagé <chemin>, commit sur ta branche, un seul message pour moi
   d'une même famille : l'application en donne le chemin à chaque session. Les
   comptes rendus et les rapports d'essai y vont ; ni secret ni donnée personnelle.
 - **Modèle et effort** se fixent au lancement, jamais au-dessus de ceux de la
-  session qui lance (module « choix du modèle et de l'effort » :
-  `docs/choix-des-modeles.md`, « Mise en pratique »).
+  session qui lance (module « choix du modèle et de l'effort », s'il est
+  installé : `docs/choix-des-modeles.md`, « Mise en pratique »).
 - **La branche de départ se vérifie.** Constaté : la copie d'une sous-session
   partait d'une branche en retard sur la branche principale.
 
@@ -78,10 +79,10 @@ de notes partagé <chemin>, commit sur ta branche, un seul message pour moi
 
 | Situation | Ce qui se passe | Repli |
 |---|---|---|
-| Tour ouvert par le rapport d'une autre session | l'application refuse le lancement | une carte, que le membre démarre d'un clic ou d'un mot |
-| Le membre suit à distance (Remote Control) | constaté le 29/11/2026 : ni lancement, ni carte visible | ci-dessous |
+| Tour ouvert par le rapport d'une autre session | l'application refuse le lancement | une carte (proposition de session que l'application affiche), que le membre démarre d'un clic ou d'un mot |
+| Le membre écrit depuis un autre appareil (Remote Control) | constaté le 29/11/2026 : ni lancement, ni carte visible. Quand le membre écrit depuis le poste, une conversation qui a le Remote Control lance normalement (`docs/guide-prompting.md`, « Le Remote Control suit les sessions lancées ») | ci-dessous |
 | Le travail est dans un autre dossier | une carte ne peut pas viser un autre dossier ; seul un lancement direct le peut, si le membre a nommé ce dossier | ci-dessous |
-| Modèle plus cher ou effort plus haut que la session | le réglage demandé n'est pas appliqué | consigne d'attente, puis réglage, puis vraie consigne (`docs/choix-des-modeles.md`, « Mise en pratique ») ; ou ci-dessous |
+| Modèle plus cher ou effort plus haut que la session | le réglage demandé n'est pas appliqué | consigne d'attente, puis réglage, puis vraie consigne (module « choix du modèle et de l'effort », s'il est installé : `docs/choix-des-modeles.md`, « Mise en pratique ») ; ou ci-dessous |
 
 Repli, dans cet ordre :
 
@@ -92,12 +93,16 @@ Repli, dans cet ordre :
    modèle, l'effort. Puis une ligne de séparation et le texte à coller. Claude dit
    au membre où est le fichier ; le membre ouvre la session.
 
-Un tel brief ne se fait pas exécuter par une session lancée dans un autre dossier
-ou sur un autre réglage : elle part sans les règles du dépôt visé. Constaté le
-29/11/2026 : une analyse lancée ainsi a tourné une première fois sur le mauvais
-modèle, à l'effort Faible, et il a fallu la refaire.
+Le brief écrit dans un fichier est ouvert par le membre, dans le bon dossier et au
+bon réglage. Claude ne le fait pas exécuter par une session lancée dans le
+dossier courant pour travailler sur un autre dépôt : elle partirait sans les
+règles, les skills ni les hooks du dépôt visé. Ni par une session lancée sur un
+autre modèle ou un autre effort que ceux du brief. Constaté le 29/11/2026 : une
+analyse lancée dans le dossier d'un autre dépôt, sur un modèle et un effort plus
+bas que prévu, a dû être refaite.
 
-Jamais contourner un refus de l'application sous une autre forme.
+Jamais contourner un refus de l'application sous une autre forme : les replis
+ci-dessus sont les seuls.
 
 ## 4. Suivre, vérifier, clore
 
@@ -106,7 +111,8 @@ Jamais contourner un refus de l'application sous une autre forme.
 - **Vérifier la branche avant d'en parler au membre** : `git diff --stat
   <principale>...<branche>` (rien hors des fichiers permis), les tests dans sa
   copie, `git merge-tree --write-tree <principale> <branche>` pour prévoir les
-  conflits. Un compte rendu est un rapport, pas une preuve.
+  conflits (Git 2.38 ou plus ; il n'écrit que des objets dans le dépôt, ni fichier
+  ni branche). Un compte rendu est un rapport, pas une preuve.
 - **Une question posée au membre lui est transmise telle quelle** ;
   l'orchestration n'y répond pas. Pour relayer sa décision, citer ses mots.
 - **Clôture** : skill `cloturer-session`. Nettoyage après la fusion : skill
