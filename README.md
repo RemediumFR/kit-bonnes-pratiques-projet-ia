@@ -28,10 +28,10 @@ les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
 (garde-fous et mode boosté), 5D (backend, pont, données personnelles) et 5E
 (interface et veille) sont faits. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
-une base solide, pas encore éprouvée. Deux modules nés hors du projet d'origine
+une base solide, pas encore éprouvée. Trois modules nés hors du projet d'origine
 sont entrés à l'essai, par décision humaine (`INVENTAIRE.md`, section 8) : « pause
-avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort » le
-29/11/2026.
+avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort » et
+« nettoyage de projet » le 29/11/2026.
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
@@ -58,6 +58,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 | Pause avant la limite d'usage (à l'essai) | skill `pause-avant-limite` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 26/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lecture de l'usage, tâches planifiées) |
 | Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; sa puce de `CLAUDE.md` (« Façon de travailler »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle |
+| Nettoyage de projet (à l'essai) | skill `nettoyer-le-projet` (partie projet : copies de travail, branches locales et distantes, caches ; partie poste : `Temp`, caches des outils, Docker) et son script d'inventaire en lecture seule `inventaire.sh` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; Git Bash ; `gh` pour l'état des PR, l'application de bureau Claude pour les sessions (sans elles, ces étapes se sautent) |
 
 **Dépendances entre ces modules.** Le mode boosté ne tient pas sans le hook de
 garde (`push_guard.py`), qui en vérifie le cadre ; ce hook, lui, sert seul : il
@@ -142,7 +143,9 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    modèle et de l'effort » : retirer `docs/choix-des-modeles.md` et ses lignes de
    `CLAUDE.md` (« Façon de travailler »), de `docs/guide-prompting.md`
    (« Sous-agents »), de `docs/index-des-documents.md` et de
-   `docs/questions-ouvertes.md`.
+   `docs/questions-ouvertes.md`. Sans le module « nettoyage de projet » : retirer
+   le dossier du skill `nettoyer-le-projet` et ses lignes de `CLAUDE.md`
+   (« Procédures ») et de `docs/questions-ouvertes.md`.
 
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 

@@ -410,6 +410,7 @@ se propager une fois le plan validé.
 | Enchaîner les PR d'un plan validé, sans accord à chaque PR (module mode boosté, branches `boost/`) | `travailler-en-mode-booste` |
 | Avancer seul sur un plan validé en avancée express, décisions consignées au journal (module mode boosté ; d'office en mode boosté) | `avancer-en-express` |
 | Commencer un long travail, ou approcher de la limite d'usage du forfait : pause à 95 %, réveil après la remise à zéro (module pause avant la limite d'usage) | `pause-avant-limite` |
+| Nettoyer le projet après des fusions (copies de travail, branches, caches), ou le poste quand le disque est presque plein (module nettoyage de projet) | `nettoyer-le-projet` |
 
 <à adapter : retirer les lignes des modules absents.>
 
