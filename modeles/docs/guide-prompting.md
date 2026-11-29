@@ -55,6 +55,11 @@ un autre sujet à la conversation, et elle ne cite que le début du rapport : le
 résultat se vérifie avant usage. Chaque session liée travaille dans son propre
 dossier de travail, pour ne pas écraser les fichiers de l'autre.
 
+Avec le module « orchestration de sous-sessions » (à l'essai) : une livraison
+entière peut aussi partir dans une sous-session ; vocabulaire, brief, replis et
+clôture dans `docs/orchestrer-des-sessions.md`. Sans ce module, retirer ce
+paragraphe.
+
 **Le Remote Control suit les sessions lancées.** Quand une conversation qui a le
 Remote Control activé lance une session (session liée, session d'une PR en mode
 boosté), cette session reçoit elle aussi le Remote Control : sans lui, le membre
@@ -290,6 +295,10 @@ ce que Claude lui écrit, et rend un rapport.
   relit tout le contexte. Une petite tâche (commit, push, une correction, une
   vérification en quelques commandes) reste dans la conversation principale : la
   consigne et la relecture du rapport coûteraient plus qu'elle.
+- **Avec le module « orchestration de sous-sessions »** (à l'essai) : une recette
+  lourde dans le navigateur part aussi en sous-agent, et sa trace se consulte
+  sans l'interrompre (`docs/orchestrer-des-sessions.md`, section 5). Sans ce
+  module, retirer ce paragraphe.
 - **Une lecture simple part sur Haiku, avec l'agent `lecteur`**
   (`.claude/agents/lecteur.md`, qui fixe `model: haiku` et `effort: low`). Une
   lecture est simple quand son rapport se vérifie sans la refaire : chemins,
