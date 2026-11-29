@@ -8,7 +8,8 @@ documentation d'Anthropic (skill `claude-api`, tableau des modèles du 03/11/202
 Ce document dit **quel modèle et quel effort** donner à chaque session et à chaque
 agent du dépôt, **quelles phrases** mettre dans leurs consignes, et **comment
 vérifier** ce choix par un second essai. Il complète `docs/guide-prompting.md`
-(« Niveaux d'effort », « Sous-agents »).
+(« Niveaux d'effort », « Sous-agents ») et, avec le module « orchestration de
+sous-sessions », `docs/orchestrer-des-sessions.md`.
 
 C'est une règle provisoire : elle repose sur un seul essai. La revoir après le
 second essai (section 8), ou à la sortie d'un nouveau modèle.
@@ -39,14 +40,15 @@ revoir à chaque nouveau modèle, sur la page des prix d'Anthropic.
 | Fable 5.2 | `claude-fable-5-2` | 8 $ / 40 $ | 0,20 $ | Élevé |
 | Opus 5.5 | `claude-opus-5-5` | 4 $ / 20 $ | 0,20 $ | Moyen |
 | Sonnet 5.5 | `claude-sonnet-5-5` | 2 $ / 10 $ | 0,10 $ | Élevé |
-| Haiku 5.5 | `claude-haiku-5-5` | 0,10 $ / 0,50 $ jusqu'à 100 000 jetons d'entrée ; 0,50 $ / 2,50 $ au-delà | non indiqué dans le skill | Moyen |
+| Haiku 5.5 | `claude-haiku-5-5` | 0,10 $ / 0,50 $ jusqu'à 100 000 jetons d'entrée ; 0,50 $ / 2,50 $ au-delà | 0,01 $ ; 0,05 $ au-delà | Moyen |
 
 Les quatre ont une fenêtre de contexte d'un million de jetons et écrivent au plus
 128 000 jetons par réponse. Ces prix sont ceux de l'API : ils donnent l'ordre de
 grandeur. Un forfait ne compte pas en dollars mais en pourcentage de quota, et sa
 façon de peser chaque modèle n'est pas publiée. Avec le module « conversations et
-jetons », `docs/consommation-ia/tarifs.csv` donne tous les tarifs datés, dont la
-lecture du cache de Haiku.
+jetons », `docs/consommation-ia/tarifs.csv` donne tous les tarifs datés. Pour
+Haiku, la lecture du cache vaut un dixième du prix d'entrée (guide de migration
+du skill).
 
 **L'effort** règle combien le modèle réfléchit avant d'agir : Faible (`low`), Moyen
 (`medium`), Élevé (`high`), Extra (`xhigh`), Max (`max`) ; grille d'usage dans
@@ -60,6 +62,10 @@ travail est long et consomme de quota. D'après la documentation d'Anthropic :
 - **Opus 5.5** : en Moyen, il dépasse déjà Opus 5 en Élevé sur le code et le
   travail d'analyse (tests d'Anthropic). Extra est à garder pour les chantiers
   longs.
+- **Le modèle par défaut** reste Opus 5.5 pour la plupart des travaux. La
+  documentation conseille de passer à Fable sur demande expresse, ou quand Opus,
+  même à un effort plus haut, ne suffit pas. Ce document fait de la conception
+  l'un de ces cas, d'après l'essai (section 3).
 
 **Les quotas du forfait** : une fenêtre de 5 heures, une limite hebdomadaire tous
 modèles, et une limite hebdomadaire propre à Fable (constaté le 28/11/2026). On
@@ -75,7 +81,7 @@ des sessions. Le module « pause avant la limite d'usage » (skill
 | **Conception** : spécification, architecture d'un chantier, consigne délicate | Fable 5.2 | Élevé | Dans l'essai, Fable a mieux suivi l'esprit de la consigne et conçu des outils plus faciles à faire évoluer. Une spécification est un travail court, donc peu coûteux en quota. Une session Fable courte écrit la spécification dans le dossier de notes ; l'orchestration la relit avec le membre et la fait valider point par point avant tout code. |
 | **Implémentation d'un chantier** | Opus 5.5 par défaut. Fable 5.2 si le chantier est surtout de la conception (nouvel outil, nouvelle architecture) et qu'il reste du quota Fable. | Opus : Élevé ; Extra pour un chantier long sur beaucoup de fichiers. Fable : Élevé. | Opus est plus rapide et plus prudent sur l'existant : à préférer quand des données ou des comportements existants ne doivent jamais bouger. Avec Fable, mettre dans la consigne les phrases de la section 4.1. |
 | **Relecture ou vérification croisée** | Toujours un autre modèle que celui qui a écrit le code. D'abord une relecture du code par Sonnet 5.5, puis des contrôles ciblés de l'orchestration Opus dans l'application réelle et le navigateur. Une relecture par Fable seulement pour un chantier critique écrit par Opus. | Sonnet : Élevé, pas Extra. La revue de sécurité reste en Extra (`docs/guide-prompting.md`, « Niveaux d'effort »). | Les défauts ne se voient que d'un regard extérieur (section 5). Une relecture lit beaucoup et écrit peu, et Sonnet coûte la moitié d'Opus. Les contrôles dans l'application demandent la rigueur d'Opus. |
-| **Tâches mécaniques et lectures** : recherche, inventaire, résumé de fichiers, relevés | Haiku 5.5 pour les lectures simples dont le résultat se vérifie (agent `lecteur`). Sonnet 5.5 quand il faut juger (par exemple, trier les avertissements d'un outil de contrôle), dans une session ouverte sur ce modèle (section 3.1). | Haiku : Faible ou Moyen. Sonnet : Moyen ou Élevé. | Haiku coûte 40 fois moins qu'Opus par jeton, mais la documentation le réserve aux travaux en volume dont le résultat se vérifie, pas aux longues boucles d'agent. |
+| **Tâches mécaniques et lectures** : recherche, inventaire, résumé de fichiers, relevés | Haiku 5.5 pour les lectures simples dont le résultat se vérifie (agent `lecteur`). Sonnet 5.5 quand il faut juger (par exemple, trier les avertissements d'un outil de contrôle), dans une session ouverte sur ce modèle (section 3.1). | Haiku : Faible, fixé par l'agent `lecteur`. Sonnet : Moyen ou Élevé. | Haiku coûte 40 fois moins qu'Opus par jeton d'entrée ou de sortie jusqu'à 100 000 jetons d'entrée, 8 fois moins au-delà ; en lecture du cache, 20 fois moins (4 fois au-delà). La documentation le destine aux travaux en volume et aux tâches de sous-agent ; en Faible, dans une longue consigne d'agent, il saute plus volontiers une recherche ou une vérification, ou s'arrête avant la fin. D'où des lectures courtes dont le résultat se vérifie. |
 | **Rédaction fidèle à une source** : textes repris ou résumés d'une source, correction de défauts d'extraction | Opus 5.5. Les sous-agents qui rédigent en volume restent sur le modèle de la session, relus par elle : aucun agent fourni ne fixe Sonnet (section 3.1). | Élevé | Le texte doit rester fidèle à sa source, et les ajouts se présenter comme tels. Opus 5.5 est documenté comme bien moins enclin que la génération précédente à avancer un chiffre ou une source que ses entrées ne portent pas, avec une prose claire. Le volume rendrait Fable trop coûteux, sans avantage attendu. |
 
 ### 3.1 Mise en pratique
@@ -99,7 +105,11 @@ des sessions. Le module « pause avant la limite d'usage » (skill
   passe par un agent du projet qui fixe ce modèle : `lecteur` et `lecteur-web`
   fixent Haiku (`docs/guide-prompting.md`, « Sous-agents », qui écarte le paramètre
   `model` à l'appel). Aucun agent fourni ne fixe Sonnet : une relecture sur Sonnet
-  se fait dans une session ouverte sur ce modèle.
+  se fait dans une session ouverte sur ce modèle. Un modèle par défaut des agents
+  existe aussi (variable `CLAUDE_CODE_SUBAGENT_MODEL`, documentation de Claude
+  Code, lue le 30/11/2026) ; il est écarté : il s'appliquerait à tous les agents
+  qui ne fixent pas leur modèle, relectures et revues de sécurité comprises, que
+  `docs/guide-prompting.md` garde sur le modèle de la session.
 - **L'effort d'un agent** ne se fixe que si le membre, `CLAUDE.md` ou un skill le
   demande expressément. C'est pourquoi `CLAUDE.md` renvoie à ce tableau (« Façon de
   travailler ») : sans cette ligne, Claude ne l'appliquerait pas de lui-même.
@@ -174,8 +184,10 @@ Anthropic.
   lettre : une règle vague le fait attendre un accord inutile.)
 - Ne pas écrire que la session est seule maître de la conception du code quand
   l'existant doit rester tel quel : d'après la documentation, Fable restructure
-  alors davantage, et change le comportement d'une fonction existante dans un essai
-  sur six à dix.
+  alors davantage et, hors correction de bogue, change le comportement d'une
+  fonctionnalité existante dans un essai sur six à dix, plus souvent à un effort
+  plus haut. En Élevé aussi, protéger l'existant par la première phrase de cette
+  section et relire le diff, pas seulement le compte rendu (section 4.3).
 
 ### 4.2 Pour une session Opus
 
@@ -223,7 +235,8 @@ la préparation et de la relecture de la PR (skills `preparer-la-pr` et
    contrôle du projet, comparaison des sorties, essai dans le navigateur. Dans
    l'essai, 9 cas qu'un contrôle nouveau de Fable laissait passer n'ont été
    confirmés que dans le navigateur. Une relecture du code seule ne l'aurait pas
-   montré.
+   montré : un relecteur sur Sonnet juge bien la structure, les tests et la
+   documentation, moins bien la fidélité au comportement réel.
 
 L'orchestration surveille aussi ce que font les autres sessions : pendant l'essai,
 elle a remarqué qu'un commit avait été fait directement sur `main` par une autre
@@ -236,11 +249,14 @@ session et envoyé sur GitHub. Avec le module « garde-fous de Claude Code », l
   d'environ deux heures en deux commits, a pris environ 30 % de la limite
   hebdomadaire Fable. Relevé le 29/11/2026 vers 0 h 30 : 66 % de la fenêtre de
   5 heures, 38 % de la limite hebdomadaire tous modèles, 30 % de la limite
-  hebdomadaire Fable. La part d'Opus n'a pas pu être isolée : d'autres sessions
-  tournaient sur le compte.
+  hebdomadaire Fable. Ces 30 % comprennent peut-être des agents lancés en interne
+  par la session Fable, qui prennent son modèle sans réglage : non vérifié. La
+  part d'Opus n'a pas pu être isolée : d'autres sessions tournaient sur le compte.
 - **Prix de l'API** : Fable coûte deux fois Opus par jeton écrit ou lu hors cache ;
   la relecture du contexte en cache coûte le même prix. Sonnet coûte la moitié
-  d'Opus, Haiku quarante fois moins.
+  d'Opus. Haiku coûte quarante fois moins jusqu'à 100 000 jetons d'entrée et huit
+  fois moins au-delà ; en lecture du cache, vingt fois moins, et quatre fois
+  au-delà.
 - **Pas encore connu** : si l'usage de Fable compte aussi dans la limite
   hebdomadaire tous modèles ; comment le forfait pèse chaque modèle ; ce que coûte
   Fable en Élevé plutôt qu'en Extra. Le second essai (section 8) mesure le premier
@@ -294,6 +310,8 @@ relecture du code à l'aveugle par Sonnet 5.5.
   Un essai fixe l'effort de chaque session et le relève.
 - L'orchestration qui a comparé tournait sur Opus. La relecture à l'aveugle
   (Sonnet) a préféré Fable : les deux regards ne vont pas dans le même sens.
+  Cette préférence reste un indice faible : Sonnet juge mieux ce qui se voit
+  (structure, tests, documentation) que la fidélité au comportement réel.
 - Les comportements cités d'après la documentation d'Anthropic viennent de ses
   propres tests, pas du dépôt de l'essai.
 
