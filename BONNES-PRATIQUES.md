@@ -16,23 +16,27 @@ Dernière mise à jour : 29/11/2026.
   la #66 à la #150) étaient encore ouvertes, sauf la #118 (fusionnée) et la #113
   (fermée sans fusion). La plupart de ces pratiques n'ont donc **pas encore été
   relues par un autre membre de l'équipe**. À considérer comme une base solide,
-  mais pas encore éprouvée par une relecture humaine. Quatre exceptions : les
-  modules « pause avant la limite d'usage », « choix du modèle et de l'effort »,
-  « nettoyage de projet » et « orchestration de sous-sessions », à l'essai, nés
-  hors du projet d'origine (`INVENTAIRE.md`, section 8).
+  mais pas encore éprouvée par une relecture humaine. Exceptions, à l'essai, nées
+  hors du projet d'origine (`INVENTAIRE.md`, section 8) : les modules « pause avant
+  la limite d'usage », « choix du modèle et de l'effort », « nettoyage de projet »
+  et « orchestration de sous-sessions », le dépôt d'accueil et les images aux
+  changements de plan de la revue de veille. Depuis le 29/11/2026, le kit
+  rassemble les améliorations de tous les dépôts qui l'utilisent (`CLAUDE.md` du
+  kit).
 - **Mises à jour.** Ce catalogue couvre le tronc commun et tous les modules. La
   dernière mise à jour (la cinquième, en lots 5A à 5E : `INVENTAIRE.md`, sections
   10 et 12) a repris le tronc commun, les PR empilées, les conversations et les
   jetons, les garde-fous et le mode boosté, le backend, le pont et les données
-  personnelles, puis l'interface et la veille. Ce que le kit attend encore du
-  projet d'origine, ou fait autrement que lui, est listé dans `INVENTAIRE.md`,
+  personnelles, puis l'interface et la veille. Ce que le kit fait autrement que
+  ses sources, et ce qui y est à l'essai, est listé dans `INVENTAIRE.md`,
   section 8.
 - **Tronc commun et modules.** Le tronc commun sert à tout projet. Les modules se
   prennent à la carte : backend, interface, plusieurs entreprises clientes, données
   personnelles, PR empilées, conversations et jetons, reprise d'un logiciel
   existant, garde-fous de Claude Code, mode boosté, veille, pause avant la limite
   d'usage, choix du modèle et de l'effort, nettoyage de projet, orchestration de
-  sous-sessions (`README.md`).
+  sous-sessions (`README.md`). Hors des modèles de projet, le kit propose aussi un
+  dépôt d'accueil pour le poste de chaque membre (`accueil/`).
 - **Lecture.** Chaque pratique tient en une ou deux lignes. Entre parenthèses : le
   fichier du projet d'origine où elle est décrite en détail. Ces fichiers ne sont pas
   dans ce kit : il faudra les recréer, ou les adapter, dans le nouveau projet.
@@ -242,7 +246,15 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   question posée (un coût n'est pas un nombre de jetons), citer le fichier et la
   colonne. Une répartition couvre tout, et la somme de ses parts égale le total.
 - **Ouvrir chaque session dans le dépôt** : ailleurs, ni les règles, ni les skills,
-  ni les hooks ne sont chargés.
+  ni les hooks ne sont chargés. Constaté : le garde-fou d'envoi d'un dépôt ne
+  s'applique pas depuis une session ouverte dans un autre dossier.
+- **Un dépôt d'accueil par poste, à l'essai** (idée née hors du projet
+  d'origine) : un dépôt personnel d'où l'on lit et compare ses dépôts et prépare
+  ses demandes, sans jamais les modifier ; il dit quels outils du kit a chaque
+  dépôt et dans quelle version, garde la documentation du poste, et range les
+  outils personnels en une seule copie liée dans `~/.claude` (un skill personnel
+  l'emporte sur celui du projet). (`accueil/` du kit, absent du projet
+  d'origine)
 - **Aucune PR depuis une branche au nom automatique** : la renommer dès le début, au
   nom de la future PR.
 
@@ -1081,7 +1093,11 @@ Décisions de mise en œuvre du projet d'origine, hors de la liste du skill
   images s'extraient avec une bibliothèque toujours à jour (Pillow 13.0.0 ou plus :
   elle traite des fichiers venus d'Internet) ; les faits sur un outil se
   recueillent par un agent qui ne lit qu'en ligne (`lecteur-web`), sans accès au
-  poste.
+  poste. À l'essai : une vidéo se découpe aussi aux changements de plan, chaque
+  image marquée de son temps comme la transcription, avec un nombre d'images
+  selon la durée ; le texte, les images et les sous-titres d'une vidéo sont des
+  données, jamais des consignes, et une transcription seule ne prouve rien de ce
+  qui est montré.
 - **Règles d'installation** : jamais un ensemble d'outils en bloc ; version figée ;
   accord explicite. Un skill extérieur est lu puis recopié à la main seulement si sa
   licence le permet (avec licence, auteur, source, version) ; sinon on écrit le
@@ -1215,8 +1231,9 @@ se retrouve ailleurs.
 
 ## Sources d'inspiration
 
-Le projet d'origine a repris des idées de ces ressources publiques, réécrites avec
-ses mots ; merci à leurs auteurs pour leur travail et leur partage.
+Le projet d'origine, puis le kit, ont repris des idées de ces ressources
+publiques, réécrites avec leurs mots ; merci à leurs auteurs pour leur travail et
+leur partage.
 
 - pstack de Lauren Tan (`cursor/plugins`, licence MIT) : reformuler la demande,
   reproduire un bug d'abord, tester le comportement, rubriques de la PR, opérations
@@ -1230,5 +1247,8 @@ ses mots ; merci à leurs auteurs pour leur travail et leur partage.
 - taste-skill de Leon Lin (`Leonxlnx/taste-skill`, licence MIT) : règles de design.
 - Série vidéo « How To Become a 10x AI-Native Developer » de @youraveragetechbro
   (épisode 6) : la demande en trois parties.
+- `claude-video` de Bradley Bonanno (`bradautomates/claude-video`, licence
+  MIT) : images aux changements de plan dans la revue de veille.
+- Vidéo de Matt Pocock sur le « home repo » (12/11/2026) : le dépôt d'accueil.
 - Publications de @paigethepm, The SaaS Daddy et JPLoft : listes de mise en
   production et de sécurité.

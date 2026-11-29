@@ -11,9 +11,10 @@ Dernière mise à jour : 29/11/2026.
 |---|---|
 | `BONNES-PRATIQUES.md` | Le catalogue : toutes les pratiques, une ou deux lignes chacune, par thème. À lire en premier. |
 | `modeles/` | Les fichiers prêts à copier à la racine du nouveau dépôt : règles pour Claude, procédures (skills), configuration, CI, documents. |
+| `accueil/` | Le modèle du dépôt d'accueil d'un poste, à l'essai : un dépôt personnel d'où l'on s'oriente entre ses dépôts, qui dit quels outils s'appliquent à chacun et garde la documentation du poste (section « Mettre en place un dépôt d'accueil »). |
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
-| `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, noms propres, inventaire, repères. |
+| `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, sources et noms propres, inventaire, repères. |
 | `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
@@ -32,6 +33,10 @@ une base solide, pas encore éprouvée. Quatre modules nés hors du projet d'ori
 sont entrés à l'essai, par décision humaine (`INVENTAIRE.md`, section 8) : « pause
 avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort »,
 « nettoyage de projet » et « orchestration de sous-sessions » le 29/11/2026.
+Depuis le 29/11/2026, le kit rassemble aussi les améliorations nées dans tous les
+dépôts qui l'utilisent, ou écrites directement dans le kit (`CLAUDE.md` du kit) :
+le modèle du dépôt d'accueil (`accueil/`) et, dans la revue de veille, les images
+aux changements de plan sont entrés ainsi, à l'essai.
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
@@ -52,7 +57,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Données personnelles | `docs/conformite.md`, rubrique « Sécurité et données personnelles » de `CLAUDE.md`, cases « avant le pilote » de `docs/listes-de-controle.md` (journaux, cache, droits des personnes), section « Journal d'audit : lectures et refus » de `docs/architecture.md` | à jour (lot 5D) ; `check_personal_data.py` est dans le module « conversations et jetons » |
 | Conversations et jetons | skill `archiver-les-conversations` (export à nom stable, nettoyage, recherche de données personnelles, comptage des jetons par branche et chaque semaine, pilote de fusion des archives `merge_archives.py` et son contrôle avant écriture, mesure des lectures `measure_reads.py`, tests), bloc du pilote de `.gitattributes`, `.claude/settings.json` (permissions), `.rgignore`, `docs/archives/conversations/`, `docs/consommation-ia/tarifs.csv` et `modele-audit.md`, `.github/workflows/ci-skills.yml` | à jour (lot 5B) ; exige le pilote de fusion réglé sur chaque poste, et GitHub et `gh` pour le coût par PR |
 | Reprise d'un logiciel existant | rubrique « Reprise d'un logiciel existant » de `CLAUDE.md` (inventaire, défauts datés), vérification ciblée du skill `preparer-une-modification`, phrase du module dans le mode d'emploi de `docs/points-a-valider.md`, exclusions `legacy/` (`.pre-commit-config.yaml`, `ruff.toml`, `.semgrepignore`) | à jour (lot 5D) |
-| Veille | skill `revue-des-ressources` ; outils de la transcription et des images dans le tableau de `docs/outils.md` (dont il suit la grille), risque de la bibliothèque d'images dans `docs/securite.md` | à jour (lot 5E) |
+| Veille | skill `revue-des-ressources` ; outils de la transcription et des images dans le tableau de `docs/outils.md` (dont il suit la grille), risque de la bibliothèque d'images dans `docs/securite.md` | à jour (lot 5E) ; images aux changements de plan et consignes de lecture des images à l'essai (29/11/2026) |
 | PR empilées | skill `completer-une-pr-empilee` (mise à jour par fusion) ; contrôle de la pile `stack_status.py` et liste des autres branches à récupérer `branch_copies.py`, rangés dans le dossier du skill `archiver-les-conversations` ; rubrique « PR empilées » de `docs/guide-git.md` ; réservation de la pile (section 7 du skill `preparer-une-modification`, section « Réservation de la pile » de `docs/outils.md`, étiquettes `en-preparation` et `pile-parallele` à créer sur GitHub) ; réglage GitHub « Automatically delete head branches » (`docs/guide-git.md`, « 8. Fusionner ») | à jour (lot 5B) ; exige le dossier du skill `archiver-les-conversations` |
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
@@ -220,6 +225,25 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    `frontend/package.json`, date `exclude-newer` de `backend/pyproject.toml`) :
    elles sont celles du projet d'origine au 17/11/2026. Les mettre à jour dans une
    PR `chore`, avec des versions publiées depuis au moins deux semaines.
+
+## Mettre en place un dépôt d'accueil (à l'essai)
+
+Un dépôt d'accueil est un dépôt personnel, un par poste, à côté des autres dépôts.
+On y ouvre Claude Code pour s'orienter entre ses dépôts, les lire et les comparer,
+préparer une demande et tenir la documentation du poste. Il dit, pour chaque
+dépôt, quels outils du kit il a et dans quelle version, et range les outils
+personnels (skills communs à tous ses dépôts) en une seule copie, liée dans
+`~/.claude`.
+
+Différence avec l'idée d'origine (sources de `accueil/README.md`) : on n'y modifie
+jamais un autre dépôt. Chaque modification se fait dans une session ouverte dans
+le dépôt concerné, la seule où ses règles, ses skills et ses hooks s'appliquent ;
+les dépôts d'équipe gardent leur copie des outils du kit.
+
+Mise en place : `accueil/README.md`, « Mise en place ». Le modèle a ses propres
+repères `<à adapter : …>` (12 lignes dans 6 fichiers : `git grep -c "<à adapter"
+-- accueil`). Entré le 29/11/2026, premier usage sur un poste le même jour
+(`INVENTAIRE.md`, section 8).
 
 ## Les repères à adapter
 

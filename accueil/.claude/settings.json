@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/<à adapter : nom>/<à adapter : dépôt géré>/**)"
+    ],
+    "deny": [
+      "Edit(//c/Users/<à adapter : nom>/<à adapter : dépôt géré>/**)"
+    ]
+  }
+}

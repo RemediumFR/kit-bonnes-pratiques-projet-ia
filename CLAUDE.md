@@ -1,7 +1,8 @@
 # CLAUDE.md — kit de bonnes pratiques
 
 Règles de Claude Code pour travailler dans ce dépôt, le kit lui-même. Ne pas
-confondre avec `modeles/CLAUDE.md`, le modèle à copier dans un nouveau projet.
+confondre avec `modeles/CLAUDE.md`, le modèle à copier dans un nouveau projet,
+ni avec `accueil/CLAUDE.md`, le modèle du dépôt d'accueil d'un poste.
 
 ## Façon de répondre et de travailler
 
@@ -17,18 +18,20 @@ confondre avec `modeles/CLAUDE.md`, le modèle à copier dans un nouveau projet.
 
 ## Règles propres au kit
 
-- Le kit ne contient aucun nom propre du projet d'origine (nom, prénoms,
-  logiciels repris, mots du métier) : recherche `git grep -n -i -E` avant chaque PR.
-- Le projet d'origine est une source en lecture seule.
-- Rien de neuf dans le kit avant le projet d'origine : le kit décrit le
-  fonctionnement réel de la source, seulement généralisé. Une amélioration repérée
-  en écrivant le kit (règle, étape, comportement d'un hook ou d'un script) s'écrit
-  dans `INVENTAIRE.md`, section 8 (« En attente du projet d'origine »), s'essaie
-  d'abord dans le projet d'origine, et ne s'importe ici qu'une fois testée.
-- `INVENTAIRE.md` dit d'où vient chaque partie et ce qui reste à faire : le mettre à
-  jour (section 10) dans chaque PR de mise à jour.
-- Après toute modification de `modeles/`, recompter les repères
-  (`git grep -c "<à adapter" -- modeles`) et reporter le chiffre dans `README.md`.
+- Le kit rassemble les améliorations nées dans les dépôts qui l'utilisent (le
+  projet d'origine et les autres) et celles écrites directement dans le kit ;
+  `INVENTAIRE.md` dit d'où vient chaque partie. Une amélioration qui n'a pas
+  encore fait ses preuves dans un projet reste « à l'essai » jusqu'à ce qu'un
+  membre décide de la garder, après ses premiers usages réels (`INVENTAIRE.md`,
+  section 8).
+- Les dépôts sources sont en lecture seule depuis le kit.
+- Le kit ne contient aucun nom propre d'un dépôt source (nom, prénoms, logiciels
+  repris, mots du métier) : recherche `git grep -n -i -E` avant chaque PR.
+- `INVENTAIRE.md` dit aussi ce qui reste à faire : le mettre à jour (section 10)
+  dans chaque PR de mise à jour.
+- Après toute modification de `modeles/` ou de `accueil/`, recompter les repères
+  (`git grep -c "<à adapter" -- modeles`, puis `-- accueil`) et reporter les
+  chiffres dans `README.md`.
 - Aucun secret : gitleaks avant chaque PR.
 - Commits et PR en français ; rien n'est envoyé ni ouvert sans accord explicite ;
   jamais de fusion par Claude.
