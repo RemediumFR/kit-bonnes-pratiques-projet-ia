@@ -76,7 +76,9 @@ marge de moitié (6 points → compter 9).
 
 Sans historique, toute étape lourde est risquée au-delà de 95 %. Les sessions et
 sous-agents qui tournent en parallèle puisent dans la même limite : ajouter ce
-qu'ils consomment pendant l'étape.
+qu'ils consomment pendant l'étape. Repère constaté dans un autre projet
+(28/11/2026) : six à sept sous-agents lancés en même temps ont pris 24 à 30 points
+de la limite de 5 heures en 25 à 40 minutes.
 
 ## 4. À 95 % ou plus : décider
 

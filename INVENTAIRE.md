@@ -391,7 +391,7 @@ d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 |---|---|
 | Module « choix du modèle et de l'effort » (`modeles/docs/choix-des-modeles.md`) : modèle et effort de chaque rôle, phrases de consigne par modèle, vérification croisée avant fusion, protocole d'un second essai | tiré d'un essai comparé de Fable 5.2 et d'Opus 5.5 mené le 28/11/2026 dans un autre projet, que le kit ne nomme pas ; là-bas, le document de méthode n'était pas encore fusionné. Un seul essai ; absent du projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après le second essai (`modeles/docs/questions-ouvertes.md`) |
 | Puce de `modeles/CLAUDE.md` qui fait appliquer le tableau des rôles : l'effort d'un sous-agent ne se fixe que sur demande expresse du membre, de `CLAUDE.md` ou d'un skill | ajoutée avec le module ; l'autre projet ne l'a pas encore écrite, son document dit seulement qu'il le faudrait |
-| Relecture sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet. Un agent de relecture sur Sonnet serait à créer d'abord dans un projet, si la relecture par Sonnet se confirme |
+| Relecture et rédaction en volume sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet pour la relecture ; depuis le 29/11/2026, il garde la rédaction en volume et les lectures des sous-agents sur le modèle de la session ou sur l'agent `lecteur` (section 10, « Corrections des modules « choix du modèle » et « pause avant la limite d'usage » »). Un agent sur Sonnet serait à créer d'abord dans un projet, si l'un de ces usages se confirme |
 
 Troisième ajout né hors du projet d'origine, entré à l'essai par décision humaine
 du 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le
@@ -1578,6 +1578,30 @@ minutes sur un disque plein ; le mode auto refuse une suppression par règle san
 liste montrée ; le disque virtuel de Docker ne rétrécit qu'après compactage ; le
 dossier `LocalCache` du Python du Microsoft Store n'est pas un cache. Résultats
 des vérifications dans la description de la PR.
+
+### Corrections des modules « choix du modèle » et « pause avant la limite d'usage » (29/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Les corrections
+viennent du même autre projet que ces deux modules : une analyse des consignes du
+kit sur les sessions, le prompting et l'effort, menée le 29/11/2026 à partir des
+constats de ce projet, et validée proposition par proposition par un membre.
+Écrit sur `maj/corrections-modeles-pause`, posée sur `main` (`2b7a1b9`). Décision
+humaine du 29/11/2026 : corriger d'abord ces deux modules dans une petite PR, puis
+proposer le module « orchestration de sous-sessions » dans une seconde. Repères :
+144 lignes dans 62 fichiers, inchangés.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/docs/choix-des-modeles.md` | section 3 : la rédaction en volume des sous-agents reste sur le modèle de la session ; section 3.1 : plafond d'effort d'une session lancée, et vraie consigne envoyée seulement après le bon réglage ; phrase 4.1 et étape 3 du second essai : lectures confiées à l'agent `lecteur` |
+| `modeles/.claude/skills/pause-avant-limite/SKILL.md` | section 3 : repère de coût de six à sept sous-agents lancés en même temps |
+| `INVENTAIRE.md` | section 8 (ligne « Sonnet » étendue à la rédaction en volume et aux lectures) et cette entrée |
+
+Contradiction corrigée : le document confiait à Sonnet des sous-agents de
+rédaction et de lecture, alors que sa section 3.1 dit qu'aucun agent fourni ne
+fixe ce modèle et que `docs/guide-prompting.md` écarte le paramètre `model` à
+l'appel. Le plafond d'effort est lu dans la description de l'outil de lancement
+des sessions, pas essayé : le texte le dit. Résultats des vérifications dans la
+description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

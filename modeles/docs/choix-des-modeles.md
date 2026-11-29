@@ -75,8 +75,8 @@ des sessions. Le module « pause avant la limite d'usage » (skill
 | **Conception** : spécification, architecture d'un chantier, consigne délicate | Fable 5.2 | Élevé | Dans l'essai, Fable a mieux suivi l'esprit de la consigne et conçu des outils plus faciles à faire évoluer. Une spécification est un travail court, donc peu coûteux en quota. Une session Fable courte écrit la spécification dans le dossier de notes ; l'orchestration la relit avec le membre et la fait valider point par point avant tout code. |
 | **Implémentation d'un chantier** | Opus 5.5 par défaut. Fable 5.2 si le chantier est surtout de la conception (nouvel outil, nouvelle architecture) et qu'il reste du quota Fable. | Opus : Élevé ; Extra pour un chantier long sur beaucoup de fichiers. Fable : Élevé. | Opus est plus rapide et plus prudent sur l'existant : à préférer quand des données ou des comportements existants ne doivent jamais bouger. Avec Fable, mettre dans la consigne les phrases de la section 4.1. |
 | **Relecture ou vérification croisée** | Toujours un autre modèle que celui qui a écrit le code. D'abord une relecture du code par Sonnet 5.5, puis des contrôles ciblés de l'orchestration Opus dans l'application réelle et le navigateur. Une relecture par Fable seulement pour un chantier critique écrit par Opus. | Sonnet : Élevé, pas Extra. La revue de sécurité reste en Extra (`docs/guide-prompting.md`, « Niveaux d'effort »). | Les défauts ne se voient que d'un regard extérieur (section 5). Une relecture lit beaucoup et écrit peu, et Sonnet coûte la moitié d'Opus. Les contrôles dans l'application demandent la rigueur d'Opus. |
-| **Tâches mécaniques et lectures** : recherche, inventaire, résumé de fichiers, relevés | Haiku 5.5 pour les lectures simples dont le résultat se vérifie (agent `lecteur`). Sonnet 5.5 quand il faut juger (par exemple, trier les avertissements d'un outil de contrôle). | Haiku : Faible ou Moyen. Sonnet : Moyen ou Élevé. | Haiku coûte 40 fois moins qu'Opus par jeton, mais la documentation le réserve aux travaux en volume dont le résultat se vérifie, pas aux longues boucles d'agent. |
-| **Rédaction fidèle à une source** : textes repris ou résumés d'une source, correction de défauts d'extraction | Opus 5.5. Sonnet 5.5 pour les sous-agents qui rédigent en volume, relus par Opus. | Élevé | Le texte doit rester fidèle à sa source, et les ajouts se présenter comme tels. Opus 5.5 est documenté comme bien moins enclin que la génération précédente à avancer un chiffre ou une source que ses entrées ne portent pas, avec une prose claire. Le volume rendrait Fable trop coûteux, sans avantage attendu. |
+| **Tâches mécaniques et lectures** : recherche, inventaire, résumé de fichiers, relevés | Haiku 5.5 pour les lectures simples dont le résultat se vérifie (agent `lecteur`). Sonnet 5.5 quand il faut juger (par exemple, trier les avertissements d'un outil de contrôle), dans une session ouverte sur ce modèle (section 3.1). | Haiku : Faible ou Moyen. Sonnet : Moyen ou Élevé. | Haiku coûte 40 fois moins qu'Opus par jeton, mais la documentation le réserve aux travaux en volume dont le résultat se vérifie, pas aux longues boucles d'agent. |
+| **Rédaction fidèle à une source** : textes repris ou résumés d'une source, correction de défauts d'extraction | Opus 5.5. Les sous-agents qui rédigent en volume restent sur le modèle de la session, relus par elle : aucun agent fourni ne fixe Sonnet (section 3.1). | Élevé | Le texte doit rester fidèle à sa source, et les ajouts se présenter comme tels. Opus 5.5 est documenté comme bien moins enclin que la génération précédente à avancer un chiffre ou une source que ses entrées ne portent pas, avec une prose claire. Le volume rendrait Fable trop coûteux, sans avantage attendu. |
 
 ### 3.1 Mise en pratique
 
@@ -86,7 +86,14 @@ des sessions. Le module « pause avant la limite d'usage » (skill
   sur Opus avec une consigne d'attente (« attends la consigne »), la passer sur
   Fable 5.2 en effort Élevé, puis lui envoyer la vraie consigne. Le membre peut
   aussi l'ouvrir lui-même. L'inverse, une session Fable qui lance une session Opus,
-  se fait directement.
+  se fait directement. Même plafond pour l'effort : une session ne lance pas une
+  session à un effort plus haut que le sien (description de l'outil de lancement,
+  lue le 29/11/2026 ; non essayé). Une orchestration en Élevé qui veut un chantier
+  en Extra le fait régler par le membre, ou passe elle-même en Extra avant de
+  lancer. Ne jamais envoyer la vraie consigne avant le bon réglage. Constaté le
+  29/11/2026 : une session lancée avec sa consigne complète, sur un modèle et un
+  effort plus bas que prévu, a tout exécuté une première fois avant d'être réglée ;
+  le travail a été refait.
 - **Les agents prennent le modèle de leur session.** Sans précision, un agent lancé
   par une session Fable tourne sur Fable. Un rôle confié à un modèle moins cher
   passe par un agent du projet qui fixe ce modèle : `lecteur` et `lecteur-web`
@@ -161,8 +168,7 @@ Anthropic.
 - « Ajoute des tests à la taille des fichiers de tests voisins : un test ciblé par
   comportement demandé. Les essais jetables ne restent pas dans le dépôt. » (Fable
   écrit volontiers plus de tests et de code que demandé.)
-- « Lance tes agents de lecture sur Sonnet ou Haiku (agent `lecteur`), pas sur
-  Fable. »
+- « Lance tes lectures avec l'agent `lecteur` (Haiku), pas sur Fable. »
 - « Sont approuvés sans redemander : … », avec la liste exacte des actions
   approuvées. (La documentation note que Fable applique les règles d'accord à la
   lettre : une règle vague le fait attendre un accord inutile.)
@@ -313,8 +319,8 @@ question est favorable (étape 9).
    cours de route. Si une question survient malgré tout, la même réponse écrite aux
    deux sessions.
 3. **Deux sessions seulement** : Opus 5.5 en Élevé et Fable 5.2 en Élevé, avec les
-   phrases de la section 4, effort relevé au début et à la fin. Les agents internes
-   de la session Fable tournent sur Sonnet ou Haiku.
+   phrases de la section 4, effort relevé au début et à la fin. Les lectures de la
+   session Fable passent par l'agent `lecteur` (Haiku), pas par Fable.
 4. **Mesure du quota.** Lancer d'abord la session Opus seule, sans autre session
    active, et relever la fenêtre de 5 heures et la limite tous modèles avant et
    après. Lancer ensuite la session Fable, et relever la limite Fable et la limite
