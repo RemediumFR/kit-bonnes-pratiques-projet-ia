@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 26/11/2026.
+Dernière mise à jour : 29/11/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -14,6 +14,7 @@ Dernière mise à jour : 26/11/2026.
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
 | `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, noms propres, inventaire, repères. |
+| `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
 d'origine au 17/11/2026 : tronc commun et catalogue (lot 1), backend et interface
@@ -24,8 +25,8 @@ commun et PR empilées) et 4B (garde-fous, mode boosté, conversations et jetons
 son lot 4C, jamais écrit, est absorbé par la mise à jour 5. Celle-ci reprend ce
 que le projet d'origine a appris jusqu'au 25/11/2026, en cinq lots (section 12) :
 les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
-(garde-fous et mode boosté) et 5D (backend, pont, données personnelles) sont
-faits ; le lot 5E (interface et veille) reste à écrire. La plupart de ces pratiques
+(garde-fous et mode boosté), 5D (backend, pont, données personnelles) et 5E
+(interface et veille) sont faits. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
 une base solide, pas encore éprouvée. Un module né hors du projet d'origine,
 « pause avant la limite d'usage », est entré à l'essai le 26/11/2026, par décision
@@ -42,7 +43,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
-| **Tronc commun** | `CLAUDE.md`, `README.md`, `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
+| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, une base de test par dossier, mêmes données Faker sur le poste et en CI, jeu de données fictif en squelette) ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (saisies sans erreur 500, verrous, réponses à choix, service extérieur, données de démonstration) et méthode de la revue de sécurité complète (`docs/securite.md`, `docs/listes-de-controle.md`) | à jour (lot 5D) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API avec pannes programmées et réponses retenues, aides communes et captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (client de l'API et session, chargement des écrans, pages et rangement, fenêtres, formulaires et actions) ; risques de l'interface dans `docs/securite.md` | à jour (lot 5E) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` ; règles du schéma exact (`docs/architecture.md`, « Schéma OpenAPI ») ; skill `lancer-la-demo` (démo sur le poste, en squelette) | à jour (lot 5D) ; seulement si les deux modules sont présents |
@@ -332,3 +333,16 @@ est dans `INVENTAIRE.md`, section 4.
 Les règles et procédures s'inspirent de ressources publiques, citées dans chaque
 skill concerné et dans `BONNES-PRATIQUES.md` (« Sources d'inspiration ») : garder ces
 mentions en adaptant les fichiers.
+
+## Licence et auteur
+
+Kit écrit par Theoz, publié par Remedium sous licence MIT (fichier `LICENSE`).
+Chacun peut le copier, le modifier et s'en servir, y compris dans un projet
+commercial. La seule condition : garder la mention de copyright et le texte de la
+licence dans toute copie du kit ou d'une partie substantielle de celui-ci.
+
+Certaines règles sont des traductions proches de ressources elles aussi publiées
+sous licence MIT. Leurs mentions de copyright, et celle du kit, sont dans
+`modeles/LICENCES-TIERCES.md`, copié avec les modèles : garder ce fichier dans le
+projet. Elles valent aussi pour `BONNES-PRATIQUES.md`, qui résume les mêmes
+passages.

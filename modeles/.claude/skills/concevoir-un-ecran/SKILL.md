@@ -218,8 +218,8 @@ Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et l
 
 - taste-skill de Leon Lin (dépôt `Leonxlnx/taste-skill`, licence MIT), évalué et
   non installé : règles de système, de couleur, de texte, de boutons, de
-  formulaires, d'accessibilité, de mouvement, de contenu et de polices, adaptées à
-  un logiciel (section 6).
+  formulaires, d'accessibilité, de mouvement et de contenu, adaptées à un
+  logiciel (section 6).
 - Règles pour l'accessibilité des contenus web (WCAG 2.2, W3C) : seuils de contraste
   du texte et des contrôles.
 - Emil Kowalski, dépôt `emilkowalski/skills` (licence MIT), skills

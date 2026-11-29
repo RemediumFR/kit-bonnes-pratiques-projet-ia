@@ -307,6 +307,5 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
 
 Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
 
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : rubriques de la description,
-  « sans objet » plutôt qu'une rubrique supprimée.
+- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : rubriques de la description.
 - everything-claude-code d'affaan-m (licence MIT) : vérifications finales avant la PR.

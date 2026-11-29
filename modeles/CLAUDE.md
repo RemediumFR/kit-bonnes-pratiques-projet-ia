@@ -200,6 +200,9 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Les choix faits (ce qui est laissé de côté, pourquoi du code neuf ou une
   dépendance) sont documentés dans la PR.
 
+Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
+`LICENCES-TIERCES.md`).
+
 ## Conventions de code
 
 - Identifiants (variables, fonctions, classes, tables) en anglais.
