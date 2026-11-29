@@ -383,6 +383,16 @@ Section 10, entrée « Licence et passage en public ».
 |---|---|
 | `LICENCES-TIERCES.md` (mentions de copyright des six sources MIT traduites de près), crédits de Ponytail dans `CLAUDE.md` et de pstack dans le modèle de PR, deux crédits sans correspondance retirés | faits dans le kit ; le projet d'origine, d'où viennent ces textes, n'a pas été comparé aux sources. À vérifier chez lui, et à y ajouter les mêmes mentions si ses fichiers portent les mêmes traductions |
 
+Deuxième ajout né hors du projet d'origine, entré à l'essai par décision humaine du
+29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le projet
+d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
+
+| Point | État au 29/11/2026 |
+|---|---|
+| Module « choix du modèle et de l'effort » (`modeles/docs/choix-des-modeles.md`) : modèle et effort de chaque rôle, phrases de consigne par modèle, vérification croisée avant fusion, protocole d'un second essai | tiré d'un essai comparé de Fable 5.2 et d'Opus 5.5 mené le 28/11/2026 dans un autre projet, que le kit ne nomme pas ; là-bas, le document de méthode n'était pas encore fusionné. Un seul essai ; absent du projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après le second essai (`modeles/docs/questions-ouvertes.md`) |
+| Puce de `modeles/CLAUDE.md` qui fait appliquer le tableau des rôles : l'effort d'un sous-agent ne se fixe que sur demande expresse du membre, de `CLAUDE.md` ou d'un skill | ajoutée avec le module ; l'autre projet ne l'a pas encore écrite, son document dit seulement qu'il le faudrait |
+| Relecture sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet. Un agent de relecture sur Sonnet serait à créer d'abord dans un projet, si la relecture par Sonnet se confirme |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1497,6 +1507,40 @@ une session à part, ne trouve aucun passage recopié mot pour mot, mais des
 traductions proches de chacune des six sources dans 10 fichiers (détail dans la
 description de la PR). D'où les mentions ci-dessus. Le projet d'origine porte
 sans doute les mêmes traductions, sans mention : à vérifier chez lui (section 8).
+
+### Module « choix du modèle et de l'effort », à l'essai (29/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Le module vient
+d'un autre projet : un document de méthode, sur une branche pas encore fusionnée
+là-bas, et le rapport de la session qui l'a préparé, tous deux du 29/11/2026.
+Écrit sur `maj/choix-des-modeles`, posée sur `main` (`0e1bdd5`). Décisions
+humaines du 29/11/2026 : intégrer le document au kit, à l'essai ; ne jamais nommer
+l'autre projet ; garder tous les chiffres relevés pendant l'essai, quota compris ;
+faire des plafonds du second essai des repères. Repères : 144 lignes dans
+62 fichiers (3 ajoutées, dans le nouveau document).
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/docs/choix-des-modeles.md` | nouveau : vocabulaire (modèles, prix et capacités au 03/11/2026, effort, quotas), modèle et effort de chaque rôle, mise en pratique, pourquoi pas l'orchestration sur Fable, phrases de consigne par modèle, vérification avant fusion, coûts, résumé de l'essai et ses limites, protocole du second essai (huit critères, plafonds en repères), sources |
+| `modeles/CLAUDE.md` | « Façon de travailler » : puce du module, qui vaut demande expresse de fixer l'effort des sous-agents |
+| `modeles/docs/guide-prompting.md` | « Sous-agents » : paragraphe du module |
+| `modeles/docs/index-des-documents.md` | ligne du document |
+| `modeles/docs/questions-ouvertes.md` | ligne « à l'essai » : ce que le second essai doit trancher |
+| `README.md` | statut, ligne du tableau des modules, retrait du module, repères |
+| `BONNES-PRATIQUES.md` | statut, liste des modules, pratique dans « Conversations, sous-agents et coût » |
+| `INVENTAIRE.md` | section 8 (exception à la règle, deux pistes) et cette entrée |
+
+Généralisé : noms du projet, du métier, des sessions et des branches retirés ;
+exemples propres au métier remplacés par leur forme générale (« un comportement
+existant », « un contrôle nouveau », « une règle de structure »). Mise en pratique
+alignée sur le kit : un modèle moins cher passe par un agent du projet qui le fixe
+(`lecteur`), pas par un paramètre à l'appel ; la revue de sécurité reste en Extra.
+L'effort des sessions de l'essai est gardé là où il conditionne un chiffre relevé
+(30 % de la limite Fable en Extra) ou une limite de l'essai. Prix, capacités et
+comportements des modèles revérifiés dans le skill `claude-api` (version groupée
+2.1.330 : tableau des modèles du 03/11/2026, guide de migration). La version
+d'origine reste archivée dans l'autre projet, par une session à part. Résultats
+des vérifications dans la description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

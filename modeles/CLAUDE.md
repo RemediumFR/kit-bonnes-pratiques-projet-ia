@@ -358,6 +358,11 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
     part à l'agent `lecteur`, sur Haiku, jamais une relecture ni une décision
     (`docs/guide-prompting.md`, « Sous-agents ») ; chaque sous-agent lancé est
     listé en fin de réponse, avec le dossier de sa trace.
+- Avec le module « choix du modèle et de l'effort » (à l'essai) : choisis le modèle
+  et l'effort de chaque session et de chaque sous-agent selon
+  `docs/choix-des-modeles.md`, section 3, et mets dans leur consigne les phrases de
+  sa section 4. Cette ligne vaut demande expresse de fixer l'effort des
+  sous-agents selon ce tableau.
 - Après une modification, lance le lint et les tests, et corrige avant de rendre la main.
 - Prouve ce que tu affirmes : la commande réellement lancée et un extrait du
   résultat. Distingue ce qui est vérifié, déduit ou supposé. Lance toi-même les

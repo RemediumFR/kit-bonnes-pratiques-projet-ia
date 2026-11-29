@@ -28,9 +28,10 @@ les lots 5A (tronc commun), 5B (PR empilées, conversations et jetons), 5C
 (garde-fous et mode boosté), 5D (backend, pont, données personnelles) et 5E
 (interface et veille) sont faits. La plupart de ces pratiques
 n'avaient pas encore été relues par un autre membre de l'équipe du projet d'origine :
-une base solide, pas encore éprouvée. Un module né hors du projet d'origine,
-« pause avant la limite d'usage », est entré à l'essai le 26/11/2026, par décision
-humaine (`INVENTAIRE.md`, section 8).
+une base solide, pas encore éprouvée. Deux modules nés hors du projet d'origine
+sont entrés à l'essai, par décision humaine (`INVENTAIRE.md`, section 8) : « pause
+avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort » le
+29/11/2026.
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
@@ -56,6 +57,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 | Pause avant la limite d'usage (à l'essai) | skill `pause-avant-limite` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 26/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lecture de l'usage, tâches planifiées) |
+| Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; sa puce de `CLAUDE.md` (« Façon de travailler »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle |
 
 **Dépendances entre ces modules.** Le mode boosté ne tient pas sans le hook de
 garde (`push_guard.py`), qui en vérifie le cadre ; ce hook, lui, sert seul : il
@@ -136,7 +138,11 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    `.claude/hooks/welcome.py` et `hook_support.py` ; sinon, retirer le bloc local
    de `.pre-commit-config.yaml`. Sans le module « pause avant la limite d'usage » :
    retirer le skill `pause-avant-limite` et ses lignes de `CLAUDE.md`
-   (« Procédures ») et de `docs/questions-ouvertes.md`.
+   (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module « choix du
+   modèle et de l'effort » : retirer `docs/choix-des-modeles.md` et ses lignes de
+   `CLAUDE.md` (« Façon de travailler »), de `docs/guide-prompting.md`
+   (« Sous-agents »), de `docs/index-des-documents.md` et de
+   `docs/questions-ouvertes.md`.
 
 3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
 
@@ -208,7 +214,7 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
 
 ## Les repères à adapter
 
-141 lignes à repère dans 61 fichiers de `modeles/`. Pour les compter :
+144 lignes à repère dans 62 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
@@ -277,6 +283,7 @@ git grep -c "<à adapter" -- modeles
 | `.claude/skills/avancer-en-express/SKILL.md` | 1 | Calculs sensibles du métier, dans la grille (module mode boosté). |
 | `.claude/skills/travailler-en-mode-booste/SKILL.md` | 3 | Fichiers générés et leurs commandes, outils du projet, fichier de la CI (module mode boosté). |
 | `docs/plans-boost/README.md` | 2 | Fichiers générés et outils du projet, dans le modèle de plan (module mode boosté). |
+| `docs/choix-des-modeles.md` | 3 | Plafonds du second essai, en part de la limite hebdomadaire de Fable : décision, arrêt, essai de l'orchestration (module choix du modèle et de l'effort). |
 
 `frontend/package.json` et `.claude/launch.json` sont en JSON, qui n'admet pas de
 commentaire : leur nom de projet (`projet-frontend`), leurs versions et leurs ports
