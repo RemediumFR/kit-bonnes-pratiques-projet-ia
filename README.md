@@ -15,6 +15,7 @@ Dernière mise à jour : 29/11/2026.
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
 | `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, sources et noms propres, inventaire, repères. |
+| `.claude/settings.json` | Garde-fous des sessions ouvertes dans le kit lui-même (pas à copier), à l'essai : contrôle du format de réponse en fin de tour, avec le hook des modèles, et règles qui freinent les fusions et les envois vers `main`, sans garantie. `.gitignore` écarte les réglages personnels (`.claude/settings.local.json`). |
 | `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
@@ -42,8 +43,9 @@ aux changements de plan sont entrés ainsi, à l'essai.
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
 Code dans un terminal ; des postes Windows avec Git Bash ; une équipe francophone ;
 une feuille de route par étapes. La page d'accueil retire une ligne dès que
-l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
-`INVENTAIRE.md`, section 8).
+l'auteur de la PR suivante l'a lue : pensé pour deux membres, limite gardée
+telle quelle jusqu'à ce qu'une équipe de trois utilise le kit (`INVENTAIRE.md`,
+section 8 ; `modeles/docs/bienvenue.md` et `modeles/docs/outils.md`).
 
 ## Ce que contient `modeles/`, bloc par bloc
 

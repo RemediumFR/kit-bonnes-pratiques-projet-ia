@@ -240,13 +240,15 @@ Avant le commit, sur les fichiers exportés :
     que le script prend pour un e-mail : l'ajouter de même, avec la source
     « pseudonyme public, validé par <prénom> le <date> » ;
   - faux positif connu : `\n@pytest.mark.parametrize` (code Python cité dans une
-    commande) lu comme un e-mail. Aucune donnée personnelle : rien à masquer,
-    liste inchangée, le signaler dans la PR ; le script n'est pas corrigé
-    (décision du projet d'origine) ;
+    commande), lu comme l'e-mail `n@pytest.mark.parametrize`. Il est déjà dans
+    `valeurs-ignorees.txt`, livré avec le skill ; le script n'est pas corrigé
+    (décision du projet d'origine). Un autre faux positif du même genre (code
+    cité, aucune donnée personnelle) s'y ajoute de même, avec sa source ;
   - réelle : l'ajouter à sa liste de mots à masquer, puis relancer l'export.
   Une valeur ne va dans `valeurs-ignorees.txt` que si elle vient des données de
-  test du dépôt, ou si un membre l'a confirmée fictive ou publique : un nom réel
-  identique à une valeur de la liste ne serait plus signalé ;
+  test du dépôt, si c'est un faux positif connu (code cité), ou si un membre l'a
+  confirmée fictive ou publique : un nom réel identique à une valeur de la liste
+  ne serait plus signalé ;
 - taille : aucun fichier au-dessus de 500 Ko.
 
 Commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
@@ -263,7 +265,7 @@ correction se fait dans le document, jamais dans l'archive.
 
 ## 5. Compter les jetons (tous les membres)
 
-À l'ouverture de chaque PR (section 1), pour tous les membres : les jetons Claude
+À chaque publication d'une PR (section 1), pour tous les membres : les jetons Claude
 Code utilisés pour ce dépôt sur le poste sont comptés et enregistrés dans
 `docs/consommation-ia/<prénom>.csv`. Décision et raisons : `docs/outils.md`,
 « Comptage des jetons Claude Code ».
@@ -347,8 +349,8 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   `uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/measure_reads.py --since <AAAA-MM-JJ>`
   (`--report lectures`, `contexte` ou `skills` pour un seul rapport).
 - Branches empilées : la fusion d'un comptage se fait seule (pilote de fusion,
-  section 2). Si un conflit apparaît malgré tout (pilote non réglé), relancer le
-  comptage plutôt que de le résoudre à la main.
+  section 2). Si un conflit apparaît malgré tout, suivre la section 2 (pilote non
+  réglé, ou pilote réglé qui échoue), jamais de résolution à la main.
 - Prérequis : réglage `cleanupPeriodDays` dans `~/.claude/settings.json`, pour que
   les conversations restent sur le poste (`docs/outils.md`).
 - Trois fichiers, un par sujet : `count_tokens.py` compte et écrit,

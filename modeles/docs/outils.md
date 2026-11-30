@@ -84,7 +84,7 @@ l'origine d'une décision.
   `~/.claude/settings.json` (jamais dans le dépôt).
 - **Dans le dépôt** : une version lisible (messages, réponses, commandes résumées,
   sans résultats ni contenu de fichiers) dans `docs/archives/conversations/`, pour
-  les membres qui l'ont choisi, à l'ouverture de chaque PR. Le travail de chaque
+  les membres qui l'ont choisi, à chaque publication d'une PR. Le travail de chaque
   sous-agent y a son propre fichier, relié à sa conversation, pour pouvoir
   l'auditer. Procédure et scripts : skill `archiver-les-conversations`.
 - **Lecture** : archive non normative. Claude ne la lit qu'à la demande d'un membre :
@@ -197,7 +197,7 @@ Même module.
   pas les jetons utilisés par chaque membre ; vérifier ce que montrent les tableaux
   de claude.ai et ce que permet l'offre de l'équipe>. L'envoi automatique par
   OpenTelemetry demande un serveur de supervision joignable par tous les postes.
-- **Décision** : chaque membre compte, à l'ouverture de chaque PR et au moins une
+- **Décision** : chaque membre compte, à chaque publication d'une PR et au moins une
   fois par semaine, les jetons
   utilisés pour ce dépôt sur son poste, à partir des conversations enregistrées
   (skill `archiver-les-conversations`, section 5). Le résultat va dans
@@ -516,7 +516,12 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
   dépôt sur une branche qui contenait `conversation_guard.py`. Le hook a pourtant
   tourné : son fichier d'état pour cette session existait, avec la branche de la
   copie. Les hooks venaient donc du dossier principal. Un autre cas, le même jour,
-  a fait tourner le hook de la copie : la règle exacte reste inconnue. Conséquence
+  a fait tourner le hook de la copie ; ce second constat n'a pas été rattaché à
+  un cas précis. La règle est depuis établie (« Dossier du projet au
+  démarrage », ci-dessous) : une session dont l'application crée la copie prend
+  ses hooks dans son dossier de départ, en général le dossier principal ; une
+  session ouverte directement sur le dossier d'une copie prend ceux de la
+  copie. Conséquence
   pour ce hook : il protège une copie de travail dès que le dossier principal est
   sur une branche qui le contient. Il vérifie bien la copie : il lit le dossier de
   la session (`cwd`), pas le sien.
@@ -654,7 +659,8 @@ il a besoin (bibliothèque standard), ou retirer son bloc de
 - **Limites connues** :
   - pensé pour deux membres : une ligne est retirée dès que l'auteur de la PR
     suivante l'a lue, même si un troisième membre ne l'a pas encore lue :
-    limite connue, à trancher par l'équipe si elle dépasse deux membres ;
+    limite connue, à trancher par l'équipe si elle dépasse deux membres (piste :
+    ne retirer une ligne qu'une fois lue par tous les autres membres) ;
   - aucun résumé quand aucune PR n'est ouverte : le hook lit
     `docs/bienvenue.md` sur la branche du haut de la pile, qu'il trouve sur la
     ligne « Haut de la pile : PR #N (branche) » du contrôle ; une équipe qui
@@ -924,13 +930,13 @@ de la pile).
     Code qui laisse un classifieur approuver les commandes décide seul, sans plan ;
   - étapes concernées : outil de travail uniquement, rien dans l'application livrée.
 - **Conséquences** :
-  - **où le hook est lu** : pas établi pour les sessions de l'application de
-    bureau ouvertes dans une copie de travail (worktree) : dans le projet
-    d'origine, une conversation l'a vu muet, une autre a fait tourner le hook de
-    sa copie alors que le dossier principal était sur une branche sans ce hook
-    (voir aussi « Vérification de la version au démarrage », « Où le hook est
-    lu »). En attendant d'en savoir plus : garder le dossier principal sur `main`
-    à jour après la fusion, et vérifier au début d'une chaîne que la validation
+  - **où le hook est lu** : une session dont l'application crée la copie de
+    travail prend ses hooks dans son dossier de départ, en général le dossier
+    principal ; une session ouverte directement sur le dossier d'une copie prend
+    ceux de la copie (« Dossier du projet au démarrage »). Dans le projet
+    d'origine, avant que la règle soit établie, une conversation l'a vu muet, une
+    autre a fait tourner le hook de sa copie. D'où : garder le dossier principal
+    sur `main` à jour après la fusion, et vérifier au début d'une chaîne que la validation
     affiche bien « Mode boosté activé ». Sans ce message, le mode boosté n'est pas
     actif, et `main` n'est peut-être pas protégée des envois de Claude. Le script
     lit la copie de travail par le champ `cwd` de son entrée (plan, branche

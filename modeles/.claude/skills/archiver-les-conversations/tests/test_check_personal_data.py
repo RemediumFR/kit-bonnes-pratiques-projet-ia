@@ -125,10 +125,24 @@ def test_missing_list_is_an_error(tmp_path: Path) -> None:
 
 def test_the_project_list_has_a_source_for_every_value() -> None:
     # Règle du skill : chaque valeur dit d'où elle vient (données de test du
-    # dépôt, ou validation datée par un membre), pour qu'une valeur réelle ne
-    # s'y glisse pas sans trace. La liste peut être vide : le kit ne livre que
-    # son en-tête.
+    # dépôt, faux positif connu, ou validation datée par un membre), pour
+    # qu'une valeur réelle ne s'y glisse pas sans trace. Le kit ne livre que son en-tête et un faux
+    # positif connu.
     lines = cpd.DEFAULT_KNOWN.read_text(encoding="utf-8").splitlines()
     assert lines, "en-tête de valeurs-ignorees.txt absent"
     values = [line for line in lines if line.strip() and not line.startswith("#")]
     assert all("#" in line and line.split("#", 1)[1].strip() for line in values)
+
+
+def test_the_project_list_ignores_the_known_parametrize_false_positive(
+    tmp_path: Path,
+) -> None:
+    # Code Python cité dans une commande : « \n@pytest.mark.parametrize » se lit
+    # comme un e-mail. Faux positif connu, livré dans la liste du skill.
+    archive = write(
+        tmp_path / "archive.md",
+        'Commande : printf "def f():\\n@pytest.mark.parametrize"\n',
+    )
+
+    assert cpd.findings(archive, cpd.load_known(cpd.DEFAULT_KNOWN)) == []
+    assert cpd.findings(archive, set()) == [(1, "e-mail", "n@pytest.mark.parametrize")]
