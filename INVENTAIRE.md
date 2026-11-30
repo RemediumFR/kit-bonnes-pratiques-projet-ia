@@ -1760,7 +1760,24 @@ quatre remarques à corriger avant fusion, quatre de préférence, six
 suggestions, toutes vérifiées puis corrigées (D27). Résultats des
 vérifications dans la description de la PR.
 
-### Suites de la revue du 29/11/2026 : écarts de la section 8 et garde-fous du kit (29/11/2026)
+### Corrections du module « choix du modèle et de l'effort » (30/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Une comparaison
+du 29/11/2026, en lecture seule, entre le module et son document source, avec le
+rapport détaillé de l'essai (autre projet, que le kit ne nomme pas), a relevé
+deux erreurs de faits sur Haiku et des leçons manquantes. Chaque point a été
+vérifié dans la source, dans `modeles/docs/consommation-ia/tarifs.csv` et dans le
+skill `claude-api` (version groupée 2.1.330), puis validé par un membre le
+30/11/2026. Écrit sur `docs/corrections-choix-des-modeles`, posée sur `main`
+(`2f5b085`). Le rapport détaillé n'entre pas dans le kit : seules ses leçons
+générales, réécrites. Repères : 147 lignes dans 64 fichiers, inchangés.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/docs/choix-des-modeles.md` | erreurs corrigées : Haiku coûte 40 fois moins qu'Opus jusqu'à 100 000 jetons d'entrée, 8 fois au-delà, et 20 fois moins en lecture du cache (4 fois au-delà), sections 3 et 6 ; lecture du cache de Haiku (0,01 $, 0,05 $ au-delà), section 2, là où la source la disait non indiquée. Leçons ajoutées : Opus 5.5 reste le modèle par défaut (section 2) ; fin de la phrase sur Fable qui change une fonctionnalité existante, plus souvent à un effort plus haut (section 4.1) ; relecteur sur Sonnet moins sûr sur la fidélité au comportement réel (sections 5 et 7) ; réserve sur les 30 % du quota Fable (section 6) ; renvoi vers `docs/orchestrer-des-sessions.md` (introduction). Décisions du membre : le modèle par défaut des agents (`CLAUDE_CODE_SUBAGENT_MODEL`), seconde option de la source, est cité et écarté, car il s'appliquerait aussi aux relectures (section 3.1) ; Haiku en Faible, fixé par l'agent `lecteur`, au lieu de « Faible ou Moyen » ; « pas aux longues boucles d'agent », absent du skill, remplacé par ce qu'il dit (tâches de sous-agent ; en Faible, recherche ou vérification sautée dans une longue consigne d'agent) |
+| `INVENTAIRE.md` | cette entrée |
+
+### Suites de la revue du 29/11/2026 : écarts de la section 8 et garde-fous du kit (29 et 30/11/2026)
 
 Hors des mises à jour : décisions D7 et D13 de la revue de ressources du même
 jour, et nom court d'un dossier de poste dans un commentaire. Aucun état du
