@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 29/11/2026.
+Dernière mise à jour : 30/11/2026.
 
 ## À savoir avant de lire
 
@@ -410,8 +410,11 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
 - **Le tableau « Équipe » du dépôt** ne contient que les rôles, les apports et à qui
   s'adresser. Le niveau et les préférences de chacun restent dans la mémoire locale
   de Claude.
-- **Créditer ses sources** : chaque skill ou document inspiré d'une ressource
-  publique la cite (« Idées réécrites avec nos mots ; merci à leurs auteurs »).
+- **Créditer ses sources** : les auteurs des idées reprises de ressources
+  publiques sont remerciés dans un seul fichier, `REMERCIEMENTS.md`, une entrée
+  par source (auteur, dépôt, licence, idées, fichiers où elles servent), à
+  l'essai ; les mentions de copyright des sources MIT traduites de près restent
+  dans `LICENCES-TIERCES.md`.
 
 ## 3. Git et pull requests
 
@@ -1087,8 +1090,9 @@ Décisions de mise en œuvre du projet d'origine, hors de la liste du skill
   un point à la fois avec le membre, qui décide ; les outils sont évalués avec la
   grille sans rien installer, par des sous-agents qui étiquettent chaque fait
   (vérifié, déduit, non trouvé) ; chaque décision va à une seule place, avec son
-  crédit. Le nom d'un outil cité dans une vidéo est souvent approximatif : vérifier
-  son identité exacte avant de l'évaluer. Une vidéo se transcrit sur le poste, hors
+  crédit dans `REMERCIEMENTS.md`. Le nom d'un outil cité dans une vidéo est
+  souvent approximatif : vérifier son identité exacte avant de l'évaluer. Une
+  vidéo se transcrit sur le poste, hors
   ligne (modèle déjà en cache, variables `HF_HUB_*` qui coupent tout appel) ; les
   images s'extraient avec une bibliothèque toujours à jour (Pillow 13.0.0 ou plus :
   elle traite des fichiers venus d'Internet) ; les faits sur un outil se
@@ -1229,26 +1233,9 @@ se retrouve ailleurs.
   modèles prêts à copier sont dans `modeles/`, leur mode d'emploi dans
   `README.md`, qui liste aussi les fichiers de code à créer.
 
-## Sources d'inspiration
+## Remerciements
 
-Le projet d'origine, puis le kit, ont repris des idées de ces ressources
-publiques, réécrites avec leurs mots ; merci à leurs auteurs pour leur travail et
-leur partage.
-
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : reformuler la demande,
-  reproduire un bug d'abord, tester le comportement, rubriques de la PR, opérations
-  relançables.
-- everything-claude-code d'affaan-m (licence MIT) : test qui échoue avant la
-  correction, cas limites, listes Django et PostgreSQL, vérifications finales,
-  relecture sans remarque valable.
-- Ponytail (`DietrichGebert/ponytail`, licence MIT) : échelle « moins de code », ce
-  qu'on ne retire jamais, un cas concret par remarque, trois niveaux de gravité.
-- thermo-nuclear-code-quality-review (Cursor, licence MIT) : relecture structurelle.
-- taste-skill de Leon Lin (`Leonxlnx/taste-skill`, licence MIT) : règles de design.
-- Série vidéo « How To Become a 10x AI-Native Developer » de @youraveragetechbro
-  (épisode 6) : la demande en trois parties.
-- `claude-video` de Bradley Bonanno (`bradautomates/claude-video`, licence
-  MIT) : images aux changements de plan dans la revue de veille.
-- Vidéo de Matt Pocock sur le « home repo » (12/11/2026) : le dépôt d'accueil.
-- Publications de @paigethepm, The SaaS Daddy et JPLoft : listes de mise en
-  production et de sécurité.
+Le projet d'origine, puis le kit, ont repris des idées de ressources publiques,
+réécrites avec leurs mots. Leurs auteurs sont remerciés dans
+`modeles/REMERCIEMENTS.md`, une entrée par source ; les mentions de copyright des
+sources sous licence MIT sont dans `modeles/LICENCES-TIERCES.md`.
