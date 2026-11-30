@@ -421,5 +421,6 @@ se propager une fois le plan validé.
 Un skill n'est ajouté à ce tableau que lorsqu'il existe. Si un skill ou ce fichier
 change, vérifier que l'autre reste cohérent.
 
-Plusieurs règles et procédures s'inspirent de ressources publiques : chaque skill et
-document concerné cite ses sources, et `docs/outils.md` recense les outils évalués.
+Plusieurs règles et procédures s'inspirent de ressources publiques : leurs auteurs
+sont remerciés dans `REMERCIEMENTS.md`, une entrée par source, et `docs/outils.md`
+recense les outils évalués.

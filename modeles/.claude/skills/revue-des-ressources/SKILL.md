@@ -37,8 +37,8 @@ court.
   planches-contact, avec PyAV et Pillow (déjà installés avec faster-whisper ;
   Pillow 13.0.0 ou plus, `docs/securite.md`), dans le dossier temporaire de
   Claude. Le navigateur intégré de l'application de bureau n'agit pas sur un
-  fichier local. À l'essai depuis le 29/11/2026 (`claude-video`, « Sources
-  d'inspiration ») :
+  fichier local. À l'essai depuis le 29/11/2026 (idées de `claude-video`,
+  `REMERCIEMENTS.md`) :
   - deux séries d'images : une toutes les 3 ou 4 secondes, et une à chaque
     changement de plan (écart net entre deux images qui se suivent), qui
     rattrape ce que la grille manque : un défilement, une diapositive affichée
@@ -148,11 +148,14 @@ dans la règle.
 
 ## 6. Créditer
 
-- Chaque skill ou document qui reprend une idée a une section « Sources
-  d'inspiration » : auteur, dépôt, licence, après la phrase « Idées réécrites avec
-  nos mots ; merci à leurs auteurs pour leur travail et leur partage. » Pas de
-  crédit pour un outil (son tableau dans `docs/outils.md` suffit) ni pour une
-  connaissance générique.
+- Chaque idée reprise est créditée dans `REMERCIEMENTS.md`, à la racine du dépôt
+  (à l'essai depuis le 30/11/2026) : une entrée par source (auteur, dépôt ou
+  support, licence, idées reprises avec nos mots, fichiers où elles servent), ou
+  les idées et les fichiers ajoutés à l'entrée de la source si elle existe déjà.
+  Les skills et les documents n'ont pas de rubrique de sources. Une traduction
+  proche d'une source sous licence MIT ajoute aussi sa mention de copyright dans
+  `LICENCES-TIERCES.md`. Pas de crédit pour un outil (son tableau dans
+  `docs/outils.md` suffit) ni pour une connaissance générique.
 - Captures archivées dans `docs/archives/captures-<sujet>/`. Avant : Claude signale
   chaque information privée vue pendant la revue, recadrée avant l'archivage. Chaque
   fichier sous 500 Ko (hook `check-added-large-files`).
@@ -161,8 +164,8 @@ dans la règle.
   des archives n'est pas interdit automatiquement (`docs/outils.md`, « Conversations
   avec Claude Code »). Lecture seulement, jamais de blocage d'écriture (pièges).
 - Claude peut déposer des fichiers dans ce dossier, pas les lire : les crédits vont
-  dans les documents (leur « Sources d'inspiration » cite le dossier), jamais dans
-  un index placé dans les archives.
+  dans `REMERCIEMENTS.md` (l'entrée de la source cite le dossier), jamais dans un
+  index placé dans les archives.
 
 ## 7. Appliquer
 

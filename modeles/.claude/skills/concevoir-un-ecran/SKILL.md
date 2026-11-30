@@ -107,7 +107,7 @@ texte, arrondis, ombres.>
 
 ## 6. Règles inspirées de taste-skill
 
-Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
+Réécrites et adaptées à un logiciel ; sources dans `REMERCIEMENTS.md`.
 
 - **Système** : un seul jeu de jetons, le nôtre ; une échelle d'espacements fixe
   (4, 8, 12, 16, 24, 32, 48, 64…) ; une forme de bouton ; un style de carte ; au
