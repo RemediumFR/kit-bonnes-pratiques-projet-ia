@@ -516,10 +516,12 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
   dépôt sur une branche qui contenait `conversation_guard.py`. Le hook a pourtant
   tourné : son fichier d'état pour cette session existait, avec la branche de la
   copie. Les hooks venaient donc du dossier principal. Un autre cas, le même jour,
-  a fait tourner le hook de la copie. La règle est depuis établie (« Dossier du
-  projet au démarrage », ci-dessous) : une session dont l'application crée la
-  copie prend ses hooks dans le dossier principal ; une session ouverte
-  directement sur le dossier d'une copie prend ceux de la copie. Conséquence
+  a fait tourner le hook de la copie ; ce second constat n'a pas été rattaché à
+  un cas précis. La règle est depuis établie (« Dossier du projet au
+  démarrage », ci-dessous) : une session dont l'application crée la copie prend
+  ses hooks dans son dossier de départ, en général le dossier principal ; une
+  session ouverte directement sur le dossier d'une copie prend ceux de la
+  copie. Conséquence
   pour ce hook : il protège une copie de travail dès que le dossier principal est
   sur une branche qui le contient. Il vérifie bien la copie : il lit le dossier de
   la session (`cwd`), pas le sien.
@@ -928,13 +930,13 @@ de la pile).
     Code qui laisse un classifieur approuver les commandes décide seul, sans plan ;
   - étapes concernées : outil de travail uniquement, rien dans l'application livrée.
 - **Conséquences** :
-  - **où le hook est lu** : pas établi pour les sessions de l'application de
-    bureau ouvertes dans une copie de travail (worktree) : dans le projet
-    d'origine, une conversation l'a vu muet, une autre a fait tourner le hook de
-    sa copie alors que le dossier principal était sur une branche sans ce hook
-    (voir aussi « Vérification de la version au démarrage », « Où le hook est
-    lu »). En attendant d'en savoir plus : garder le dossier principal sur `main`
-    à jour après la fusion, et vérifier au début d'une chaîne que la validation
+  - **où le hook est lu** : une session dont l'application crée la copie de
+    travail prend ses hooks dans son dossier de départ, en général le dossier
+    principal ; une session ouverte directement sur le dossier d'une copie prend
+    ceux de la copie (« Dossier du projet au démarrage »). Dans le projet
+    d'origine, avant que la règle soit établie, une conversation l'a vu muet, une
+    autre a fait tourner le hook de sa copie. D'où : garder le dossier principal
+    sur `main` à jour après la fusion, et vérifier au début d'une chaîne que la validation
     affiche bien « Mode boosté activé ». Sans ce message, le mode boosté n'est pas
     actif, et `main` n'est peut-être pas protégée des envois de Claude. Le script
     lit la copie de travail par le champ `cwd` de son entrée (plan, branche

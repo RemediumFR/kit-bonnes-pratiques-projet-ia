@@ -241,14 +241,14 @@ Avant le commit, sur les fichiers exportés :
     « pseudonyme public, validé par <prénom> le <date> » ;
   - faux positif connu : `\n@pytest.mark.parametrize` (code Python cité dans une
     commande), lu comme l'e-mail `n@pytest.mark.parametrize`. Il est déjà dans
-    `valeurs-ignorees.txt`, livré avec la liste ; le script n'est pas corrigé
+    `valeurs-ignorees.txt`, livré avec le skill ; le script n'est pas corrigé
     (décision du projet d'origine). Un autre faux positif du même genre (code
     cité, aucune donnée personnelle) s'y ajoute de même, avec sa source ;
   - réelle : l'ajouter à sa liste de mots à masquer, puis relancer l'export.
   Une valeur ne va dans `valeurs-ignorees.txt` que si elle vient des données de
   test du dépôt, si c'est un faux positif connu (code cité), ou si un membre l'a
-  confirmée fictive ou publique : un nom réel
-  identique à une valeur de la liste ne serait plus signalé ;
+  confirmée fictive ou publique : un nom réel identique à une valeur de la liste
+  ne serait plus signalé ;
 - taille : aucun fichier au-dessus de 500 Ko.
 
 Commit à part : `docs: archive les conversations de <Prénom> jusqu'au <date>`.
@@ -350,8 +350,7 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   (`--report lectures`, `contexte` ou `skills` pour un seul rapport).
 - Branches empilées : la fusion d'un comptage se fait seule (pilote de fusion,
   section 2). Si un conflit apparaît malgré tout, suivre la section 2 (pilote non
-  réglé : `git merge --abort`, le régler, relancer la fusion), jamais de
-  résolution à la main.
+  réglé, ou pilote réglé qui échoue), jamais de résolution à la main.
 - Prérequis : réglage `cleanupPeriodDays` dans `~/.claude/settings.json`, pour que
   les conversations restent sur le poste (`docs/outils.md`).
 - Trois fichiers, un par sujet : `count_tokens.py` compte et écrit,

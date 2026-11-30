@@ -125,8 +125,8 @@ dans les scénarios de vérification de la PR.
   sur une branche à mettre à jour elle fait un conflit. Ces changements n'arrivent dans
   `main` qu'à la fusion, donc au bon moment.
 - Conversations et jetons Claude Code (module « conversations et jetons ») : rien à
-  faire ici. Ils sont archivés et comptés à chaque publication de la PR, sous le même
-  accord (section 6). Vérifier seulement que le membre a dit s'il archive ses
+  faire ici. Ils sont archivés et comptés à la publication de la PR, sous le
+  même accord (section 6). Vérifier seulement que le membre a dit s'il archive ses
   conversations (mémoire de Claude ; sinon lui demander).
 
 ## 5. Description
@@ -198,9 +198,9 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    `gh pr edit <n> --remove-label en-preparation --title "<titre sans [WIP]>" --body-file <fichier>`.
    Cette commande remplace la description de la réservation : la description
    complète reprend ses cases « À faire après l'ouverture », cochées une fois
-   l'étape faite, ou en « Reporté — » (étape 3, ci-dessous). Ne rien pousser et n'ouvrir aucune PR sans
-   accord explicite. Ne jamais fusionner, ni
-   activer la fusion automatique. Rappeler à l'humain de choisir « Squash and
+   l'étape faite, ou en « Reporté — » (étape 3, ci-dessous). Ne rien pousser et
+   n'ouvrir aucune PR sans accord explicite. Ne jamais fusionner, ni activer la
+   fusion automatique. Rappeler à l'humain de choisir « Squash and
    merge » au moment de fusionner (GitHub propose « Create a merge commit » par
    défaut).
 3. **Un seul accord couvre toute la suite**, dans cet ordre, pour éviter un second

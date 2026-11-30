@@ -264,10 +264,10 @@ viennent en tête du bilan (section 7).
   déjà « prête à relire » se signale de même ;
 - conflit en intégrant la PR précédente (section 4, étape 4) : Claude le résout
   en gardant les deux apports, dans l'ordre de la pile ; le commit de fusion est
-  « à valider ». Fichiers de jetons ou de conversations : un conflit veut dire
-  que le pilote de fusion n'est pas réglé ; `git merge --abort`, puis suivre le
-  skill `archiver-les-conversations`, section 2 (son réglage demande l'accord
-  du membre), jamais de résolution à la main ;
+  « à valider ». Fichiers de jetons ou de conversations : un conflit se règle
+  selon le skill `archiver-les-conversations`, section 2 (pilote non réglé,
+  dont le réglage demande l'accord du membre, ou pilote réglé qui échoue),
+  jamais de résolution à la main ;
 - refus de forme du hook (« forme simple ») : la commande est corrigée et
   relancée une fois ;
 - question pour le responsable métier : la proposition la plus prudente est

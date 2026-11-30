@@ -13,4 +13,6 @@
 # Les adresses en example.com, example.org, example.net, .test, .example et
 # .invalid sont ignorées d'office : réservées aux exemples.
 
-n@pytest.mark.parametrize  # faux positif connu : code Python cité dans une commande (\n@pytest.mark.parametrize)
+# Faux positif connu : \n@pytest.mark.parametrize, code Python cité dans une
+# commande, se lit comme une adresse.
+n@pytest.mark.parametrize  # faux positif connu, code cité

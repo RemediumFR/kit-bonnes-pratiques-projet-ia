@@ -340,8 +340,7 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
   - si le message reçu traite plusieurs points ou contient une décision, commencer
     par une ligne en italique qui dit comment il a été lu ;
   - dans chaque réponse (la question de la suite est toujours posée), le modèle
-    de réponse vide (Q1, Q2…)
-    tout en haut, et le même rempli avec tes propositions tout en bas, chacun
+    de réponse vide (Q1, Q2…) tout en haut, et le même rempli avec tes propositions tout en bas, chacun
     dans un bloc à copier (bloc de code `text`), une ligne vide entre chaque
     question ; l'effort entre crochets seulement sur une ligne qui lance un
     sous-agent ou ouvre une autre conversation ; l'effort conseillé pour la
