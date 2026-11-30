@@ -296,8 +296,9 @@ Ce qui diffère d'une source, et ce qui est entré dans le kit à l'essai. Jusqu
 d'importer ici ; les tableaux datés d'avant gardent cette formulation. Depuis
 (`CLAUDE.md` du kit), un point encore ouvert peut se corriger directement dans le
 kit : les points des tableaux ci-dessous qui attendaient le projet d'origine
-seront repris à part, dans leur propre PR (revue de ressources du 29/11/2026,
-décision D7).
+ont été repris le 29/11/2026 (décision D7 de la revue de ressources ; section 10,
+« Suites de la revue du 29/11/2026 »). Chaque ligne dit la décision du membre ;
+« écarté » veut dire clos côté kit.
 
 | Point | État au 17/11/2026 |
 |---|---|
@@ -311,16 +312,18 @@ d'origine, `CLAUDE.md` du kit) ; à essayer d'abord dans le projet d'origine :
 
 | Point | État au 25/11/2026 |
 |---|---|
-| Remote Control des sessions lancées : un hook `PostToolUse` sur le lancement d'une session rappelle à Claude de lire son état et d'activer celui de la session lancée (décision 2 de la section 11) | écrit et testé au lot 4B, puis retiré : dans la source, la règle s'applique encore à la main |
-| Suite de l'ouverture d'une PR : archive et jetons exigés seulement si le module « conversations et jetons » est installé, et rappel du comptage soumis à la même condition (décision 4 de la section 11) | écrit et testé au lot 4B, puis retiré. Défaut trouvé : le signal choisi (dossier du skill `archiver-les-conversations`) est aussi celui des scripts de la pile ; il faudra un fichier propre au module (`export_conversations.py`, par exemple) |
-| Leçons « appelants avant un changement de visibilité ou de droits » et « choix sensibles en toutes lettres » pour toute modification | dans la source, elles ne sont que dans le plan du mode boosté ; le lot 4A les avait mises dans `preparer-une-modification`, retirées le 25/11/2026 |
-| Seconde branche partie du même point : par une repose tant qu'elle n'est pas envoyée, par une fusion ensuite | la source dit encore « à reposer », alors que sa règle « une branche envoyée ne se réécrit plus » demande une fusion une fois envoyée : à corriger dans la source |
-| Passage d'une PR réservée en « prête à relire » : la description complète reprend les cases de la réservation | absent de la source (`gh pr edit --body-file` remplace pourtant ces cases) ; retiré du kit |
-| CI indisponible : règle de fusion avec preuve écrite | provisoire et à valider dans la source ; le kit la marque provisoire aussi |
+| Remote Control des sessions lancées : un hook `PostToolUse` sur le lancement d'une session rappelle à Claude de lire son état et d'activer celui de la session lancée (décision 2 de la section 11) | écrit et testé au lot 4B, puis retiré : dans la source, la règle s'applique encore à la main. **Décision du 29/11/2026** : à reprendre, à l'essai : le membre s'en sert et le fera évoluer. Code et tests dans une PR de code à part. |
+| Suite de l'ouverture d'une PR : archive et jetons exigés seulement si le module « conversations et jetons » est installé, et rappel du comptage soumis à la même condition (décision 4 de la section 11) | écrit et testé au lot 4B, puis retiré. Défaut trouvé : le signal choisi (dossier du skill `archiver-les-conversations`) est aussi celui des scripts de la pile ; il faudra un fichier propre au module (`export_conversations.py`, par exemple). **Décision du 29/11/2026** : à corriger dans une PR de code à part, avec un signal propre au module. |
+| Leçons « appelants avant un changement de visibilité ou de droits » et « choix sensibles en toutes lettres » pour toute modification | dans la source, elles ne sont que dans le plan du mode boosté ; le lot 4A les avait mises dans `preparer-une-modification`, retirées le 25/11/2026. **Décision du 29/11/2026** : remises dans `preparer-une-modification`, section 3, à l'essai (`questions-ouvertes.md`). |
+| Seconde branche partie du même point : par une repose tant qu'elle n'est pas envoyée, par une fusion ensuite | la source dit encore « à reposer », alors que sa règle « une branche envoyée ne se réécrit plus » demande une fusion une fois envoyée : à corriger dans la source. **Décision du 29/11/2026** : corrigé dans le kit (`preparer-la-pr`, section 6). |
+| Passage d'une PR réservée en « prête à relire » : la description complète reprend les cases de la réservation | absent de la source (`gh pr edit --body-file` remplace pourtant ces cases) ; retiré du kit. **Décision du 29/11/2026** : remis dans `preparer-la-pr`, section 6. |
+| CI indisponible : règle de fusion avec preuve écrite | provisoire et à valider dans la source ; le kit la marque provisoire aussi. **Décision du 29/11/2026** : écart gardé, la règle reste provisoire. |
 
 Pratiques triées « reprises » au lot 4C (section 11) qui ne sont, dans la source,
 que des cases non cochées de ses listes de contrôle : passées ici le 25/11/2026
 (section 12, décision 3). Elles entrent dans le kit une fois faites dans la source.
+**Décision du 29/11/2026** : les neuf entrent dans le kit, à l'essai, dans une
+PR backend à part, chacune avec ses tests.
 
 | Point | État au 25/11/2026 |
 |---|---|
@@ -339,45 +342,45 @@ d'origine :
 
 | Point | État au 25/11/2026 |
 |---|---|
-| Page d'accueil, équipe de plus de deux membres : l'auteur d'une PR retire les lignes des autres membres qu'il a lues, alors qu'un troisième membre ne les a peut-être pas encore lues | la source, à deux membres, ne rencontre pas le cas ; le kit garde sa règle et le signale dans les hypothèses du `README.md`. Piste : ne retirer une ligne qu'une fois lue par tous les autres membres |
-| Modèle de réponse : `CLAUDE.md` dit encore « si la réponse attend au moins une réponse », alors que le guide-prompting dit « dans chaque réponse », sans exception | même écart dans la source ; cohérent sur le fond (la question de la suite est toujours posée), mais un débutant peut y lire une dispense. Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
+| Page d'accueil, équipe de plus de deux membres : l'auteur d'une PR retire les lignes des autres membres qu'il a lues, alors qu'un troisième membre ne les a peut-être pas encore lues | la source, à deux membres, ne rencontre pas le cas ; le kit garde sa règle et le signale dans les hypothèses du `README.md`. Piste : ne retirer une ligne qu'une fois lue par tous les autres membres. **Décision du 29/11/2026** : en attente : question reposée au membre (la règle touche `docs/bienvenue.md` et `welcome.py`, pas le dépôt d'accueil). |
+| Modèle de réponse : `CLAUDE.md` dit encore « si la réponse attend au moins une réponse », alors que le guide-prompting dit « dans chaque réponse », sans exception | même écart dans la source ; cohérent sur le fond (la question de la suite est toujours posée), mais un débutant peut y lire une dispense. Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine. **Décision du 29/11/2026** : corrigé dans le kit : « dans chaque réponse ». |
 
 Repéré en écrivant le lot 5B (25/11/2026), à trancher ou à écrire d'abord dans le
 projet d'origine :
 
 | Point | État au 25/11/2026 |
 |---|---|
-| Réglage GitHub « Automatically delete head branches » : c'est la suppression de la branche fusionnée qui fait viser `main` à la PR empilée suivante | actif dans le dépôt de la source (vérifié par `gh api`, `delete_branch_on_merge=true`), mais absent de son guide Git ; décrit dans le guide Git du kit (« 8. Fusionner », « Après chaque fusion »). À écrire dans le guide Git de la source |
-| Guide Git, « Remettre en une seule ligne une pile à deux hauts » : dit encore que l'archive d'une branche posée sur un seul haut « serait refusée », et, en cas de conflit sur les jetons ou les conversations, « relancer le comptage ou l'export » | la rubrique « Conflits » de la source dit désormais « pilote de fusion, jamais de résolution à la main ». Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
-| Case d'exemple « Reporté — archive : refusée par stack_check.py » (`preparer-la-pr`, section 6) | le refus vient désormais de `merge_archives.check_archive_target`, plus de `stack_check.py` ; la source garde ce nom (et son hook le cite aussi). Le kit garde le nom de la source |
-| « Relancer le comptage » en cas de conflit sur un comptage, « pilote non réglé » (skill `archiver-les-conversations`, section 5, « Branches empilées ») et « relancer le comptage ou l'export » (`travailler-en-mode-booste`) | contredisent la section 2 du même skill (pilote non réglé : `git merge --abort`, le régler, relancer la fusion). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
-| « À l'ouverture de chaque PR » pour l'archive et le comptage (`CLAUDE.md`, skill d'archivage section 5, `preparer-la-pr` section 4, `docs/outils.md`) | la source archive et compte désormais à chaque publication d'une PR (skill d'archivage, section 1). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine |
-| Faux positif connu `\n@pytest.mark.parametrize` : la règle dit « liste inchangée », mais la source a ajouté la valeur à `valeurs-ignorees.txt` quelques minutes après | valeur générique (tout projet qui archive du code pytest la rencontre) ; le kit garde la règle et sa liste vide (tri : valeurs N). À trancher d'abord dans la source |
+| Réglage GitHub « Automatically delete head branches » : c'est la suppression de la branche fusionnée qui fait viser `main` à la PR empilée suivante | actif dans le dépôt de la source (vérifié par `gh api`, `delete_branch_on_merge=true`), mais absent de son guide Git ; décrit dans le guide Git du kit (« 8. Fusionner », « Après chaque fusion »). À écrire dans le guide Git de la source. **Décision du 29/11/2026** : écarté, le kit est déjà juste ; reste à écrire dans la source. |
+| Guide Git, « Remettre en une seule ligne une pile à deux hauts » : dit encore que l'archive d'une branche posée sur un seul haut « serait refusée », et, en cas de conflit sur les jetons ou les conversations, « relancer le comptage ou l'export » | la rubrique « Conflits » de la source dit désormais « pilote de fusion, jamais de résolution à la main ». Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine. **Décision du 29/11/2026** : corrigé dans le kit : pilote de fusion, jamais de résolution à la main. |
+| Case d'exemple « Reporté — archive : refusée par stack_check.py » (`preparer-la-pr`, section 6) | le refus vient désormais de `merge_archives.check_archive_target`, plus de `stack_check.py` ; la source garde ce nom (et son hook le cite aussi). Le kit garde le nom de la source. **Décision du 29/11/2026** : à corriger dans une PR de code à part (message du hook, test, case d'exemple). |
+| « Relancer le comptage » en cas de conflit sur un comptage, « pilote non réglé » (skill `archiver-les-conversations`, section 5, « Branches empilées ») et « relancer le comptage ou l'export » (`travailler-en-mode-booste`) | contredisent la section 2 du même skill (pilote non réglé : `git merge --abort`, le régler, relancer la fusion). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine. **Décision du 29/11/2026** : corrigé dans le kit (skill d'archivage, section 5 ; mode boosté). |
+| « À l'ouverture de chaque PR » pour l'archive et le comptage (`CLAUDE.md`, skill d'archivage section 5, `preparer-la-pr` section 4, `docs/outils.md`) | la source archive et compte désormais à chaque publication d'une PR (skill d'archivage, section 1). Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine. **Décision du 29/11/2026** : corrigé dans le kit : « à chaque publication d'une PR ». |
+| Faux positif connu `\n@pytest.mark.parametrize` : la règle dit « liste inchangée », mais la source a ajouté la valeur à `valeurs-ignorees.txt` quelques minutes après | valeur générique (tout projet qui archive du code pytest la rencontre) ; le kit garde la règle et sa liste vide (tri : valeurs N). À trancher d'abord dans la source. **Décision du 29/11/2026** : corrigé dans le kit : la valeur est livrée dans `valeurs-ignorees.txt`, avec un test. |
 
 Repéré en écrivant le lot 5C (25/11/2026), à aligner d'abord dans le projet
 d'origine :
 
 | Point | État au 25/11/2026 |
 |---|---|
-| `docs/outils.md`, « Vérification de la version au démarrage », « Où le hook est lu » : « la règle exacte reste inconnue » | la section « Dossier du projet au démarrage » de la même source établit désormais la règle (une session dont l'application crée la copie prend ses hooks et skills dans le dossier principal), et son hook `project_guard.py` s'appuie dessus. Le kit reste identique à la source dans les deux sections ; à aligner d'abord dans le projet d'origine |
-| Nouveautés de `docs/bienvenue.md` au démarrage : aucun résumé quand aucune PR n'est ouverte (`stack_status.py` écrit alors « Haut de la pile : main (aucune PR ouverte) », que `stack_guard.TOP_LINE` ne reconnaît pas) ; aucun test ne couvre ce cas | comportement du code de la source, repris tel quel ; le kit le dit dans les limites de `docs/outils.md`. Une équipe qui fusionne chaque PR avant d'ouvrir la suivante ne voit jamais les nouveautés : à corriger d'abord dans la source (lire `docs/bienvenue.md` sur `main` dans ce cas, par exemple) |
-| `docs/securite.md`, risque « environnement Python d'un dossier parent » : la source n'énumère que cinq hooks, alors que `project_guard.py` et `skill_reminder.py` sont lancés de la même façon | le kit nomme les sept hooks (description du fonctionnement réel, sans règle nouvelle) ; à compléter dans la source |
+| `docs/outils.md`, « Vérification de la version au démarrage », « Où le hook est lu » : « la règle exacte reste inconnue » | la section « Dossier du projet au démarrage » de la même source établit désormais la règle (une session dont l'application crée la copie prend ses hooks et skills dans le dossier principal), et son hook `project_guard.py` s'appuie dessus. Le kit reste identique à la source dans les deux sections ; à aligner d'abord dans le projet d'origine. **Décision du 29/11/2026** : corrigé dans le kit (« Où le hook est lu »). |
+| Nouveautés de `docs/bienvenue.md` au démarrage : aucun résumé quand aucune PR n'est ouverte (`stack_status.py` écrit alors « Haut de la pile : main (aucune PR ouverte) », que `stack_guard.TOP_LINE` ne reconnaît pas) ; aucun test ne couvre ce cas | comportement du code de la source, repris tel quel ; le kit le dit dans les limites de `docs/outils.md`. Une équipe qui fusionne chaque PR avant d'ouvrir la suivante ne voit jamais les nouveautés : à corriger d'abord dans la source (lire `docs/bienvenue.md` sur `main` dans ce cas, par exemple). **Décision du 29/11/2026** : à corriger dans une PR de code à part (`stack_guard.py` et un test). |
+| `docs/securite.md`, risque « environnement Python d'un dossier parent » : la source n'énumère que cinq hooks, alors que `project_guard.py` et `skill_reminder.py` sont lancés de la même façon | le kit nomme les sept hooks (description du fonctionnement réel, sans règle nouvelle) ; à compléter dans la source. **Décision du 29/11/2026** : écarté, le kit est déjà juste ; reste à compléter dans la source. |
 
 Repéré en écrivant le lot 5D (26/11/2026), à trancher d'abord dans le projet
 d'origine :
 
 | Point | État au 26/11/2026 |
 |---|---|
-| Règle « jamais de date ni d'heure calculée dans un paramètre de `parametrize` ou au niveau du module » | écrite seulement dans une entrée du journal des problèmes de la source (« Règle : … »), pas dans son skill `ecrire-des-tests`. Le kit la donne dans les leçons du catalogue (section 11), comme le journal de la source, sans l'ajouter au skill. À reporter d'abord dans le skill de la source |
-| Section « Prouver que les tests détectent une erreur » du skill `ecrire-des-tests` du kit (casser le code un point à la fois, constater les échecs, restaurer) | absente de la source depuis toujours ; gardée au lot 2 (« garder la section du kit »), avant la règle « rien de neuf dans le kit avant le projet d'origine », et pas relevée le 25/11/2026 avec les cinq ajouts retirés. Laissée dans le kit : la retirer reviendrait sur une décision écrite. À essayer dans la source, ou à retirer du kit, sur décision humaine |
+| Règle « jamais de date ni d'heure calculée dans un paramètre de `parametrize` ou au niveau du module » | écrite seulement dans une entrée du journal des problèmes de la source (« Règle : … »), pas dans son skill `ecrire-des-tests`. Le kit la donne dans les leçons du catalogue (section 11), comme le journal de la source, sans l'ajouter au skill. À reporter d'abord dans le skill de la source. **Décision du 29/11/2026** : ajoutée au skill `ecrire-des-tests` du kit. |
+| Section « Prouver que les tests détectent une erreur » du skill `ecrire-des-tests` du kit (casser le code un point à la fois, constater les échecs, restaurer) | absente de la source depuis toujours ; gardée au lot 2 (« garder la section du kit »), avant la règle « rien de neuf dans le kit avant le projet d'origine », et pas relevée le 25/11/2026 avec les cinq ajouts retirés. Laissée dans le kit : la retirer reviendrait sur une décision écrite. À essayer dans la source, ou à retirer du kit, sur décision humaine. **Décision du 29/11/2026** : gardée, à l'essai (`questions-ouvertes.md`). |
 
 Repéré en écrivant le lot 5E (26/11/2026), à corriger d'abord dans le projet
 d'origine :
 
 | Point | État au 26/11/2026 |
 |---|---|
-| Aide `fieldValue` des vérifications d'écran (`e2e/screens.ts`) : le libellé est placé tel quel dans une expression régulière | un libellé qui contient `(`, `.` ou `?` n'est pas trouvé tel quel (« Téléphone (fixe) » chercherait « Téléphone fixe »). Même code dans la source. Le kit garde le code de la source et dit la limite dans son commentaire ; à corriger d'abord dans la source (échapper le libellé, ou comparer le texte exact) |
-| Fausse API : `hold` remplaçait une retenue encore fermée (dans la source, `holdRecord`), et les demandes qui l'attendaient ne partaient jamais | corrigé dans le kit (une retenue fermée est gardée), relevé par la relecture du lot 5E ; même travers dans la source, à corriger d'abord chez elle |
+| Aide `fieldValue` des vérifications d'écran (`e2e/screens.ts`) : le libellé est placé tel quel dans une expression régulière | un libellé qui contient `(`, `.` ou `?` n'est pas trouvé tel quel (« Téléphone (fixe) » chercherait « Téléphone fixe »). Même code dans la source. Le kit garde le code de la source et dit la limite dans son commentaire ; à corriger d'abord dans la source (échapper le libellé, ou comparer le texte exact). **Décision du 29/11/2026** : à corriger dans une PR de code à part (libellé échappé). |
+| Fausse API : `hold` remplaçait une retenue encore fermée (dans la source, `holdRecord`), et les demandes qui l'attendaient ne partaient jamais | corrigé dans le kit (une retenue fermée est gardée), relevé par la relecture du lot 5E ; même travers dans la source, à corriger d'abord chez elle. **Décision du 29/11/2026** : écarté, déjà corrigé dans le kit. |
 
 Ajout né hors du projet d'origine, entré à l'essai par décision humaine du
 26/11/2026 : exception à la règle « rien de neuf dans le kit avant le projet
@@ -385,7 +388,7 @@ d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 
 | Point | État au 26/11/2026 |
 |---|---|
-| Module « pause avant la limite d'usage » (skill `pause-avant-limite`) : lire l'usage du forfait avant chaque étape lourde, s'arrêter à un point stable à 95 %, programmer un réveil après la remise à zéro | né d'une demande d'un membre pendant une longue session d'orchestration, dans un autre projet, où la consigne a été appliquée à la main ; pas encore essayé comme skill, ni dans le projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+| Module « pause avant la limite d'usage » (skill `pause-avant-limite`) : lire l'usage du forfait avant chaque étape lourde, s'arrêter à un point stable à 95 %, programmer un réveil après la remise à zéro | né d'une demande d'un membre pendant une longue session d'orchestration, dans un autre projet, où la consigne a été appliquée à la main ; pas encore essayé comme skill, ni dans le projet d'origine. À essayer dans un dépôt qui utilise le kit ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
 
 Mentions de licence ajoutées avant le passage en public, par décision humaine du
 29/11/2026 : obligation de la licence MIT des sources, et non règle de travail.
@@ -393,7 +396,7 @@ Section 10, entrée « Licence et passage en public ».
 
 | Point | État au 29/11/2026 |
 |---|---|
-| `LICENCES-TIERCES.md` (mentions de copyright des six sources MIT traduites de près), crédits de Ponytail dans `CLAUDE.md` et de pstack dans le modèle de PR, deux crédits sans correspondance retirés | faits dans le kit ; le projet d'origine, d'où viennent ces textes, n'a pas été comparé aux sources. À vérifier chez lui, et à y ajouter les mêmes mentions si ses fichiers portent les mêmes traductions |
+| `LICENCES-TIERCES.md` (mentions de copyright des six sources MIT traduites de près), crédits de Ponytail dans `CLAUDE.md` et de pstack dans le modèle de PR, deux crédits sans correspondance retirés | faits dans le kit ; le projet d'origine, d'où viennent ces textes, n'a pas été comparé aux sources. À vérifier chez lui, et à y ajouter les mêmes mentions si ses fichiers portent les mêmes traductions. **Décision du 29/11/2026** : écarté côté kit : la vérification se fait dans la source, en lecture seule depuis le kit. |
 
 Deuxième ajout né hors du projet d'origine, entré à l'essai par décision humaine du
 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le projet
@@ -401,9 +404,9 @@ d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 
 | Point | État au 29/11/2026 |
 |---|---|
-| Module « choix du modèle et de l'effort » (`modeles/docs/choix-des-modeles.md`) : modèle et effort de chaque rôle, phrases de consigne par modèle, vérification croisée avant fusion, protocole d'un second essai | tiré d'un essai comparé de Fable 5.2 et d'Opus 5.5 mené le 28/11/2026 dans un autre projet, que le kit ne nomme pas ; là-bas, le document de méthode n'était pas encore fusionné. Un seul essai ; absent du projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après le second essai (`modeles/docs/questions-ouvertes.md`) |
+| Module « choix du modèle et de l'effort » (`modeles/docs/choix-des-modeles.md`) : modèle et effort de chaque rôle, phrases de consigne par modèle, vérification croisée avant fusion, protocole d'un second essai | tiré d'un essai comparé de Fable 5.2 et d'Opus 5.5 mené le 28/11/2026 dans un autre projet, que le kit ne nomme pas ; là-bas, le document de méthode n'était pas encore fusionné. Un seul essai ; absent du projet d'origine. À essayer dans un dépôt qui utilise le kit ; à garder, corriger ou retirer après le second essai (`modeles/docs/questions-ouvertes.md`) |
 | Puce de `modeles/CLAUDE.md` qui fait appliquer le tableau des rôles : l'effort d'un sous-agent ne se fixe que sur demande expresse du membre, de `CLAUDE.md` ou d'un skill | ajoutée avec le module ; l'autre projet ne l'a pas encore écrite, son document dit seulement qu'il le faudrait |
-| Relecture et rédaction en volume sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet pour la relecture ; depuis le 29/11/2026, il garde la rédaction en volume et les lectures des sous-agents sur le modèle de la session ou sur l'agent `lecteur` (section 10, « Corrections des modules « choix du modèle » et « pause avant la limite d'usage » »). Un agent sur Sonnet serait à créer d'abord dans un projet, si l'un de ces usages se confirme |
+| Relecture et rédaction en volume sur Sonnet : aucun agent du kit ne fixe ce modèle, et le kit écarte le paramètre `model` à l'appel d'un sous-agent | le document renvoie à une session ouverte sur Sonnet pour la relecture ; depuis le 29/11/2026, il garde la rédaction en volume et les lectures des sous-agents sur le modèle de la session ou sur l'agent `lecteur` (section 10, « Corrections des modules « choix du modèle » et « pause avant la limite d'usage » »). Un agent sur Sonnet serait à créer d'abord dans un projet, si l'un de ces usages se confirme. **Décision du 29/11/2026** : écart gardé. |
 
 Troisième ajout né hors du projet d'origine, entré à l'essai par décision humaine
 du 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le
@@ -411,7 +414,7 @@ projet d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 
 | Point | État au 29/11/2026 |
 |---|---|
-| Module « nettoyage de projet » (skill `nettoyer-le-projet` et `inventaire.sh`) : inventaire en lecture seule, branches en quatre classes, une seule question, suppression par liste nommée ; partie poste (`Temp`, caches des outils, Docker) sur demande | tiré du nettoyage fait à la main le 29/11/2026 sur le dépôt du kit (copies de travail, 19 branches locales, 10 branches distantes) et sur un poste plein à 98 %, et de la méthode d'archivage d'un skill de clôture de session d'un autre projet, que le kit ne nomme pas. Script essayé en lecture seule sur le kit et sur le projet d'origine ; aucune suppression faite par le skill lui-même. À essayer dans le projet d'origine et sur un autre poste ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+| Module « nettoyage de projet » (skill `nettoyer-le-projet` et `inventaire.sh`) : inventaire en lecture seule, branches en quatre classes, une seule question, suppression par liste nommée ; partie poste (`Temp`, caches des outils, Docker) sur demande | tiré du nettoyage fait à la main le 29/11/2026 sur le dépôt du kit (copies de travail, 19 branches locales, 10 branches distantes) et sur un poste plein à 98 %, et de la méthode d'archivage d'un skill de clôture de session d'un autre projet, que le kit ne nomme pas. Script essayé en lecture seule sur le kit et sur le projet d'origine ; aucune suppression faite par le skill lui-même. À essayer dans un dépôt qui utilise le kit et sur un autre poste ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
 
 Quatrième ajout né hors du projet d'origine, entré à l'essai par décision humaine
 du 29/11/2026 : même exception à la règle « rien de neuf dans le kit avant le
@@ -419,7 +422,7 @@ projet d'origine » (`CLAUDE.md` du kit). Section 10, entrée du même nom.
 
 | Point | État au 29/11/2026 |
 |---|---|
-| Module « orchestration de sous-sessions » (`modeles/docs/orchestrer-des-sessions.md` et skill `cloturer-session`) : sous-agent, sous-session ou session indépendante ; brief ; repli quand le lancement est refusé ; vérification de la branche ; recette lourde en sous-agent ; clôture, compte rendu, archivage avec l'accord du membre | tiré du même autre projet que le module « choix du modèle », que le kit ne nomme pas : plusieurs lots de sous-sessions menés du 26 au 29/11/2026, son skill de clôture (écrit le 28/11/2026, suivi depuis) et une analyse des consignes du kit validée par un membre le 29/11/2026. Absent du projet d'origine. À essayer dans le projet d'origine ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
+| Module « orchestration de sous-sessions » (`modeles/docs/orchestrer-des-sessions.md` et skill `cloturer-session`) : sous-agent, sous-session ou session indépendante ; brief ; repli quand le lancement est refusé ; vérification de la branche ; recette lourde en sous-agent ; clôture, compte rendu, archivage avec l'accord du membre | tiré du même autre projet que le module « choix du modèle », que le kit ne nomme pas : plusieurs lots de sous-sessions menés du 26 au 29/11/2026, son skill de clôture (écrit le 28/11/2026, suivi depuis) et une analyse des consignes du kit validée par un membre le 29/11/2026. Absent du projet d'origine. À essayer dans un dépôt qui utilise le kit ; à garder, corriger ou retirer après les premiers usages (`modeles/docs/questions-ouvertes.md`) |
 | Fusion par l'orchestration : dans l'autre projet, l'orchestration fusionne elle-même les branches des sous-sessions, en local, avec l'accord du membre, et reporte les lignes des fichiers communs dans le commit de fusion | non repris, par décision humaine du 29/11/2026 : le kit garde sa règle (une PR, relue et fusionnée par un humain). Les lignes à reporter vont sur la branche, dans un commit à part, avant la PR ; cette étape n'a encore été suivie nulle part |
 
 Repéré en écrivant l'analyse du 29/11/2026, à aligner d'abord dans le projet
@@ -427,8 +430,8 @@ d'origine :
 
 | Point | État au 29/11/2026 |
 |---|---|
-| `docs/guide-prompting.md` : « Une session liée ne sert pas à alléger le contexte », alors que le skill `travailler-en-mode-booste`, section 8, prépare chaque PR dans sa session pour « un petit contexte par tâche » | même écart dans la source ; le kit reste identique à elle. À aligner d'abord dans le projet d'origine : dire que la règle vaut hors du mode boosté, ou la retirer |
-| `docs/guide-prompting.md`, « Sous-agents » : « jamais deux sous-agents sur les mêmes fichiers » écrit dans deux puces de la même liste | doublon de la source, sans effet ; à réunir d'abord chez elle |
+| `docs/guide-prompting.md` : « Une session liée ne sert pas à alléger le contexte », alors que le skill `travailler-en-mode-booste`, section 8, prépare chaque PR dans sa session pour « un petit contexte par tâche » | même écart dans la source ; le kit reste identique à elle. À aligner d'abord dans le projet d'origine : dire que la règle vaut hors du mode boosté, ou la retirer. **Décision du 29/11/2026** : corrigé dans le kit : la règle vaut hors du mode boosté. |
+| `docs/guide-prompting.md`, « Sous-agents » : « jamais deux sous-agents sur les mêmes fichiers » écrit dans deux puces de la même liste | doublon de la source, sans effet ; à réunir d'abord chez elle. **Décision du 29/11/2026** : corrigé dans le kit : une seule puce. |
 
 Ajouts de la revue de ressources du 29/11/2026 (« dépôt d'accueil et méthode
 vidéo »), entrés à l'essai sous la nouvelle règle (`CLAUDE.md` du kit). Section
@@ -438,6 +441,13 @@ vidéo »), entrés à l'essai sous la nouvelle règle (`CLAUDE.md` du kit). Sec
 |---|---|
 | Revue des ressources : images aux changements de plan, horodatées, nombre selon la durée, consignes de lecture des images (idées de `claude-video`) | essayé sur la vidéo de la revue (10 images de plus que la grille de 3 s, dont 4 pendant un défilement de 0,4 s qui montrent une liste entière, coupée sur la grille). L'essai prévu sur deux autres vidéos (YouTube, Instagram) n'est pas fait : le membre a choisi d'avancer sans lui. À faire à la prochaine revue ; à garder, corriger ou retirer ensuite |
 | Modèle du dépôt d'accueil (`accueil/`) | premier usage sur le poste d'un membre depuis le 29/11/2026 : jonction suivie par Claude Code, écriture dans un dépôt géré refusée, texte du hook de démarrage reçu (essai sans interface) ; règles de lecture en attente de la confiance du dossier. Première vraie session dans l'accueil le même jour : hook lancé, skill personnel chargé par la jonction, guide de réponse importé, deux copies signalées en retard sur le kit après la fusion d'autres PR. À revoir le 06/12/2026, avec l'import du script de contrôle des outils personnels (essayé dans cet accueil seulement, décision D20) et le rangement des notes de reprise |
+
+Ajout des suites de la revue du 29/11/2026, à l'essai sous la nouvelle règle
+(`CLAUDE.md` du kit). Section 10, entrée du même nom.
+
+| Point | État au 29/11/2026 |
+|---|---|
+| Garde-fous du kit lui-même (`.claude/settings.json` à la racine) : hook `Stop` qui lance `modeles/.claude/hooks/turn_guard.py`, règles `deny` sur `gh pr merge` et l'envoi vers `main` | hook essayé à la main avec la commande du réglage (refus d'un tour sans modèle, tour conforme accepté, interrupteur) ; règles `deny` pas encore essayées. Effet seulement après la fusion, les sessions en copie de travail prenant les hooks du dossier principal. À garder, corriger ou retirer après les premiers usages |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -1749,6 +1759,58 @@ Relecture indépendante après l'ouverture de la PR (sous-agent, effort élevé)
 quatre remarques à corriger avant fusion, quatre de préférence, six
 suggestions, toutes vérifiées puis corrigées (D27). Résultats des
 vérifications dans la description de la PR.
+
+### Suites de la revue du 29/11/2026 : écarts de la section 8 et garde-fous du kit (29/11/2026)
+
+Hors des mises à jour : décisions D7 et D13 de la revue de ressources du même
+jour, et nom court d'un dossier de poste dans un commentaire. Aucun état du
+projet d'origine n'est lu. Écrit sur `docs/suites-revue-29-11`, posée sur
+`main` (`2f5b085`). Source de chaque correction : le kit lui-même. Repères
+inchangés : 147 lignes dans 64 fichiers de `modeles/`, 12 lignes dans 6
+fichiers de `accueil/`.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/CLAUDE.md` | modèle de réponse « dans chaque réponse » (P9) ; archive et comptage « à chaque publication d'une PR » (P14) |
+| `modeles/docs/guide-git.md` | pile à deux hauts : archive perdue plutôt que refusée, conflit sur les archives réglé par le pilote, jamais à la main (P11) |
+| `modeles/docs/guide-prompting.md` | session liée « hors du mode boosté » (P25) ; une seule puce sur les sous-agents qui modifient les mêmes fichiers (P26) |
+| `modeles/docs/outils.md` | « à chaque publication d'une PR » (P14) ; « Où le hook est lu » : règle établie (P16) |
+| `modeles/docs/questions-ouvertes.md` | deux lignes à l'essai : leçons de `preparer-une-modification` (P3), section du skill `ecrire-des-tests` (P20) |
+| `modeles/.claude/skills/preparer-une-modification/SKILL.md` | section 3 : leçons « appelants » et « choix sensibles », à l'essai (P3) |
+| `modeles/.claude/skills/preparer-la-pr/SKILL.md` | section 6 : seconde branche reposée avant l'envoi, fusionnée ensuite (P4) ; la description complète reprend les cases de la réservation (P5) ; section 4 : « à chaque publication » (P14) |
+| `modeles/.claude/skills/archiver-les-conversations/` | `SKILL.md` : conflit sur un comptage selon la section 2 (P13), « à chaque publication » (P14), faux positif livré dans la liste (P15) ; `valeurs-ignorees.txt` : la valeur et sa source ; test qui vérifie qu'elle est ignorée |
+| `modeles/.claude/skills/travailler-en-mode-booste/SKILL.md` | conflit sur les archives : pilote non réglé, jamais à la main (P13) |
+| `modeles/.claude/skills/ecrire-des-tests/SKILL.md` | règle des dates dans `parametrize` (P19) ; section « Prouver que les tests détectent une erreur » marquée à l'essai (P20) |
+| `modeles/.claude/hooks/project_guard.py` | ligne 119 : `PROGRA~1`, nom court générique, à la place de celui d'un poste |
+| `.claude/settings.json` (nouveau), `CLAUDE.md` du kit, `README.md` | garde-fous du kit lui-même, à l'essai (D13) |
+| `BONNES-PRATIQUES.md` | « Lire avant de proposer » : les deux leçons, à l'essai (P3) |
+| `INVENTAIRE.md` | section 8 (décision sur chaque ligne, formule « à essayer dans un dépôt qui utilise le kit » pour les quatre modules, garde-fous du kit) et cette entrée |
+
+Décisions du membre (numéros de la proposition, résumé) :
+
+| N° | Décision |
+|---|---|
+| P1 | hook de Remote Control des sessions lancées repris, à l'essai : le membre s'en sert et le fera évoluer. PR de code à part |
+| P2, P12, P17, P21 | à corriger dans une PR de code à part, dans une nouvelle conversation |
+| P3, P20 | à l'essai : leçons remises, section gardée |
+| P4, P5, P9, P11, P13 à P16, P19, P25 à P27 | corrigés dans le kit |
+| P6, P24 | écarts gardés |
+| P7 | les neuf pratiques non cochées entrent dans le kit, à l'essai, dans une PR backend à part |
+| P8 | en attente : le membre a lu « page d'accueil » comme le dépôt d'accueil ; la question porte sur `docs/bienvenue.md` d'un projet, reposée |
+| P10, P18, P22, P23 | écartés : le kit est déjà juste, ou l'action ne concerne que la source |
+| D13 | `turn_guard.py` en hook `Stop` et règles `deny` sur `gh pr merge` et l'envoi vers `main` ; pas `push_guard.py` (il exige l'archive et les jetons, que le kit n'a pas) |
+| Ligne 119 | `PROGRA~1` |
+
+Laissé à plus tard :
+
+- PR de code : P1, P2, P12, P17, P21 (hooks, tests, aide des vérifications
+  d'écran) ;
+- PR backend : les neuf pratiques de P7, à l'essai ;
+- script de contrôle avant PR (repères, noms propres, gitleaks), la liste des
+  noms restant hors du dépôt ;
+- P8, selon la réponse du membre.
+
+Vérifications : voir la description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

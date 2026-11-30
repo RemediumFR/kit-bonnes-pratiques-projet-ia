@@ -15,6 +15,7 @@ Dernière mise à jour : 29/11/2026.
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
 | `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, sources et noms propres, inventaire, repères. |
+| `.claude/settings.json` | Garde-fous des sessions ouvertes dans le kit lui-même (pas à copier), à l'essai : contrôle du format de réponse en fin de tour, avec le hook des modèles, et refus des fusions et des envois vers `main`. |
 | `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet

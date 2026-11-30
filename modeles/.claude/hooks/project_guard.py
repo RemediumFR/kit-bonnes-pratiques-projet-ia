@@ -116,7 +116,7 @@ def describe(directory: Path) -> Folder | None:
 
 def same_folder(first: Path, second: Path) -> bool:
     """Même dossier, quelle que soit l'écriture du chemin : barres obliques,
-    majuscules et noms courts de Windows (`HP2~1`), liens."""
+    majuscules et noms courts de Windows (`PROGRA~1`), liens."""
     return os.path.normcase(os.path.realpath(first)) == os.path.normcase(
         os.path.realpath(second)
     )

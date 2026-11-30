@@ -51,6 +51,19 @@ Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
   données de test, la configuration (`.env.example`), les migrations, la
   documentation. C'est le périmètre réel de la tâche.
 - Identifier ce qui peut casser au-delà des fichiers modifiés.
+- **Changement de visibilité ou de droits** (qui voit quoi, qui peut faire quoi ;
+  à l'essai) : chercher tous les appelants de la fonction modifiée
+  (`git grep -n <fonction>`) et noter dans le plan la réponse actuelle de chacun
+  (200 avec une liste vide, 400, 404) avant d'écrire les scénarios. Dans le projet
+  d'origine, un plan attendait un 404 là où la règle existante répondait une liste
+  vide, et une PR a changé un 400 en 404 que le plan n'avait pas prévu, parce
+  qu'une fonction voisine appelait celle qu'elle modifiait.
+- **Choix sensibles en toutes lettres** (à l'essai) : un choix en zone sensible
+  (verrou, filtre, droit, réponse d'erreur, calcul d'un montant) s'écrit dans le
+  plan tel que le code l'écrira, pas seulement son intention. Exemple
+  (PostgreSQL) : « verrou `FOR NO KEY UPDATE` sur la ligne du parent, tenu pendant
+  l'appel extérieur » plutôt que « verrou sur la ligne du parent ». Un plan vague
+  laisse le choix à celui qui écrit le code, sans validation.
 
 Si la tâche reprend une fonctionnalité d'un logiciel existant (module « reprise
 d'un logiciel existant »), le vérifier de façon ciblée, jamais en entier :

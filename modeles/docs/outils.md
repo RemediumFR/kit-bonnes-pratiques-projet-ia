@@ -84,7 +84,7 @@ l'origine d'une décision.
   `~/.claude/settings.json` (jamais dans le dépôt).
 - **Dans le dépôt** : une version lisible (messages, réponses, commandes résumées,
   sans résultats ni contenu de fichiers) dans `docs/archives/conversations/`, pour
-  les membres qui l'ont choisi, à l'ouverture de chaque PR. Le travail de chaque
+  les membres qui l'ont choisi, à chaque publication d'une PR. Le travail de chaque
   sous-agent y a son propre fichier, relié à sa conversation, pour pouvoir
   l'auditer. Procédure et scripts : skill `archiver-les-conversations`.
 - **Lecture** : archive non normative. Claude ne la lit qu'à la demande d'un membre :
@@ -197,7 +197,7 @@ Même module.
   pas les jetons utilisés par chaque membre ; vérifier ce que montrent les tableaux
   de claude.ai et ce que permet l'offre de l'équipe>. L'envoi automatique par
   OpenTelemetry demande un serveur de supervision joignable par tous les postes.
-- **Décision** : chaque membre compte, à l'ouverture de chaque PR et au moins une
+- **Décision** : chaque membre compte, à chaque publication d'une PR et au moins une
   fois par semaine, les jetons
   utilisés pour ce dépôt sur son poste, à partir des conversations enregistrées
   (skill `archiver-les-conversations`, section 5). Le résultat va dans
@@ -516,7 +516,10 @@ son test (`tests/test_stack_guard.py`), son entrée `SessionStart` de
   dépôt sur une branche qui contenait `conversation_guard.py`. Le hook a pourtant
   tourné : son fichier d'état pour cette session existait, avec la branche de la
   copie. Les hooks venaient donc du dossier principal. Un autre cas, le même jour,
-  a fait tourner le hook de la copie : la règle exacte reste inconnue. Conséquence
+  a fait tourner le hook de la copie. La règle est depuis établie (« Dossier du
+  projet au démarrage », ci-dessous) : une session dont l'application crée la
+  copie prend ses hooks dans le dossier principal ; une session ouverte
+  directement sur le dossier d'une copie prend ceux de la copie. Conséquence
   pour ce hook : il protège une copie de travail dès que le dossier principal est
   sur une branche qui le contient. Il vérifie bien la copie : il lit le dossier de
   la session (`cwd`), pas le sien.

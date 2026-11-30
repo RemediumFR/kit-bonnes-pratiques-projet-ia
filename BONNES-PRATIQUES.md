@@ -102,7 +102,10 @@ Dernière mise à jour : 29/11/2026.
 - **Lire avant de proposer** : le code concerné et le code voisin (pour en suivre les
   conventions), puis lister tout ce qui sera touché : appelants, tests, données de
   test, configuration, migrations, documentation. C'est le vrai périmètre de la
-  tâche. (skill `preparer-une-modification`)
+  tâche. À l'essai : avant de changer une visibilité ou des droits, noter la
+  réponse actuelle de chaque appelant (liste vide, 400, 404) ; un choix sensible
+  (verrou, filtre, droit, réponse d'erreur) s'écrit dans le plan tel que le code
+  l'écrira. (skill `preparer-une-modification`)
 - **Prouver ce qu'on affirme** : la commande réellement lancée et un extrait du
   résultat ; distinguer ce qui est vérifié, déduit ou supposé ; lancer soi-même les
   vérifications possibles au lieu de les demander. (`CLAUDE.md`)

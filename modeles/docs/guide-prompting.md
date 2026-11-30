@@ -120,10 +120,12 @@ coûte bien plus que la moyenne. `/compact` garde le fil mais résume les skills
 lus : c'est un dépannage au milieu d'une étape, suivi de la relecture du skill en
 cours. Le travail non commité reste sur le disque, mais la raison des choix se
 perd : avant de changer de conversation, commiter, ou écrire la demande de départ
-en trois parties. Une session liée ne sert pas à alléger le contexte (paragraphe
-précédent). Le compactage automatique à un pourcentage fixe est écarté, pour la
-même perte des skills lus. Seuils tirés d'un audit des jetons du projet
-d'origine, à confirmer à l'usage.
+en trois parties. Hors du mode boosté, une session liée ne sert pas à alléger le
+contexte (paragraphe précédent) ; avec ce module, chaque PR du plan se prépare
+dans sa propre session, pour un petit contexte par tâche (skill
+`travailler-en-mode-booste`, section 8). Le compactage automatique à un
+pourcentage fixe est écarté, pour la même perte des skills lus. Seuils tirés
+d'un audit des jetons du projet d'origine, à confirmer à l'usage.
 
 ## Ce que fait Claude Code à la réception d'une demande
 
@@ -348,14 +350,13 @@ ce que Claude lui écrit, et rend un rapport.
   Élevé pour concevoir, une branche relue par un autre modèle que celui qui l'a
   écrite). Sans ce module, retirer ce paragraphe.
 - **Des tâches indépendantes peuvent tourner en même temps** (deux revues sans
-  lien, plusieurs recherches), chacune dans son sous-agent ; jamais deux sur les
-  mêmes fichiers.
+  lien, plusieurs recherches), chacune dans son sous-agent ; jamais deux
+  sous-agents qui modifient les mêmes fichiers.
 - **Pas de sous-agent** pour une tâche qui a besoin de tout le contexte de la
   conversation (décisions, plan, ce que le membre a dit), ni pour écrire le code
   d'une fonctionnalité : la conversation principale garde le code et les
   décisions ensemble.
-- **Claude vérifie ce que rapporte un sous-agent** avant de s'en servir, et ne lance
-  jamais deux sous-agents qui modifient les mêmes fichiers.
+- **Claude vérifie ce que rapporte un sous-agent** avant de s'en servir.
 - **Audit** : en fin de réponse, Claude liste chaque sous-agent lancé : sa tâche,
   son effort, ce qu'il a consommé, et le dossier de sa trace complète sur le poste
   (`~/.claude/projects/<dossier du projet>/<conversation>/subagents/`). Le rapport

@@ -41,6 +41,10 @@ description: "À suivre quand on écrit ou modifie un test pytest (backend, scri
   d'origine, un test de recherche passait sur le poste et échouait en CI, parce
   que Faker tire les dates autrement sous Windows.
 - **Tests indépendants** : aucun ne dépend de l'ordre ou du résultat d'un autre.
+- **Jamais de date ni d'heure calculée dans un paramètre de `parametrize` ou au
+  niveau du module** : la calculer dans le test. Ces valeurs sont calculées au
+  rassemblement des tests ; dans le projet d'origine, trois tests de dates
+  échouaient quand la suite passait minuit, « demain » étant devenu « aujourd'hui ».
 - **Ne jamais tricher** : un test qui échoue n'est ni supprimé, ni affaibli, ni
   désactivé. On corrige le code. Si c'est le test qui est faux, l'expliquer dans la PR.
 - Ne pas figer le libellé exact d'un message d'erreur, sauf s'il fait partie de
@@ -111,6 +115,10 @@ Pour chaque fonctionnalité, se demander lesquels s'appliquent :
 - caractères spéciaux : accents, apostrophes (« D'Arcy »), tirets, espaces.
 
 ## Prouver que les tests détectent une erreur
+
+À l'essai : pratique propre au kit, absente du projet d'origine ; l'équipe la
+garde, la corrige ou la retire après ses premiers usages
+(`docs/questions-ouvertes.md`).
 
 Pour une règle importante (contrôle de version, liste des champs acceptés, portée) :
 casser volontairement le code, un point à la fois, constater les tests en échec,

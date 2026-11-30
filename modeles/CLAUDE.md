@@ -48,10 +48,10 @@ partir de cet index.
   consigné dans `docs/journal-des-problemes.md`, résolu ou non : à la fin du
   diagnostic, Claude propose l'entrée.
 - Les conversations avec Claude Code, source des documents, sont archivées en
-  version lisible à l'ouverture de chaque PR pour les membres qui l'ont choisi
+  version lisible à chaque publication d'une PR pour les membres qui l'ont choisi
   (skill `archiver-les-conversations`, module « conversations et jetons »).
-- Les jetons Claude Code utilisés pour le dépôt sont comptés à l'ouverture de
-  chaque PR et au moins une fois par semaine, pour tous les membres
+- Les jetons Claude Code utilisés pour le dépôt sont comptés à chaque
+  publication d'une PR et au moins une fois par semaine, pour tous les membres
   (`docs/consommation-ia/`, même skill).
 - Tout document modifié voit sa date « Dernière mise à jour » actualisée.
 
@@ -339,7 +339,8 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
 - Chaque réponse suit `docs/guide-prompting.md`, « Répondre à Claude Code » :
   - si le message reçu traite plusieurs points ou contient une décision, commencer
     par une ligne en italique qui dit comment il a été lu ;
-  - si la réponse attend au moins une réponse, le modèle de réponse vide (Q1, Q2…)
+  - dans chaque réponse (la question de la suite est toujours posée), le modèle
+    de réponse vide (Q1, Q2…)
     tout en haut, et le même rempli avec tes propositions tout en bas, chacun
     dans un bloc à copier (bloc de code `text`), une ligne vide entre chaque
     question ; l'effort entre crochets seulement sur une ligne qui lance un
@@ -402,7 +403,7 @@ se propager une fois le plan validé.
 | Préparer une PR | `preparer-la-pr` |
 | Renommer une conversation | `preparer-la-pr` (règle de nommage « PR #N : sujet ») |
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
-| Compter ses jetons Claude Code (à l'ouverture de chaque PR et au moins chaque semaine, tous les membres) | `archiver-les-conversations` (section 5) |
+| Compter ses jetons Claude Code (à chaque publication d'une PR et au moins chaque semaine, tous les membres) | `archiver-les-conversations` (section 5) |
 | Ajouter un commit à une PR sur laquelle d'autres PR sont empilées (module PR empilées) | `completer-une-pr-empilee` |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
 | Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |
