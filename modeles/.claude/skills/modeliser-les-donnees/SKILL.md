@@ -54,12 +54,3 @@ Parcourir chaque point, l'annoncer dans le plan, puis le reprendre dans la rubri
 - Toute opération vers l'extérieur (email, signature électronique, autre service) peut être
   relancée sans effet en double : identifiant unique de demande, état enregistré
   avant l'envoi.
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- everything-claude-code d'affaan-m (licence MIT) : listes de contrôle Django et PostgreSQL.
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : opérations relançables sans doublon.
-- Carrousel de JPLoft (@jploftofficial, 30/09/2026) sur le passage d'un prototype en
-  production.

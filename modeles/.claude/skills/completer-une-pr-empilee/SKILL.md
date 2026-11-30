@@ -168,10 +168,3 @@ Pour chacune, jusqu'au haut de la pile, une fusion de la branche juste en dessou
 - Dans le projet d'origine, des commits ajoutés à une PR du bas n'ont pas été
   reportés sur les PR d'un autre membre posées dessus : les reposer aurait réécrit
   ses commits pendant qu'il reposait lui-même la pile. D'où la règle de la fusion.
-
-## Sources d'inspiration
-
-Aucune source extérieure : procédure tirée du premier déplacement de ce type dans
-le projet d'origine (corrections de la relecture structurelle d'une PR, d'abord
-écrites dans la PR du dessus), du cas des commits non reportés ci-dessus, et de la
-rubrique « PR empilées » de `docs/guide-git.md`.

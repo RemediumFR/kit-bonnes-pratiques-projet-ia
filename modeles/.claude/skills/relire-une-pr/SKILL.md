@@ -60,12 +60,3 @@ Le rapport est rédigé en français et remis à l'humain : ne rien publier sur 
 - Terminer par ce qui n'a pas été relu en détail, s'il y en a.
 - Les corrections retenues vont dans la branche de la PR relue, même si d'autres PR
   sont empilées au-dessus (skill `completer-une-pr-empilee`, module « PR empilées »).
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- Ponytail (`DietrichGebert/ponytail`, licence MIT) : un cas concret par remarque, trois
-  niveaux de gravité, pas d'avis de goût.
-- everything-claude-code d'affaan-m (licence MIT) : ne signaler que le certain, une relecture
-  sans remarque est valable, relire avec un regard neuf.

@@ -184,13 +184,3 @@ place réservée.
   vérifié, déduit, supposé.
 - Terminer par ce qui n'a pas été vérifié et les risques.
 - Les choix faits seront repris dans la PR (skill `preparer-la-pr`).
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- Ponytail (`DietrichGebert/ponytail`, licence MIT) : lire avant d'agir, lister tout ce qui sera
-  touché, échelle « moins de code », ce qu'on ne retire jamais.
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : reformuler la demande avant d'agir.
-- Série vidéo « How To Become a 10x AI-Native Developer » de @youraveragetechbro
-  (épisode 6) : la demande en trois parties.

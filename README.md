@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 29/11/2026.
+Dernière mise à jour : 30/11/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -49,7 +49,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
-| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
+| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `REMERCIEMENTS.md` (auteurs des idées reprises, à garder, à l'essai), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, une base de test par dossier, mêmes données Faker sur le poste et en CI, jeu de données fictif en squelette) ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (saisies sans erreur 500, verrous, réponses à choix, service extérieur, données de démonstration) et méthode de la revue de sécurité complète (`docs/securite.md`, `docs/listes-de-controle.md`) | à jour (lot 5D) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API avec pannes programmées et réponses retenues, aides communes et captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (client de l'API et session, chargement des écrans, pages et rangement, fenêtres, formulaires et actions) ; risques de l'interface dans `docs/securite.md` | à jour (lot 5E) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` ; règles du schéma exact (`docs/architecture.md`, « Schéma OpenAPI ») ; skill `lancer-la-demo` (démo sur le poste, en squelette) | à jour (lot 5D) ; seulement si les deux modules sont présents |
@@ -235,10 +235,10 @@ dépôt, quels outils du kit il a et dans quelle version, et range les outils
 personnels (skills communs à tous ses dépôts) en une seule copie, liée dans
 `~/.claude`.
 
-Différence avec l'idée d'origine (sources de `accueil/README.md`) : on n'y modifie
-jamais un autre dépôt. Chaque modification se fait dans une session ouverte dans
-le dépôt concerné, la seule où ses règles, ses skills et ses hooks s'appliquent ;
-les dépôts d'équipe gardent leur copie des outils du kit.
+Différence avec l'idée d'origine (`modeles/REMERCIEMENTS.md`, Matt Pocock) : on
+n'y modifie jamais un autre dépôt. Chaque modification se fait dans une session
+ouverte dans le dépôt concerné, la seule où ses règles, ses skills et ses hooks
+s'appliquent ; les dépôts d'équipe gardent leur copie des outils du kit.
 
 Mise en place : `accueil/README.md`, « Mise en place ». Le modèle a ses propres
 repères `<à adapter : …>` (12 lignes dans 6 fichiers : `git grep -c "<à adapter"
@@ -372,9 +372,10 @@ est dans `INVENTAIRE.md`, section 4.
 
 ## Origine
 
-Les règles et procédures s'inspirent de ressources publiques, citées dans chaque
-skill concerné et dans `BONNES-PRATIQUES.md` (« Sources d'inspiration ») : garder ces
-mentions en adaptant les fichiers.
+Les règles et procédures s'inspirent de ressources publiques. Leurs auteurs sont
+remerciés dans `modeles/REMERCIEMENTS.md`, une entrée par source, copié avec les
+modèles : garder ce fichier en adaptant les modèles, et y créditer chaque idée
+nouvelle (skill `revue-des-ressources`, section 6).
 
 ## Licence et auteur
 

@@ -89,13 +89,7 @@ Dernière mise à jour : JJ/MM/AAAA.
 - « Ouvrir chaque conversation de travail dans le dépôt » (`docs/guide-prompting.md`
   des dépôts) reste vrai.
 
-## Sources d'inspiration
+## Remerciements
 
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur
-partage.
-
-- Vidéo de Matt Pocock (@mattpocockuk) sur le « home repo », 12/11/2026 : un dépôt
-  unique d'où l'on atteint ses autres dépôts par de simples chemins écrits dans le
-  fichier de consignes. Adaptée ici : l'auteur y lance l'agent pour travailler sur
-  tous ses dépôts et y range tous ses skills ; ici, l'accueil lit et prépare, et
-  ne garde que les outils personnels.
+L'idée du dépôt d'accueil vient d'une vidéo de Matt Pocock (@mattpocockuk) sur le
+« home repo » ; crédit et adaptation : `modeles/REMERCIEMENTS.md` du kit.
