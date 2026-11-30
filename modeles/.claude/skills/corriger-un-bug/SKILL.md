@@ -60,11 +60,3 @@ fausse, ou si la cause reste inconnue : proposer l'entrée du journal (modèle e
 critères en tête du document), même pour un problème hors du code (outil, poste,
 CI). La règle durable qui en découle va dans le document thématique, qui renvoie à
 l'entrée.
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : reproduire d'abord, chercher la vraie
-  cause, défaire une hypothèse démentie.
-- everything-claude-code d'affaan-m (licence MIT) : le test qui échoue avant la correction.

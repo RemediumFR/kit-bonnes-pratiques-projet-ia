@@ -125,11 +125,3 @@ CI. Elle sert d'indicateur : ne pas écrire de test inutile pour la faire monter
 
 Indiquer la commande lancée et un extrait du résultat. Pour un test de bug : le
 résultat avant correction (échec) et après (succès).
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : tester le comportement, pas
-  l'implémentation.
-- everything-claude-code d'affaan-m (licence MIT) : les familles de cas limites.

@@ -390,13 +390,3 @@ d'origine, à remplacer par les siennes.
 | JJ/MM/AAAA | Affirmation chiffrée sans vérifier sa source : une conclusion sur le coût tirée d'une comparaison de jetons, alors que le coût figurait dans une autre colonne du même fichier. Relevé par un membre. Première occurrence. | Avant d'affirmer un chiffre, lire la colonne qui répond à la question posée, citer le fichier et la colonne, et dire si c'est vérifié ou déduit. |
 | JJ/MM/AAAA | Répartition chiffrée sans contrôle de complétude : un élément oublié dans un classement, d'où des parts fausses. Repéré avant le commit. Deuxième erreur de la famille « chiffre affirmé sans vérification ». | Vérifier qu'une répartition couvre tout : chaque élément classé une fois, et la somme des parts égale au total, avant d'affirmer une part. |
 | JJ/MM/AAAA | Session lancée en mode boosté qui rend la main juste après le rapport d'une revue (`/security-review`), sans envoyer son rapport à la conversation qui l'a lancée : trois sessions sur trois, dont une malgré une consigne qui l'interdisait. Même famille qu'un oubli du modèle de réponse après une revue qui imposait son format (consigne de format suivie comme une fin). | Envoyer le rapport par message avant de rendre la main, comme l'exige chaque consigne (skill `travailler-en-mode-booste`, section 8, « Rapport par SendMessage »). Relance d'office par message (même passage du skill). Contrôle automatique : `turn_guard.py` refuse une fois la fin du tour d'une session lancée dont la consigne demande un rapport, tant qu'aucun message « Rapport de la PR … » n'est parti (`docs/outils.md`, « Contrôles de fin de tour »). Rejoué sur les vraies conversations du projet d'origine : deux des trois arrêts sont refusés ; le troisième était une attente de tests en arrière-plan, que le contrôle laisse passer à juste titre. |
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- Série vidéo « How To Become a 10x AI-Native Developer » de @youraveragetechbro
-  (épisode 6) : la demande en trois parties, et la mise en garde finale.
-- pstack de Lauren Tan (`cursor/plugins`, licence MIT) : la reformulation de la demande.
-- « Répondre à Claude Code » : pratique du projet d'origine (réponses segmentées par
-  point), mise en règle après plusieurs points perdus dans de longues réponses.

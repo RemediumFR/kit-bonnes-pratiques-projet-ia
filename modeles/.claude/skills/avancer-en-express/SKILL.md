@@ -201,9 +201,3 @@ Exemple de journal :
 | D1 | Transcription avec le modèle déjà en cache | ligne 2 | `revue-des-ressources`, section 1 : rien n'est installé ni téléchargé | télécharger un modèle plus précis (mis de côté, ligne 15) | relancer après accord | gardée d'office |
 | D2 | Nom d'outil mal écrit sur une capture rapproché du bon outil, homonyme écarté | ligne 5 | `revue-des-ressources`, « Pièges constatés » : noms approximatifs | l'homonyme | corriger la fiche, relancer le sous-agent | gardée d'office |
 | D3 | Faits sur les outils D recueillis par deux agents `lecteur` (Haiku), en lecture seule | ligne 4 | `docs/guide-prompting.md`, « Sous-agents » : lecture simple sur Haiku | un seul sous-agent sur le modèle de la session | relancer | gardée d'office |
-
-## Sources d'inspiration
-
-Aucune source extérieure : procédure tirée d'une revue des ressources du projet
-d'origine, où le membre est intervenu à de nombreuses étapes qui pouvaient tourner
-seules.

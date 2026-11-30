@@ -206,15 +206,3 @@ Relevés dans le projet d'origine du kit :
   oublis, dont un document qui contredisait une décision.
 - Une revue longue s'étire sur plusieurs jours : écrire la date du jour vérifiée
   (commande `date`), jamais déduite de la conversation.
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur
-partage.
-
-- `claude-video` de Bradley Bonanno (`bradautomates/claude-video`, licence MIT) :
-  images aux changements de plan, horodatage de chaque image, nombre d'images
-  selon la durée, consignes de lecture des images.
-
-Le reste de la procédure est tiré d'une revue de veille du projet d'origine du
-kit.

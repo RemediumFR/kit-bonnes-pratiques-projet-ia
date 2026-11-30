@@ -105,12 +105,3 @@ Dans l'application de bureau de Claude, un navigateur intégré permet de regard
 d'essayer un écran (`npm run dev`, configuration `.claude/launch.json`) : utile pour
 explorer. La preuve d'une PR reste les vérifications Playwright, reproductibles et
 rejouées par la CI ; la ligne de commande de Claude Code n'a pas ce navigateur.
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- Documentation de Playwright (Microsoft, licence Apache-2.0) : configuration,
-  projets par taille d'écran, serveur lancé par les vérifications.
-- axe-core de Deque (licence MPL-2.0) et `@axe-core/playwright` : règles
-  d'accessibilité WCAG vérifiées automatiquement.

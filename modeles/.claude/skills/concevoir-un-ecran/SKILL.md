@@ -211,20 +211,3 @@ par la règle choisie :
 - Styles visuels à la mode (panneaux translucides et flous, cases de tailles
   variées, titre énorme, formes 3D douces) : en reprendre un pour une surface, ou
   aucun ? Les règles communes (section 4) écartent déjà les dégradés criards.
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- taste-skill de Leon Lin (dépôt `Leonxlnx/taste-skill`, licence MIT), évalué et
-  non installé : règles de système, de couleur, de texte, de boutons, de
-  formulaires, d'accessibilité, de mouvement et de contenu, adaptées à un
-  logiciel (section 6).
-- Règles pour l'accessibilité des contenus web (WCAG 2.2, W3C) : seuils de contraste
-  du texte et des contrôles.
-- Emil Kowalski, dépôt `emilkowalski/skills` (licence MIT), skills
-  `review-animations` et `break-ui`, évalués et non installés : courbe de sortie,
-  plafond de durée, fréquence d'usage, mouvement réduit, pires données (sections 6
-  et 9).
-- « 20 Principles of UX & Animation » (@charles.unemployed) : saisie tolérante (loi
-  de Postel), durée des animations.

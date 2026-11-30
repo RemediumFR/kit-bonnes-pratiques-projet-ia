@@ -509,10 +509,3 @@ lancée pour préparer une PR (section 8). Garde-fous, tous obligatoires :
 - **Cohérence** : si la leçon demanderait de changer aussi `CLAUDE.md` ou un autre
   document (« Si un skill ou ce fichier change, vérifier que l'autre reste
   cohérent »), ne rien modifier : la proposer dans le bilan.
-
-## Sources d'inspiration
-
-Aucune source extérieure : procédure tirée, dans le projet d'origine, de la
-publication à la main d'une PR empilée (attente de l'ouverture de la PR
-précédente, intégration, contrôle de la pile refait juste avant l'envoi), puis de
-l'attente de la fin de la conversation de la PR précédente.
