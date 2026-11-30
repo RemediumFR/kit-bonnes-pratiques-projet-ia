@@ -342,7 +342,9 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   ligne d'environ 40 mots, avec le lien vers la PR : jamais de récit, le détail est
   dans la PR et les documents. Ainsi chaque membre sait ce qu'ont fait les autres ;
   dans le même commit, l'auteur retire les lignes des autres membres qu'il a déjà
-  lues. 1 000 mots au plus : la règle « cinq minutes de lecture » n'était pas tenue
+  lues (pensé pour deux membres : à trois ou plus, une ligne peut partir avant
+  qu'un troisième l'ait lue ; limite connue, à revoir quand une équipe de trois
+  utilisera le kit). 1 000 mots au plus : la règle « cinq minutes de lecture » n'était pas tenue
   dans le projet d'origine tant qu'elle n'était pas chiffrée. Au-delà, les plus
   anciennes lignes se regroupent par sujet et par auteur, les 5 plus récentes
   restant entières, et un contrôle au commit (`pre-commit`) refuse un fichier trop

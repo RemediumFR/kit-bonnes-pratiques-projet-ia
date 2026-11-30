@@ -28,7 +28,9 @@ Mode d'emploi de la mise à jour (invisible à l'affichage ; docs/outils.md,
      removable` les donne (lignes dont toutes les PR sont d'autres membres et
      lues par lui ; lectures notées seulement avec la lecture au démarrage,
      ci-dessous, sinon l'auteur les repère lui-même) ; une consigne encore à faire passe dans « Ce qui
-     t'attend » ;
+     t'attend ». Limite : pensé pour deux membres ; à trois ou plus, une ligne
+     peut être retirée avant qu'un troisième membre l'ait lue (`docs/outils.md`,
+     limites de la lecture au démarrage) ;
   4. si le fichier dépasse 1 000 mots affichés (hors ce mode d'emploi et les
      adresses des liens ; `welcome.py count`) : les 5 lignes les plus récentes
      restent entières, les plus anciennes se regroupent par sujet et par auteur,

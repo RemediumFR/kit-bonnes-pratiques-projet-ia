@@ -657,7 +657,8 @@ il a besoin (bibliothèque standard), ou retirer son bloc de
 - **Limites connues** :
   - pensé pour deux membres : une ligne est retirée dès que l'auteur de la PR
     suivante l'a lue, même si un troisième membre ne l'a pas encore lue :
-    limite connue, à trancher par l'équipe si elle dépasse deux membres ;
+    limite connue, à trancher par l'équipe si elle dépasse deux membres (piste :
+    ne retirer une ligne qu'une fois lue par tous les autres membres) ;
   - aucun résumé quand aucune PR n'est ouverte : le hook lit
     `docs/bienvenue.md` sur la branche du haut de la pile, qu'il trouve sur la
     ligne « Haut de la pile : PR #N (branche) » du contrôle ; une équipe qui

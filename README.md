@@ -43,8 +43,9 @@ aux changements de plan sont entrés ainsi, à l'essai.
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
 Code dans un terminal ; des postes Windows avec Git Bash ; une équipe francophone ;
 une feuille de route par étapes. La page d'accueil retire une ligne dès que
-l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
-`INVENTAIRE.md`, section 8).
+l'auteur de la PR suivante l'a lue : pensé pour deux membres, limite gardée
+telle quelle jusqu'à ce qu'une équipe de trois utilise le kit (`INVENTAIRE.md`,
+section 8 ; `modeles/docs/bienvenue.md` et `docs/outils.md`).
 
 ## Ce que contient `modeles/`, bloc par bloc
 

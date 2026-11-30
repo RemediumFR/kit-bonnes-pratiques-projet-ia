@@ -342,7 +342,7 @@ d'origine :
 
 | Point | État au 25/11/2026 |
 |---|---|
-| Page d'accueil, équipe de plus de deux membres : l'auteur d'une PR retire les lignes des autres membres qu'il a lues, alors qu'un troisième membre ne les a peut-être pas encore lues | la source, à deux membres, ne rencontre pas le cas ; le kit garde sa règle et le signale dans les hypothèses du `README.md`. Piste : ne retirer une ligne qu'une fois lue par tous les autres membres. **Décision du 29/11/2026** : en attente : question reposée au membre (la règle touche `docs/bienvenue.md` et `welcome.py`, pas le dépôt d'accueil). |
+| Page d'accueil, équipe de plus de deux membres : l'auteur d'une PR retire les lignes des autres membres qu'il a lues, alors qu'un troisième membre ne les a peut-être pas encore lues | la source, à deux membres, ne rencontre pas le cas ; le kit garde sa règle et le signale dans les hypothèses du `README.md`. Piste : ne retirer une ligne qu'une fois lue par tous les autres membres. **Décision du 30/11/2026** : écart gardé, à revoir quand une équipe de trois membres utilisera le kit ; limite écrite là où la règle s'applique (mode d'emploi de `docs/bienvenue.md`, `docs/outils.md`, catalogue, `README.md`). |
 | Modèle de réponse : `CLAUDE.md` dit encore « si la réponse attend au moins une réponse », alors que le guide-prompting dit « dans chaque réponse », sans exception | même écart dans la source ; cohérent sur le fond (la question de la suite est toujours posée), mais un débutant peut y lire une dispense. Le kit reste identique à la source ; à aligner d'abord dans le projet d'origine. **Décision du 29/11/2026** : corrigé dans le kit : « dans chaque réponse ». |
 
 Repéré en écrivant le lot 5B (25/11/2026), à trancher ou à écrire d'abord dans le
@@ -1774,7 +1774,7 @@ fichiers de `accueil/`.
 | `modeles/CLAUDE.md` | modèle de réponse « dans chaque réponse » (P9) ; archive et comptage « à chaque publication d'une PR » (P14) |
 | `modeles/docs/guide-git.md` | pile à deux hauts : archive perdue plutôt que refusée, conflit sur les archives réglé par le pilote, jamais à la main (P11) |
 | `modeles/docs/guide-prompting.md` | session liée « hors du mode boosté » (P25) ; une seule puce sur les sous-agents qui modifient les mêmes fichiers (P26) |
-| `modeles/docs/outils.md` | « à chaque publication d'une PR » (P14) ; « Où le hook est lu » : règle établie (P16) |
+| `modeles/docs/outils.md` | « à chaque publication d'une PR » (P14) ; « Où le hook est lu » : règle établie (P16) ; limite à deux membres de la lecture au démarrage : piste notée (P8) |
 | `modeles/docs/questions-ouvertes.md` | deux lignes à l'essai : leçons de `preparer-une-modification` (P3), section du skill `ecrire-des-tests` (P20) |
 | `modeles/.claude/skills/preparer-une-modification/SKILL.md` | section 3 : leçons « appelants » et « choix sensibles », à l'essai (P3) |
 | `modeles/.claude/skills/preparer-la-pr/SKILL.md` | section 6 : seconde branche reposée avant l'envoi, fusionnée ensuite (P4) ; la description complète reprend les cases de la réservation (P5) ; section 4 : « à chaque publication » (P14) |
@@ -1783,7 +1783,8 @@ fichiers de `accueil/`.
 | `modeles/.claude/skills/ecrire-des-tests/SKILL.md` | règle des dates dans `parametrize` (P19) ; section « Prouver que les tests détectent une erreur » marquée à l'essai (P20) |
 | `modeles/.claude/hooks/project_guard.py` | ligne 119 : `PROGRA~1`, nom court générique, à la place de celui d'un poste |
 | `.claude/settings.json` (nouveau), `CLAUDE.md` du kit, `README.md` | garde-fous du kit lui-même, à l'essai (D13) |
-| `BONNES-PRATIQUES.md` | « Lire avant de proposer » : les deux leçons, à l'essai (P3) |
+| `BONNES-PRATIQUES.md` | « Lire avant de proposer » : les deux leçons, à l'essai (P3) ; page d'accueil : limite à deux membres (P8) |
+| `modeles/docs/bienvenue.md` | mode d'emploi, étape 3 : limite à deux membres (P8) |
 | `INVENTAIRE.md` | section 8 (décision sur chaque ligne, formule « à essayer dans un dépôt qui utilise le kit » pour les quatre modules, garde-fous du kit) et cette entrée |
 
 Décisions du membre (numéros de la proposition, résumé) :
@@ -1796,7 +1797,7 @@ Décisions du membre (numéros de la proposition, résumé) :
 | P4, P5, P9, P11, P13 à P16, P19, P25 à P27 | corrigés dans le kit |
 | P6, P24 | écarts gardés |
 | P7 | les neuf pratiques non cochées entrent dans le kit, à l'essai, dans une PR backend à part |
-| P8 | en attente : le membre a lu « page d'accueil » comme le dépôt d'accueil ; la question porte sur `docs/bienvenue.md` d'un projet, reposée |
+| P8 | écart gardé le 30/11/2026 (la question porte sur `docs/bienvenue.md` d'un projet, pas sur le dépôt d'accueil) : à revoir quand une équipe de trois utilisera le kit ; limite écrite dans le mode d'emploi de `docs/bienvenue.md`, `docs/outils.md`, le catalogue et le `README.md` |
 | P10, P18, P22, P23 | écartés : le kit est déjà juste, ou l'action ne concerne que la source |
 | D13 | `turn_guard.py` en hook `Stop` et règles `deny` sur `gh pr merge` et l'envoi vers `main` ; pas `push_guard.py` (il exige l'archive et les jetons, que le kit n'a pas) |
 | Ligne 119 | `PROGRA~1` |
@@ -1808,7 +1809,7 @@ Laissé à plus tard :
 - PR backend : les neuf pratiques de P7, à l'essai ;
 - script de contrôle avant PR (repères, noms propres, gitleaks), la liste des
   noms restant hors du dépôt ;
-- P8, selon la réponse du membre.
+- P8 : correction de `welcome.py` quand une équipe de trois utilisera le kit.
 
 Vérifications : voir la description de la PR.
 
