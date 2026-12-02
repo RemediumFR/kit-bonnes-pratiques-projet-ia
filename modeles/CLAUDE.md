@@ -19,9 +19,10 @@ d'un membre, pour vérifier l'origine d'une décision.
 
 ## Consignes du dépôt
 
-- Les skills de `.claude/skills/` sont des copies fidèles du kit de bonnes
-  pratiques : on ne les modifie pas ici. Chacun commence par une ligne qui
-  demande de lire le fichier `DEPOT.md` de son dossier, s'il existe.
+- Les skills du kit de bonnes pratiques, dans `.claude/skills/`, en sont des
+  copies fidèles : on ne les modifie pas ici. Chacun commence par une ligne qui
+  demande de lire le fichier `DEPOT.md` de son dossier, s'il existe. Un skill
+  propre au dépôt, rangé à côté, n'a pas besoin de cette ligne.
 - `DEPOT.md` porte les consignes propres à ce dépôt, en deux rubriques :
   « Ajouts » (dont les valeurs que le skill attend du dépôt) et
   « Remplacements ». Chaque remplacement cite le passage du skill qu'il

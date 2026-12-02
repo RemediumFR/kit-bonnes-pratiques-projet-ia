@@ -7,7 +7,11 @@ rubriques : « Ajouts » (dont les valeurs que le skill attend du dépôt) et
 
 Ce test refuse, avec un message qui nomme le fichier et le remplacement :
 
-- un skill sans la ligne de tête entière, qui demande de lire `DEPOT.md` ;
+- un skill du kit sans la ligne de tête entière, qui demande de lire
+  `DEPOT.md`. Seuls les skills du kit sont contrôlés, d'après leur nom
+  (`KIT_SKILLS`) : un skill propre au dépôt n'est jamais refusé faute de cette
+  ligne, et un skill du kit que le dépôt n'a pas repris n'est pas exigé. Dans
+  le kit seulement, un test tient cette liste égale au dossier des skills ;
 - un `DEPOT.md` vide, sans ses deux rubriques une fois chacune et dans l'ordre,
   ou sans `SKILL.md` à côté ;
 - sous « Remplacements », un texte qui n'est ni un bloc `### R<n> — …` ni
@@ -56,6 +60,36 @@ MIN_QUOTE = 20
 BLOCK_TITLE = re.compile(r"### R(\d+) — \S.*")
 EXPECTED = re.compile(r"valeur du dépôt « ([a-z0-9-]+) »")
 GIVEN = re.compile(r"- Valeur « ([a-z0-9-]+) » :(.*)")
+# Skills livrés par le kit : les seuls dont la ligne de tête est contrôlée. Un
+# skill ajouté au kit s'ajoute ici (test_kit_skills_are_listed le rappelle).
+KIT_SKILLS = (
+    "accueillir-un-membre",
+    "archiver-les-conversations",
+    "avancer-en-express",
+    "cloturer-session",
+    "completer-une-pr-empilee",
+    "concevoir-un-ecran",
+    "corriger-un-bug",
+    "ecrire-des-tests",
+    "ecrire-du-typescript",
+    "lancer-la-demo",
+    "modeliser-les-donnees",
+    "nettoyer-le-projet",
+    "pause-avant-limite",
+    "preparer-la-pr",
+    "preparer-une-modification",
+    "relecture-structurelle",
+    "relire-une-pr",
+    "revue-des-ressources",
+    "travailler-en-mode-booste",
+    "verifier-dans-l-application",
+)
+# Dans le kit, ce test vit dans `modeles/.claude/hooks/tests/`, à côté de
+# `INVENTAIRE.md` du kit ; dans un dépôt, dans `.claude/hooks/tests/`.
+IN_KIT = (
+    CLAUDE_FOLDER.parent.name == "modeles"
+    and (CLAUDE_FOLDER.parents[1] / "INVENTAIRE.md").is_file()
+)
 
 
 def squash(text: str) -> str:
@@ -79,6 +113,22 @@ def skill_errors(name: str, skill_text: str) -> list[str]:
     return [
         f"{name} : la ligne de tête qui demande de lire DEPOT.md manque ou est incomplète"
     ]
+
+
+def kit_skill_files(skills: Path) -> list[Path]:
+    """`SKILL.md` des skills du kit présents dans `skills` ; ni les skills
+    propres au dépôt, ni ceux du kit que le dépôt n'a pas repris."""
+    files = (skills / name / "SKILL.md" for name in KIT_SKILLS)
+    return [path for path in files if path.is_file()]
+
+
+def head_line_errors(skills: Path) -> list[str]:
+    """La ligne de tête de chaque skill du kit présent dans `skills`."""
+    errors: list[str] = []
+    for path in kit_skill_files(skills):
+        name = f"{path.parent.name}/SKILL.md"
+        errors += skill_errors(name, path.read_text(encoding="utf-8"))
+    return errors
 
 
 def expected_keys(skill_texts: str) -> set[str]:
@@ -227,10 +277,19 @@ SKILL_FILES = sorted(SKILLS.glob("*/SKILL.md"))
 DEPOT_FILES = sorted(SKILLS.glob("*/DEPOT.md"))
 
 
-@pytest.mark.parametrize("skill_file", SKILL_FILES, ids=lambda path: path.parent.name)
+@pytest.mark.parametrize(
+    "skill_file", kit_skill_files(SKILLS), ids=lambda path: path.parent.name
+)
 def test_skill_starts_with_the_head_line(skill_file: Path) -> None:
     name = f"{skill_file.parent.name}/SKILL.md"
     assert skill_errors(name, skill_file.read_text(encoding="utf-8")) == []
+
+
+def test_kit_skills_are_listed() -> None:
+    """Dans le kit seulement : `KIT_SKILLS` nomme tous ses skills, et rien d'autre."""
+    if not IN_KIT:
+        pytest.skip("hors du kit : la liste ne se compare pas aux skills du dépôt")
+    assert sorted(path.parent.name for path in SKILL_FILES) == list(KIT_SKILLS)
 
 
 @pytest.mark.parametrize("depot_file", DEPOT_FILES, ids=lambda path: path.parent.name)
@@ -312,6 +371,22 @@ def test_accepts_a_well_formed_depot_md() -> None:
     assert expected_keys(SKILL + REFERENCE) == {"services-tiers"}
     assert value_errors(NAME, {"services-tiers"}, DEPOT) == []
     assert value_errors(NAME, set(), None) == []
+
+
+def test_only_kit_skills_need_the_head_line(tmp_path: Path) -> None:
+    """Un skill propre au dépôt passe sans ligne de tête ; un skill du kit,
+    non ; un skill du kit absent n'est pas exigé."""
+    without_head = SKILL.replace(HEAD + chr(10), "")
+    for name in ("mon-skill-du-depot", "preparer-la-pr"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "SKILL.md").write_text(without_head, encoding="utf-8")
+    assert [path.parent.name for path in kit_skill_files(tmp_path)] == [
+        "preparer-la-pr"
+    ]
+    message = skill_errors("preparer-la-pr/SKILL.md", without_head)
+    assert message and head_line_errors(tmp_path) == message
+    (tmp_path / "preparer-la-pr" / "SKILL.md").write_text(SKILL, encoding="utf-8")
+    assert head_line_errors(tmp_path) == []
 
 
 def test_refuses_a_skill_without_the_full_head_line() -> None:
