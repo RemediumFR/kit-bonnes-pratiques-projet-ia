@@ -668,27 +668,38 @@ class ExpectedSkill:
     skills: tuple[str, ...]
 
 
-def _backend(path: str, code_folders: Sequence[str] = KIT_CODE_FOLDERS) -> bool:
+def _backend(
+    path: str,
+    code_folders: Sequence[str] = KIT_CODE_FOLDERS,
+    ignore_case: bool = False,
+) -> bool:
     """Fichier sous un dossier du code serveur (`projet.dossiers_code`).
 
     Chaque dossier est ramené à sa forme simple, comme le fait le rappel de
     skill (`.claude/hooks/skill_reminder.py`) : « ./backend », « backend//api »
     ou « backend\\api » désignent le même dossier que « backend », « backend/api ».
+    `ignore_case` : casse ignorée, comme le rappel de skill ; seulement pour les
+    dossiers lus dans kit.toml, pour qu'un dépôt sans lui mesure comme avant.
     """
     simple = (
         PurePosixPath(folder.replace("\\", "/")).as_posix() for folder in code_folders
     )
-    return path.startswith(tuple(f"{folder}/" for folder in simple))
+    prefixes = tuple(f"{folder}/" for folder in simple)
+    if ignore_case:
+        return path.lower().startswith(tuple(p.lower() for p in prefixes))
+    return path.startswith(prefixes)
 
 
 def expected_skills(
     code_folders: Sequence[str] = KIT_CODE_FOLDERS,
+    ignore_case: bool = False,
 ) -> tuple[ExpectedSkill, ...]:
     """Skills attendus selon les fichiers modifiés ; `code_folders` : dossiers
-    du code serveur (`projet.dossiers_code` de kit.toml)."""
+    du code serveur (`projet.dossiers_code` de kit.toml), comparés sans tenir
+    compte de la casse si `ignore_case`."""
 
     def backend(path: str) -> bool:
-        return _backend(path, code_folders)
+        return _backend(path, code_folders, ignore_case)
 
     return (
         ExpectedSkill(
@@ -759,6 +770,7 @@ def report_skills(
     conversations: list[Conversation],
     code_folders: Sequence[str] = KIT_CODE_FOLDERS,
     depot_skills: Sequence[str] | None = None,
+    ignore_case: bool = False,
 ) -> list[str]:
     """Rapport `skills` : skill attendu ouvert, documents lus avant de modifier,
     DEPOT.md lu après l'ouverture de son skill.
@@ -767,7 +779,7 @@ def report_skills(
     un DEPOT.md, ceux du dossier des skills du dépôt par défaut.
     """
     lines = ["== Skill attendu ouvert (outil Skill ou lecture du SKILL.md)"]
-    for expected in expected_skills(code_folders):
+    for expected in expected_skills(code_folders, ignore_case):
         concerned = [
             c for c in conversations if any(map(expected.matches, c.edited_files))
         ]
@@ -893,14 +905,19 @@ def report_depots(
     return lines
 
 
+def _skills_with_kit_values(conversations: list[Conversation]) -> list[str]:
+    """Rapport `skills` avec les dossiers du code de kit.toml, comparés sans
+    tenir compte de la casse ; sans kit.toml, ceux du kit, comme avant."""
+    values = load_kit_values()
+    return report_skills(conversations, values.code_folders, ignore_case=values.found)
+
+
 # Rapports, par nom : chacun reçoit les conversations principales et celles
 # des sous-agents (seul `lectures` se sert des secondes).
 REPORTS: dict[str, Callable[[list[Conversation], list[Conversation]], list[str]]] = {
     "lectures": report_reads,
     "contexte": lambda conversations, _subagents: report_context(conversations),
-    "skills": lambda conversations, _subagents: report_skills(
-        conversations, load_kit_values().code_folders
-    ),
+    "skills": lambda conversations, _subagents: _skills_with_kit_values(conversations),
 }
 
 

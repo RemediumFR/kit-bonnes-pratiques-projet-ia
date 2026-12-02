@@ -187,6 +187,14 @@ def test_backend_follows_the_code_folders(
     assert mr._backend(path, folders) is expected
 
 
+def test_case_is_ignored_only_when_asked() -> None:
+    """Dossiers lus dans kit.toml : casse ignorée, comme le rappel de skill.
+    Sans kit.toml, la comparaison d'avant, sensible à la casse."""
+    assert mr._backend("Backend/models.py", ("backend",), ignore_case=True)
+    assert mr._backend("backend/models.py", ("Backend",), ignore_case=True)
+    assert not mr._backend("Backend/models.py", ("backend",))
+
+
 def test_skills_report_reads_the_code_folders_of_kit_toml(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -200,6 +208,14 @@ def test_skills_report_reads_the_code_folders_of_kit_toml(
     conversation = Conversation()
     conversation.edit(f"{WORKTREE}/src/tests/test_x.py")
     parsed = [parse(conversation, tmp_path / "c")]
+    lines = mr.REPORTS["skills"](parsed, [])
+    assert (
+        "- modifie des tests pytest (1 conversations) : ecrire-des-tests : 0/1" in lines
+    )
+    # Dossier écrit avec une autre casse dans kit.toml : retrouvé quand même.
+    kit.write_text(
+        kit.read_text(encoding="utf-8").replace('["src"]', '["SRC"]'), encoding="utf-8"
+    )
     lines = mr.REPORTS["skills"](parsed, [])
     assert (
         "- modifie des tests pytest (1 conversations) : ecrire-des-tests : 0/1" in lines

@@ -227,13 +227,15 @@ def test_source_option_does_not_read_the_accueil_file(
         pytest.param(
             {"modele": "modele-z"},
             2,
-            "modèle absent de la table des tarifs",
+            "modèle absent de la table des tarifs du dépôt : mettre à jour "
+            "{tarifs} d'après celle du kit",
             id="modele-sans-tarif",
         ),
         pytest.param(
             {"vitesse": "fast", "modele": "modele-b"},
             2,
-            "modèle absent de la table des tarifs",
+            "modèle absent de la table des tarifs du dépôt : mettre à jour "
+            "{tarifs} d'après celle du kit",
             id="vitesse-sans-tarif",
         ),
         pytest.param(
@@ -255,8 +257,8 @@ def test_malformed_accueil_file_is_refused_without_writing(
     assert full_count(ws) == 1
     err = capsys.readouterr().err
     assert (
-        err.strip()
-        == f"Coûts de l'accueil, ligne {line} : {reason}. Rien n'a été écrit."
+        err.strip() == f"Coûts de l'accueil, ligne {line} : "
+        f"{reason.format(tarifs=ws.docs / 'tarifs.csv')}. Rien n'a été écrit."
     )
     # Ni le contenu ni le chemin du fichier ne sont recopiés.
     for value in change.values():

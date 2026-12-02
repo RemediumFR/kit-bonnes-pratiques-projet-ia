@@ -60,7 +60,14 @@ INVALID = {
     "tableaux-trop-imbriques": "a = " + "[" * 30_000,
     "tables-trop-imbriquees": "a = " + "{ b = " * 5_000,
     "entier-trop-long": VALID + "[seuils]\ncontexte_jetons = 1" + "0" * 5_000 + "\n",
-    "marque-d-ordre": "﻿" + VALID,
+    "marque-d-ordre": "\ufeff" + VALID,
+    "date-toml-native": VALID.replace('"01/01/2026"', "2026-01-01"),
+    "dossier-espace-au-bord": VALID.replace(
+        'nom = "essai"', 'nom = "essai"\ndossiers_code = [" backend"]'
+    ),
+    "dossier-caractere-de-controle": VALID.replace(
+        'nom = "essai"', 'nom = "essai"\ndossiers_code = ["a\\u0000b"]'
+    ),
 }
 
 
@@ -106,9 +113,31 @@ def test_default_file_is_claude_kit_toml() -> None:
     assert kv.KIT_TOML_DEFAULT == EXAMPLE.parent / "kit.toml"
 
 
+def filled_example() -> bytes:
+    """L'exemple, une fois le commit et la date de l'import remplacés (il les
+    laisse à remplacer, et la validation les refuse tels quels)."""
+    text = EXAMPLE.read_text(encoding="utf-8")
+    for old, new in {
+        'commit = "' + "0" * 40 + '"': 'commit = "'
+        + "0123456789abcdef" * 2
+        + '01234567"',
+        'date_import = "JJ/MM/AAAA"': 'date_import = "02/12/2026"',
+    }.items():
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    return text.encode("utf-8")
+
+
+def test_example_as_is_is_refused_like_the_hooks_do() -> None:
+    with pytest.raises(kv.KitValuesError) as refused:
+        kv.load_kit_values(EXAMPLE)
+    assert "« commit » nul" in str(refused.value)
+    assert "« date_import » : une date réelle" in str(refused.value)
+
+
 def test_example_gives_the_same_values_as_the_hooks() -> None:
-    values = kv.load_kit_values(EXAMPLE)
-    settings = hook_support().load_kit_settings(EXAMPLE)
+    values = kv.parse_kit_values(filled_example())
+    settings = hook_support().parse_kit_settings(filled_example(), Path("kit.toml"))
     assert values == kv.KitValues(True, settings.prefix, settings.code_folders)
     assert settings.errors == ()
 
@@ -133,12 +162,13 @@ def test_invalid_file_is_refused_and_nothing_is_written(case: str) -> None:
 
 
 def test_refusal_does_not_send_to_the_hooks() -> None:
-    """Un dépôt peut prendre ce skill sans les hooks : le message renvoie au
-    schéma, pas à `.claude/hooks/kit_status.py`."""
+    """Un dépôt peut prendre ce skill seul : le message ne renvoie ni aux
+    hooks ni à un document du kit qu'il n'a peut-être pas."""
     with pytest.raises(kv.KitValuesError) as refused:
         kv.parse_kit_values(b"")
     assert ".claude/hooks" not in str(refused.value)
-    assert "docs/outils.md" in str(refused.value)
+    assert "docs/" not in str(refused.value)
+    assert "Le corriger d'après ces erreurs." in str(refused.value)
 
 
 @pytest.mark.parametrize(
@@ -150,6 +180,9 @@ def test_refusal_does_not_send_to_the_hooks() -> None:
         ("commit-nul", "« commit » nul"),
         ("date-modele", "« date_import » : une date réelle"),
         ("schema-flottant", "version inconnue"),
+        ("date-toml-native", "doit être un texte entre guillemets"),
+        ("dossier-espace-au-bord", "sans espace au bord"),
+        ("dossier-caractere-de-controle", "ni caractère de contrôle"),
     ],
 )
 def test_refusal_names_the_cause(case: str, error: str) -> None:

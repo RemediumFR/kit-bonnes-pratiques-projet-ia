@@ -543,7 +543,9 @@ def _accueil_refusal(line: int, reason: str) -> CountError:
     return CountError(f"Coûts de l'accueil, ligne {line} : {reason}. {NOTHING_WRITTEN}")
 
 
-def _check_accueil_row(row: dict[str, str], line: int, rates: list[Rate]) -> None:
+def _check_accueil_row(
+    row: dict[str, str], line: int, rates: list[Rate], rates_file: Path
+) -> None:
     if not SESSION_ID.fullmatch(row["session"]):
         raise _accueil_refusal(line, "identifiant de conversation douteux")
     if not MODEL_NAME.fullmatch(row["modele"]) or row["vitesse"] not in SPEEDS:
@@ -563,7 +565,13 @@ def _check_accueil_row(row: dict[str, str], line: int, rates: list[Rate]) -> Non
     if not any(
         rate.model == row["modele"] and rate.speed == row["vitesse"] for rate in rates
     ):
-        raise _accueil_refusal(line, "modèle absent de la table des tarifs")
+        # L'accueil chiffre avec la table du kit : une table du dépôt plus
+        # ancienne n'a pas encore un modèle récent.
+        raise _accueil_refusal(
+            line,
+            "modèle absent de la table des tarifs du dépôt : mettre à jour "
+            f"{rates_file} d'après celle du kit",
+        )
     expected = (
         sum(
             (
@@ -578,7 +586,11 @@ def _check_accueil_row(row: dict[str, str], line: int, rates: list[Rate]) -> Non
         raise _accueil_refusal(line, "coût différent du calcul jetons × prix")
 
 
-def read_accueil_costs(path: Path, rates: list[Rate]) -> list[dict[str, str]]:
+def read_accueil_costs(
+    path: Path,
+    rates: list[Rate],
+    rates_file: Path = Path("docs") / "consommation-ia" / RATES_FILE,
+) -> list[dict[str, str]]:
     """Lignes des coûts de l'accueil, vérifiées, sous la mention « (accueil) »
     à la place de la branche. Fichier absent : aucune ligne. Fichier mal formé,
     modèle absent de la table des tarifs (`rates`) ou coût qui ne suit pas ses
@@ -594,7 +606,7 @@ def read_accueil_costs(path: Path, rates: list[Rate]) -> list[dict[str, str]]:
                 if len(values) != len(USAGE_COLUMNS):
                     raise _accueil_refusal(line, "nombre de colonnes faux")
                 row = dict(zip(USAGE_COLUMNS, values, strict=True))
-                _check_accueil_row(row, line, rates)
+                _check_accueil_row(row, line, rates, rates_file)
                 rows.append({**row, "branche": FROM_ACCUEIL})
     except FileNotFoundError:
         return []
@@ -692,7 +704,9 @@ def count_member(args: argparse.Namespace) -> None:
         []
         if args.source
         else read_accueil_costs(
-            accueil_costs_file(Path(__file__).resolve().parent), rates
+            accueil_costs_file(Path(__file__).resolve().parent),
+            rates,
+            args.dir / RATES_FILE,
         )
     )
 

@@ -136,8 +136,15 @@ def _check_kit(table: dict[str, Any]) -> list[str]:
     elif commit == NULL_COMMIT:
         errors.append("[kit] : « commit » nul : noter le commit du kit importé")
     date = table.get("date_import")
-    if not isinstance(date, str) or not date.strip():
+    if date is None or (isinstance(date, str) and not date.strip()):
         errors.append("[kit] : « date_import » manque")
+    elif not isinstance(date, str):
+        # `date_import = 2026-12-02`, sans guillemets, est une date TOML : la
+        # clé est là, mais n'est pas un texte.
+        errors.append(
+            "[kit] : « date_import » doit être un texte entre guillemets "
+            '(« "JJ/MM/AAAA" »)'
+        )
     elif not _is_import_date(date):
         errors.append("[kit] : « date_import » : une date réelle, au format JJ/MM/AAAA")
     for key in ("nom", "reference"):
@@ -158,9 +165,13 @@ def _is_import_date(value: str) -> bool:
 
 
 def _is_relative_folder(value: str) -> bool:
+    """Chemin relatif au dépôt, sans « .. », sans espace au bord ni caractère
+    de contrôle : un tel dossier serait validé, puis jamais retrouvé."""
     path = PurePosixPath(value.replace("\\", "/"))
     return (
         bool(value.strip())
+        and value == value.strip()
+        and value.isprintable()
         and not path.is_absolute()
         and ":" not in value
         and ".." not in path.parts
@@ -187,7 +198,8 @@ def _check_project(table: dict[str, Any]) -> list[str]:
         )
     elif not all(_is_relative_folder(folder) for folder in folders):
         errors.append(
-            "[projet] : « dossiers_code » : chemins relatifs au dépôt, sans « .. »"
+            "[projet] : « dossiers_code » : chemins relatifs au dépôt, sans « .. », "
+            "sans espace au bord ni caractère de contrôle"
         )
     for key in ("type", "python"):
         if key in table and not isinstance(table[key], str):
@@ -305,8 +317,8 @@ def kit_toml_path(environ: Mapping[str, str] | None = None) -> Path:
 def _refused(errors: Sequence[str]) -> KitValuesError:
     listed = " ; ".join(errors)
     return KitValuesError(
-        f".claude/kit.toml invalide : {listed}. Le corriger (schéma : "
-        f"docs/outils.md, « Paramètres du dépôt (kit.toml) »). {NOTHING_WRITTEN}"
+        f".claude/kit.toml invalide : {listed}. Le corriger d'après ces erreurs. "
+        f"{NOTHING_WRITTEN}"
     )
 
 
