@@ -175,6 +175,10 @@ def test_the_kit_itself_has_no_depot_md() -> None:
         (("src", "services/api"), "services/api/models.py", True),
         (("src", "services/api"), "backend/clients/models.py", False),
         (("services/api/",), "services/api/tests/test_x.py", True),
+        (("./backend",), "backend/clients/models.py", True),
+        (("backend//clients",), "backend/clients/models.py", True),
+        (("backend\\clients",), "backend/clients/models.py", True),
+        (("./backend",), "src/backend/models.py", False),
     ],
 )
 def test_backend_follows_the_code_folders(

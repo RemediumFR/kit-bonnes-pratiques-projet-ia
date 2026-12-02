@@ -246,16 +246,37 @@ def check_archive_target(start: Path) -> None:
         raise StackCheckError(f"{problem} {NOTHING_WRITTEN}")
 
 
-def declares_driver(directory: Path) -> bool:
-    """Vrai si le dépôt qui contient `directory` confie à un pilote de fusion
-    les fichiers de ce dossier (`git check-attr merge`). Hors d'un dépôt Git :
-    faux. Sert de garde à `count_tokens.py --no-merge-driver`."""
+# Nom d'un pilote de fusion recopié dans un message : forme d'un nom de pilote
+# Git, longueur bornée ; sinon « (illisible) », jamais le texte lu.
+DRIVER_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
+
+
+def declared_driver(directory: Path) -> str | None:
+    """Pilote de fusion auquel le dépôt qui contient `directory` confie les
+    fichiers de ce dossier (`git check-attr merge`), ou None s'il n'en déclare
+    aucun. Hors d'un dépôt Git : None. Sert de garde à
+    `count_tokens.py --no-merge-driver`, qui refuse tout pilote déclaré : le
+    nom est rendu pour le message."""
     repo = Repository.find(directory)
     if repo is None:
-        return False
-    sample = (directory.resolve() / "exemple.csv").relative_to(repo.root.resolve())
+        return None
+    try:
+        sample = (directory.resolve() / "exemple.csv").relative_to(repo.root.resolve())
+    except ValueError:
+        # Racine et dossier écrits par deux chemins différents (lecteur
+        # substitué) : on ne sait pas lire l'attribut, refus par prudence.
+        return "(illisible)"
     declared = repo.output("check-attr", "merge", "--", sample.as_posix())
-    return declared.rpartition(": ")[2] not in ("", "unspecified", "unset")
+    value = declared.rpartition(": ")[2]
+    if value in ("", "unspecified", "unset"):
+        return None
+    return value if DRIVER_PATTERN.fullmatch(value) else "(illisible)"
+
+
+def declares_driver(directory: Path) -> bool:
+    """Vrai si le dépôt qui contient `directory` déclare un pilote de fusion
+    pour les fichiers de ce dossier (`declared_driver`)."""
+    return declared_driver(directory) is not None
 
 
 def main(argv: Sequence[str] | None = None) -> int:

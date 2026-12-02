@@ -72,7 +72,8 @@ def accueil_file() -> Path:
 
 
 def accueil_row(session: str, cost: str, branch: str = "feat/visee") -> dict[str, str]:
-    """Une ligne chiffrée par l'accueil, au format du comptage du kit."""
+    """Une ligne chiffrée par l'accueil, au format du comptage du kit : jetons
+    d'entrée au prix de 4 $ le million, en nombre tel que le coût soit juste."""
     row = dict.fromkeys(usage_files.USAGE_COLUMNS, "0")
     row.update(
         {
@@ -82,7 +83,7 @@ def accueil_row(session: str, cost: str, branch: str = "feat/visee") -> dict[str
             "modele": "modele-a",
             "vitesse": "standard",
             "requetes": "3",
-            "jetons_entree": "1000",
+            "jetons_entree": str(int(Decimal(cost) * MILLION / 4)),
             "prix_entree": "4",
             "cout_usd": cost,
         }
@@ -196,6 +197,51 @@ def test_source_option_does_not_read_the_accueil_file(
         pytest.param(
             {"vitesse": "rapide"}, 2, "modèle ou vitesse illisible", id="vitesse"
         ),
+        pytest.param(
+            {"requetes": "\u00b2"}, 2, "nombre entier illisible", id="entier-exposant"
+        ),
+        pytest.param(
+            {"palier_au_dela_de": "\u00b2"},
+            2,
+            "nombre entier illisible",
+            id="palier-exposant",
+        ),
+        pytest.param(
+            {"jetons_sortie": "1" * 16}, 2, "nombre entier illisible", id="entier-long"
+        ),
+        pytest.param(
+            {"jour": "20261120"}, 2, "jour ou nombre illisible", id="jour-compact"
+        ),
+        pytest.param(
+            {"jour": "2026-02-30"}, 2, "jour ou nombre illisible", id="jour-impossible"
+        ),
+        pytest.param(
+            {"cout_usd": "1E+99999"},
+            2,
+            "jour ou nombre illisible",
+            id="nombre-exposant",
+        ),
+        pytest.param(
+            {"prix_sortie": "-1"}, 2, "jour ou nombre illisible", id="prix-negatif"
+        ),
+        pytest.param(
+            {"modele": "modele-z"},
+            2,
+            "modèle absent de la table des tarifs",
+            id="modele-sans-tarif",
+        ),
+        pytest.param(
+            {"vitesse": "fast", "modele": "modele-b"},
+            2,
+            "modèle absent de la table des tarifs",
+            id="vitesse-sans-tarif",
+        ),
+        pytest.param(
+            {"cout_usd": "1.250002"},
+            2,
+            "coût différent du calcul jetons × prix",
+            id="cout-faux",
+        ),
     ],
 )
 def test_malformed_accueil_file_is_refused_without_writing(
@@ -252,10 +298,10 @@ def test_totals_by_branch_are_unchanged_outside_the_accueil_line(ws: Workspace) 
     assert next(line for line in after if line.startswith(f"  {BRANCH} :")) == next(
         line for line in before if line.startswith(f"  {BRANCH} :")
     )
-    assert "      (accueil) : 3 requêtes ; 1,000 jetons ; 1.25 $" in after
+    assert "      (accueil) : 3 requêtes ; 312,500 jetons ; 1.25 $" in after
     # Sans réponse de GitHub, « (accueil) » a sa propre ligne.
     alone = usage_report.by_branch(ws.docs, None)
-    assert "  (accueil) : 3 requêtes ; 1,000 jetons ; 1.25 $" in alone
+    assert "  (accueil) : 3 requêtes ; 312,500 jetons ; 1.25 $" in alone
 
 
 # --- --no-merge-driver ---------------------------------------------------------------------
@@ -298,7 +344,8 @@ def test_option_is_refused_where_the_driver_is_declared(
     write_rates(repo / TOKENS)
     assert count_into(repo, sources, "--no-merge-driver") == 1
     err = capsys.readouterr().err
-    assert "cette destination déclare le pilote" in err
+    assert "cette destination déclare un pilote de fusion" in err
+    assert "(merge=projet-archives)" in err
     assert err.strip().endswith("Rien n'a été écrit.")
     assert not (repo / TOKENS / "camille.csv").exists()
 
@@ -314,6 +361,7 @@ def test_option_is_refused_for_any_declared_merge_attribute(
         "docs/consommation-ia/*.csv merge=autre-archives\n",
     )
     assert ma.declares_driver(repo / TOKENS)
+    assert ma.declared_driver(repo / TOKENS) == "autre-archives"
     git(repo, "rm", "--quiet", ".gitattributes")
     git(repo, "commit", "--quiet", "-m", "retire")
     assert not ma.declares_driver(repo / TOKENS)

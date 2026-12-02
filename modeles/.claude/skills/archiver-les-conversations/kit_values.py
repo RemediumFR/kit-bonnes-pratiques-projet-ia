@@ -20,6 +20,7 @@ Schéma : docs/outils.md, « Paramètres du dépôt (kit.toml) ».
 
 from __future__ import annotations
 
+import datetime
 import os
 import re
 import tomllib
@@ -32,6 +33,10 @@ KIT_TOML_VARIABLE = "KIT_TOML"
 # Le fichier du dépôt : `.claude/kit.toml`, deux dossiers au-dessus de ce skill.
 KIT_TOML_DEFAULT = Path(__file__).resolve().parents[2] / "kit.toml"
 KIT_TOML_MAX_BYTES = 64 * 1024
+BOM = "\ufeff"
+BOM_ERROR = (
+    "fichier enregistré avec une marque d'ordre (BOM) : l'enregistrer en UTF-8 sans BOM"
+)
 KIT_SCHEMA = 1
 
 # Valeurs du kit, celles d'un dépôt sans kit.toml.
@@ -45,6 +50,10 @@ NOTHING_WRITTEN = "Rien n'a été écrit."
 
 PREFIX_PATTERN = re.compile(r"[a-z][a-z0-9-]{0,30}")
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
+NULL_COMMIT = "0" * 40
+# Date au format des documents du kit (« Dernière mise à jour : JJ/MM/AAAA »),
+# chiffres ASCII seulement ; la date elle-même est vérifiée (_is_import_date).
+IMPORT_DATE_PATTERN = re.compile(r"[0-9]{2}/[0-9]{2}/[0-9]{4}")
 SEMGREP_RULE_PATTERN = re.compile(r"p/[a-z0-9-]+")
 
 # Contrôles qu'un dépôt peut couper, et ce que chacun fait une fois coupé
@@ -117,18 +126,35 @@ def _check_kit(table: dict[str, Any]) -> list[str]:
     schema = table.get("schema")
     if schema is None:
         errors.append("[kit] : « schema » manque (vaut 1)")
-    elif isinstance(schema, bool) or schema != KIT_SCHEMA:
+    elif type(schema) is not int or schema != KIT_SCHEMA:
+        # `type(...) is int` : ni booléen (un int en Python), ni flottant
+        # (`schema = 1.0` vaut 1 en Python mais n'est pas un entier TOML).
         errors.append(f"[kit] : « schema » : version inconnue (attendu : {KIT_SCHEMA})")
     commit = table.get("commit")
     if not isinstance(commit, str) or not COMMIT_PATTERN.fullmatch(commit):
         errors.append("[kit] : « commit » manque ou n'a pas 40 caractères hexadécimaux")
+    elif commit == NULL_COMMIT:
+        errors.append("[kit] : « commit » nul : noter le commit du kit importé")
     date = table.get("date_import")
     if not isinstance(date, str) or not date.strip():
         errors.append("[kit] : « date_import » manque")
+    elif not _is_import_date(date):
+        errors.append("[kit] : « date_import » : une date réelle, au format JJ/MM/AAAA")
     for key in ("nom", "reference"):
         if key in table and not isinstance(table[key], str):
             errors.append(f"[kit] : « {key} » doit être un texte")
     return errors
+
+
+def _is_import_date(value: str) -> bool:
+    if not IMPORT_DATE_PATTERN.fullmatch(value):
+        return False
+    day, month, year = (int(part) for part in value.split("/"))
+    try:
+        datetime.date(year, month, day)
+    except ValueError:
+        return False
+    return True
 
 
 def _is_relative_folder(value: str) -> bool:
@@ -279,8 +305,8 @@ def kit_toml_path(environ: Mapping[str, str] | None = None) -> Path:
 def _refused(errors: Sequence[str]) -> KitValuesError:
     listed = " ; ".join(errors)
     return KitValuesError(
-        f".claude/kit.toml invalide : {listed}. Le corriger (vérification : "
-        f"python .claude/hooks/kit_status.py --check). {NOTHING_WRITTEN}"
+        f".claude/kit.toml invalide : {listed}. Le corriger (schéma : "
+        f"docs/outils.md, « Paramètres du dépôt (kit.toml) »). {NOTHING_WRITTEN}"
     )
 
 
@@ -292,12 +318,22 @@ def parse_kit_values(raw: bytes) -> KitValues:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise _refused(["fichier illisible : pas en UTF-8"]) from None
+    if text.startswith(BOM):
+        # tomllib refuse la marque d'ordre en tête : dire la vraie cause.
+        raise _refused([BOM_ERROR])
     if not text.strip():
         raise _refused(["fichier vide"])
     try:
         document = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise _refused([f"syntaxe TOML fausse : {shown_text(str(error))}"]) from None
+    except RecursionError:
+        # tomllib est récursif : des tableaux ou tables imbriqués par milliers
+        # dépassent la pile (même refus que hook_support.py).
+        raise _refused(["fichier trop imbriqué : illisible"]) from None
+    except ValueError as error:
+        # Entier de plus de 4 300 chiffres : limite de conversion de Python.
+        raise _refused([f"valeur illisible : {shown_text(str(error))}"]) from None
     errors = _check_document(document)
     if errors:
         raise _refused(errors)

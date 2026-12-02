@@ -63,7 +63,7 @@ from conversation_folders import (
     worktree_roots,
 )
 from kit_values import kit_name, load_kit_values
-from merge_archives import check_archive_target, declares_driver
+from merge_archives import check_archive_target, declared_driver
 from redaction import load_masked_words
 from stack_check import StackCheckError
 from usage_files import (
@@ -113,6 +113,13 @@ ACCUEIL_COSTS_DIR = Path(".claude") / "accueil-couts"
 # Un nom de modèle : lettres, chiffres et ponctuation d'un identifiant, jamais
 # un texte ni un chemin.
 MODEL_NAME = re.compile(r"[A-Za-z0-9._:\[\]-]{1,100}")
+# Valeurs d'une ligne des coûts de l'accueil : seulement ce que la suite du
+# comptage sait lire (chiffres ASCII, date AAAA-MM-JJ exacte, nombres bornés).
+# `str.isdigit` accepte « ² », `date.fromisoformat` accepte « 20261201 » et
+# `Decimal` accepte « 1E+99999 » : le résumé ou la recopie casseraient ensuite.
+ACCUEIL_INTEGER = re.compile(r"[0-9]{1,15}")
+ACCUEIL_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+ACCUEIL_DECIMAL = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,12})?")
 # Fin des refus avant écriture (même phrase que merge_archives.py).
 NOTHING_WRITTEN = "Rien n'a été écrit."
 
@@ -123,6 +130,12 @@ MILLION = Decimal(1_000_000)
 # Coût enregistré au millionième de dollar : les prix sont donnés par million de
 # jetons, un arrondi au centime effacerait les petites conversations.
 COST_STEP = Decimal("0.000001")
+# Écart toléré entre le coût d'une ligne de l'accueil et le calcul jetons ×
+# prix de la même ligne : un pas d'enregistrement. build_rows, que l'accueil
+# reprend, arrondit au plus près, soit un demi-pas d'écart au plus ; un pas
+# entier admet aussi un autre mode d'arrondi, jamais un autre prix ni d'autres
+# jetons d'un ordre de grandeur visible (un millionième de dollar).
+ACCUEIL_COST_TOLERANCE = COST_STEP
 
 # Un prénom : des lettres, éventuellement séparées par une espace, une apostrophe
 # ou un tiret (« Jean-Luc », « D'Arcy »). Rien qui puisse former un chemin.
@@ -530,26 +543,46 @@ def _accueil_refusal(line: int, reason: str) -> CountError:
     return CountError(f"Coûts de l'accueil, ligne {line} : {reason}. {NOTHING_WRITTEN}")
 
 
-def _check_accueil_row(row: dict[str, str], line: int) -> None:
+def _check_accueil_row(row: dict[str, str], line: int, rates: list[Rate]) -> None:
     if not SESSION_ID.fullmatch(row["session"]):
         raise _accueil_refusal(line, "identifiant de conversation douteux")
     if not MODEL_NAME.fullmatch(row["modele"]) or row["vitesse"] not in SPEEDS:
         raise _accueil_refusal(line, "modèle ou vitesse illisible")
+    decimals = (*PRICE_COLUMNS, "cout_usd")
+    if not ACCUEIL_DAY.fullmatch(row["jour"]) or not all(
+        ACCUEIL_DECIMAL.fullmatch(row[column]) for column in decimals
+    ):
+        raise _accueil_refusal(line, "jour ou nombre illisible")
     try:
         parse_day(row["jour"], "")
-        for column in (*PRICE_COLUMNS, "cout_usd"):
-            parse_decimal(row[column], "")
     except CountError:
         raise _accueil_refusal(line, "jour ou nombre illisible") from None
     for column in ("palier_au_dela_de", "requetes", *TOKEN_COLUMNS):
-        if not row[column].isdigit():
+        if not ACCUEIL_INTEGER.fullmatch(row[column]):
             raise _accueil_refusal(line, "nombre entier illisible")
+    if not any(
+        rate.model == row["modele"] and rate.speed == row["vitesse"] for rate in rates
+    ):
+        raise _accueil_refusal(line, "modèle absent de la table des tarifs")
+    expected = (
+        sum(
+            (
+                Decimal(row[f"jetons_{label}"]) * Decimal(row[f"prix_{label}"])
+                for label in TOKEN_TYPES.values()
+            ),
+            Decimal(0),
+        )
+        / MILLION
+    )
+    if abs(Decimal(row["cout_usd"]) - expected) > ACCUEIL_COST_TOLERANCE:
+        raise _accueil_refusal(line, "coût différent du calcul jetons × prix")
 
 
-def read_accueil_costs(path: Path) -> list[dict[str, str]]:
+def read_accueil_costs(path: Path, rates: list[Rate]) -> list[dict[str, str]]:
     """Lignes des coûts de l'accueil, vérifiées, sous la mention « (accueil) »
-    à la place de la branche. Fichier absent : aucune ligne. Fichier mal formé :
-    `CountError`, avant toute écriture."""
+    à la place de la branche. Fichier absent : aucune ligne. Fichier mal formé,
+    modèle absent de la table des tarifs (`rates`) ou coût qui ne suit pas ses
+    jetons et ses prix : `CountError`, avant toute écriture."""
     try:
         with path.open(encoding="utf-8", newline="") as handle:
             reader = csv.reader(handle)
@@ -561,7 +594,7 @@ def read_accueil_costs(path: Path) -> list[dict[str, str]]:
                 if len(values) != len(USAGE_COLUMNS):
                     raise _accueil_refusal(line, "nombre de colonnes faux")
                 row = dict(zip(USAGE_COLUMNS, values, strict=True))
-                _check_accueil_row(row, line)
+                _check_accueil_row(row, line, rates)
                 rows.append({**row, "branche": FROM_ACCUEIL})
     except FileNotFoundError:
         return []
@@ -646,10 +679,10 @@ def count_member(args: argparse.Namespace) -> None:
     # pilote), mais jamais dans une destination qui déclare le pilote.
     if not args.no_merge_driver:
         check_archive_target(args.dir)
-    elif declares_driver(args.dir):
+    elif (driver := declared_driver(args.dir)) is not None:
         raise CountError(
-            "--no-merge-driver refusé : cette destination déclare le pilote de "
-            "fusion des archives ; lancer le comptage sans cette option. "
+            "--no-merge-driver refusé : cette destination déclare un pilote de "
+            f"fusion (merge={driver}) ; lancer le comptage sans cette option. "
             + NOTHING_WRITTEN
         )
     existing = read_usage(target) if target.exists() else []
@@ -658,7 +691,9 @@ def count_member(args: argparse.Namespace) -> None:
     accueil = (
         []
         if args.source
-        else read_accueil_costs(accueil_costs_file(Path(__file__).resolve().parent))
+        else read_accueil_costs(
+            accueil_costs_file(Path(__file__).resolve().parent), rates
+        )
     )
 
     # Fichiers listés une seule fois : ceux qu'on affiche sont ceux qu'on lit.

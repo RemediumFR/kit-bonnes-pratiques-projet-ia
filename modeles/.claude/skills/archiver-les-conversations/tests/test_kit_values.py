@@ -53,6 +53,14 @@ INVALID = {
     ),
     "seuil-nul": VALID + "[seuils]\ncontexte_jetons = 0\n",
     "regle-semgrep-fausse": VALID + '[ci]\nregles_semgrep = ["--config=x"]\n',
+    "commit-nul": VALID.replace("0123456789abcdef" * 2 + "01234567", "0" * 40),
+    "date-modele": VALID.replace("01/01/2026", "JJ/MM/AAAA"),
+    "date-autre-format": VALID.replace("01/01/2026", "2026-01-01"),
+    "schema-flottant": VALID.replace("schema = 1", "schema = 1.0"),
+    "tableaux-trop-imbriques": "a = " + "[" * 30_000,
+    "tables-trop-imbriquees": "a = " + "{ b = " * 5_000,
+    "entier-trop-long": VALID + "[seuils]\ncontexte_jetons = 1" + "0" * 5_000 + "\n",
+    "marque-d-ordre": "﻿" + VALID,
 }
 
 
@@ -124,6 +132,32 @@ def test_invalid_file_is_refused_and_nothing_is_written(case: str) -> None:
     assert "\n" not in message
 
 
+def test_refusal_does_not_send_to_the_hooks() -> None:
+    """Un dépôt peut prendre ce skill sans les hooks : le message renvoie au
+    schéma, pas à `.claude/hooks/kit_status.py`."""
+    with pytest.raises(kv.KitValuesError) as refused:
+        kv.parse_kit_values(b"")
+    assert ".claude/hooks" not in str(refused.value)
+    assert "docs/outils.md" in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("case", "error"),
+    [
+        ("tableaux-trop-imbriques", "fichier trop imbriqué"),
+        ("tables-trop-imbriquees", "fichier trop imbriqué"),
+        ("marque-d-ordre", "sans BOM"),
+        ("commit-nul", "« commit » nul"),
+        ("date-modele", "« date_import » : une date réelle"),
+        ("schema-flottant", "version inconnue"),
+    ],
+)
+def test_refusal_names_the_cause(case: str, error: str) -> None:
+    with pytest.raises(kv.KitValuesError) as refused:
+        kv.parse_kit_values(INVALID[case].encode())
+    assert error in str(refused.value)
+
+
 @pytest.mark.parametrize("case", sorted(INVALID))
 def test_both_readers_refuse_the_same_files(case: str) -> None:
     settings = hook_support().parse_kit_settings(
@@ -142,6 +176,7 @@ def test_rules_are_copied_word_for_word_from_the_hooks() -> None:
     for name in (
         "_check_document",
         "_check_kit",
+        "_is_import_date",
         "_check_project",
         "_check_thresholds",
         "_check_ci",
@@ -159,6 +194,10 @@ def test_rules_are_copied_word_for_word_from_the_hooks() -> None:
     for name in (
         "PREFIX_PATTERN",
         "COMMIT_PATTERN",
+        "NULL_COMMIT",
+        "IMPORT_DATE_PATTERN",
+        "BOM",
+        "BOM_ERROR",
         "SEMGREP_RULE_PATTERN",
         "CONTROLS",
         "KNOWN_SECTIONS",

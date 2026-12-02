@@ -39,7 +39,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from conversation_folders import default_source_dirs, worktree_roots
@@ -669,8 +669,16 @@ class ExpectedSkill:
 
 
 def _backend(path: str, code_folders: Sequence[str] = KIT_CODE_FOLDERS) -> bool:
-    """Fichier sous un dossier du code serveur (`projet.dossiers_code`)."""
-    return path.startswith(tuple(f"{folder.strip('/')}/" for folder in code_folders))
+    """Fichier sous un dossier du code serveur (`projet.dossiers_code`).
+
+    Chaque dossier est ramené à sa forme simple, comme le fait le rappel de
+    skill (`.claude/hooks/skill_reminder.py`) : « ./backend », « backend//api »
+    ou « backend\\api » désignent le même dossier que « backend », « backend/api ».
+    """
+    simple = (
+        PurePosixPath(folder.replace("\\", "/")).as_posix() for folder in code_folders
+    )
+    return path.startswith(tuple(f"{folder}/" for folder in simple))
 
 
 def expected_skills(
