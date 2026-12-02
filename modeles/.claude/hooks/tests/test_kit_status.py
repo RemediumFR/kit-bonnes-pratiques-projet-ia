@@ -13,6 +13,7 @@ import hook_support as hs
 import kit_status as ks
 import pytest
 from guard_helpers import SETTINGS, run_settings_command, session_start_entry
+from test_kit_settings import filled_example
 
 SCRIPT = Path(__file__).resolve().parents[1] / "kit_status.py"
 EXAMPLE = Path(__file__).resolve().parents[2] / "kit.exemple.toml"
@@ -88,7 +89,7 @@ def test_silence_without_file(tmp_path: Path) -> None:
 
 
 def test_silence_with_a_valid_file_that_cuts_nothing(tmp_path: Path) -> None:
-    result = run_script(kit_toml=EXAMPLE)
+    result = run_script(kit_toml=write(tmp_path, filled_example()))
     assert (result.returncode, result.stdout) == (0, "")
 
 
@@ -158,6 +159,13 @@ def test_display_warns_about_a_too_nested_file(tmp_path: Path) -> None:
     result = run_script(kit_toml=write(tmp_path, "a = " + "[" * 30_000))
     assert result.returncode == 0, result.stderr
     assert "fichier trop imbriqué" in json.loads(result.stdout)["systemMessage"]
+
+
+def test_check_refuses_the_example_copied_as_is() -> None:
+    result = run_script("--check", kit_toml=EXAMPLE)
+    assert result.returncode == 1
+    assert "« commit » nul" in result.stdout
+    assert "« date_import » : une date réelle" in result.stdout
 
 
 def test_check_names_the_byte_order_mark(tmp_path: Path) -> None:

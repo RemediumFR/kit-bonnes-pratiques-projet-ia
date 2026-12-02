@@ -74,8 +74,33 @@ def test_kit_toml_variable_chooses_the_file(tmp_path: Path) -> None:
 # --- Fichiers valides --------------------------------------------------------------
 
 
-def test_example_is_valid() -> None:
+# Les deux lignes que l'exemple laisse à remplacer, et des valeurs réelles.
+EXAMPLE_TO_FILL = {
+    'commit = "' + "0" * 40 + '"': 'commit = "' + "0123456789abcdef" * 2 + '01234567"',
+    'date_import = "JJ/MM/AAAA"': 'date_import = "02/12/2026"',
+}
+
+
+def filled_example() -> str:
+    """L'exemple, une fois le commit et la date de l'import remplacés."""
+    text = EXAMPLE.read_text(encoding="utf-8")
+    for old, new in EXAMPLE_TO_FILL.items():
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    return text
+
+
+def test_example_as_is_is_refused_for_its_two_values_to_fill() -> None:
+    """Copié sans rien remplacer, l'exemple est refusé : commit nul, date modèle."""
     settings = hs.load_kit_settings(EXAMPLE)
+    assert settings.errors == (
+        "[kit] : « commit » nul : noter le commit du kit importé",
+        "[kit] : « date_import » : une date réelle, au format JJ/MM/AAAA",
+    )
+
+
+def test_example_is_valid() -> None:
+    settings = parse(filled_example())
     assert (settings.found, settings.errors, settings.disabled) == (True, (), ())
     assert settings.project == "exemple"
     assert settings.prefix == "projet"
@@ -261,6 +286,32 @@ def test_unknown_control_name_in_code_is_a_programming_error() -> None:
             MINIMAL.replace("01/01/2026", "01/01/\uff12\uff10\uff12\uff16"),
             "« date_import » : une date réelle",
             id="date-chiffres-non-ascii",
+        ),
+        pytest.param(
+            MINIMAL.replace('"01/01/2026"', "2026-01-01"),
+            "« date_import » doit être un texte entre guillemets",
+            id="date-toml-native",
+        ),
+        pytest.param(
+            MINIMAL.replace(
+                'nom = "essai"', 'nom = "essai"\ndossiers_code = [" backend"]'
+            ),
+            "sans espace au bord ni caractère de contrôle",
+            id="dossier-espace-au-bord",
+        ),
+        pytest.param(
+            MINIMAL.replace(
+                'nom = "essai"', 'nom = "essai"\ndossiers_code = ["backend "]'
+            ),
+            "sans espace au bord ni caractère de contrôle",
+            id="dossier-espace-a-la-fin",
+        ),
+        pytest.param(
+            MINIMAL.replace(
+                'nom = "essai"', 'nom = "essai"\ndossiers_code = ["a\\u0000b"]'
+            ),
+            "sans espace au bord ni caractère de contrôle",
+            id="dossier-caractere-de-controle",
         ),
         pytest.param(
             MINIMAL.replace("schema = 1", "schema = 1.0"),

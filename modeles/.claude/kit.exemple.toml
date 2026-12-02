@@ -1,6 +1,8 @@
 # Exemple complet de `.claude/kit.toml` (à l'essai). Rien ne lit ce fichier : un
-# test vérifie seulement qu'il reste valide. Pour un dépôt, le copier sous le nom
-# `.claude/kit.toml` à l'import et remplacer chaque valeur.
+# test vérifie qu'il est valide une fois le commit et la date remplacés. Tel
+# quel, `--check` le refuse, et c'est voulu : une copie oubliée ne passe pas.
+# Pour un dépôt, le copier sous le nom `.claude/kit.toml` à l'import et
+# remplacer chaque valeur.
 #
 # `.claude/kit.toml` dit ce qui vient du kit, à quel commit, les valeurs propres
 # au dépôt et les contrôles coupés, avec leur risque. Les hooks, les scripts du
@@ -17,11 +19,11 @@ schema = 1
 nom = "kit de bonnes pratiques"
 reference = "origin/main"
 # Commit du kit d'où viennent les copies (40 caractères hexadécimaux, jamais
-# le commit nul) et date de l'import (JJ/MM/AAAA, une date réelle). Les deux
-# valeurs ci-dessous sont factices, pour que l'exemple reste valide : les
-# remplacer à l'import (`git rev-parse origin/main` dans le kit).
-commit = "0123456789abcdef0123456789abcdef01234567"
-date_import = "01/01/2000"
+# le commit nul : `git rev-parse origin/main` dans le kit) et date de l'import
+# (JJ/MM/AAAA entre guillemets, une date réelle). Les deux valeurs ci-dessous
+# sont à remplacer : la validation les refuse.
+commit = "0000000000000000000000000000000000000000"
+date_import = "JJ/MM/AAAA"
 
 [projet]
 nom = "exemple"
