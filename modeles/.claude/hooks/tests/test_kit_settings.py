@@ -238,6 +238,56 @@ def test_unknown_control_name_in_code_is_a_programming_error() -> None:
             id="commit-faux",
         ),
         pytest.param(
+            MINIMAL.replace("0123456789abcdef" * 2 + "01234567", "0" * 40),
+            "« commit » nul",
+            id="commit-nul",
+        ),
+        pytest.param(
+            MINIMAL.replace("01/01/2026", "JJ/MM/AAAA"),
+            "« date_import » : une date réelle",
+            id="date-modele",
+        ),
+        pytest.param(
+            MINIMAL.replace("01/01/2026", "2026-01-01"),
+            "« date_import » : une date réelle",
+            id="date-autre-format",
+        ),
+        pytest.param(
+            MINIMAL.replace("01/01/2026", "31/02/2026"),
+            "« date_import » : une date réelle",
+            id="date-impossible",
+        ),
+        pytest.param(
+            MINIMAL.replace("01/01/2026", "01/01/\uff12\uff10\uff12\uff16"),
+            "« date_import » : une date réelle",
+            id="date-chiffres-non-ascii",
+        ),
+        pytest.param(
+            MINIMAL.replace("schema = 1", "schema = 1.0"),
+            "version inconnue",
+            id="schema-flottant",
+        ),
+        pytest.param(
+            "a = " + "[" * 30_000,
+            "fichier trop imbriqué",
+            id="tableaux-trop-imbriques",
+        ),
+        pytest.param(
+            "a = " + "{ b = " * 5_000,
+            "fichier trop imbriqué",
+            id="tables-trop-imbriquees",
+        ),
+        pytest.param(
+            MINIMAL + "[seuils]\ncontexte_jetons = 1" + "0" * 5_000 + "\n",
+            "valeur illisible",
+            id="entier-trop-long",
+        ),
+        pytest.param(
+            "\ufeff" + MINIMAL,
+            "sans BOM",
+            id="marque-d-ordre",
+        ),
+        pytest.param(
             MINIMAL.replace('[projet]\nnom = "essai"\n', ""),
             "rubrique [projet] manquante",
             id="projet-absent",

@@ -401,6 +401,22 @@ def test_count_marker_of_the_hook_takes_the_prefix(
     ]
 
 
+def test_too_nested_kit_toml_cuts_nothing_and_blocks_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workspace: Workspace
+) -> None:
+    """Un fichier que tomllib ne peut pas lire (pile dépassée) : fichier
+    invalide, valeurs du kit. Ni commande ordinaire refusée, ni contrôle tu."""
+    path = tmp_path / "kit-imbrique.toml"
+    path.write_text("a = " + "[" * 30_000, encoding="utf-8")
+    monkeypatch.setenv("KIT_TOML", str(path))
+    assert hs.load_kit_settings().errors == ("fichier trop imbriqué : illisible",)
+    assert workspace.command("ls")[0] is None
+    assert workspace.command("git push origin main")[0] == "deny"
+    assert "modeliser-les-donnees" in edit(
+        workspace, "backend/models.py", tmp_path / "a"
+    )
+
+
 def test_invalid_kit_toml_cuts_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workspace: Workspace
 ) -> None:

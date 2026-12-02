@@ -143,6 +143,31 @@ def test_check_returns_1_on_an_invalid_file(tmp_path: Path) -> None:
     assert "line 1" in result.stdout  # la ligne de l'erreur est donnée
 
 
+def test_check_refuses_a_too_nested_file_without_a_trace(tmp_path: Path) -> None:
+    """Des crochets imbriqués par milliers font dépasser la pile à tomllib : un
+    refus clair, pas une trace Python."""
+    path = write(tmp_path, "a = " + "[" * 30_000)
+    result = run_script("--check", kit_toml=path)
+    assert result.returncode == 1
+    assert result.stdout.startswith(".claude/kit.toml invalide")
+    assert result.stdout.splitlines()[1:] == ["- fichier trop imbriqué : illisible"]
+    assert "Traceback" not in result.stderr
+
+
+def test_display_warns_about_a_too_nested_file(tmp_path: Path) -> None:
+    result = run_script(kit_toml=write(tmp_path, "a = " + "[" * 30_000))
+    assert result.returncode == 0, result.stderr
+    assert "fichier trop imbriqué" in json.loads(result.stdout)["systemMessage"]
+
+
+def test_check_names_the_byte_order_mark(tmp_path: Path) -> None:
+    path = tmp_path / "kit.toml"
+    path.write_text(VALID, encoding="utf-8-sig")
+    result = run_script("--check", kit_toml=path)
+    assert result.returncode == 1
+    assert "enregistrer en UTF-8 sans BOM" in result.stdout
+
+
 def test_check_gives_one_line_per_error(tmp_path: Path) -> None:
     text = VALID.replace("schema = 1", "schema = 2") + "[controles]\nfoo = true\n"
     result = run_script("--check", kit_toml=write(tmp_path, text))

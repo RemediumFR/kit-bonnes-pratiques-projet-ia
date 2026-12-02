@@ -11,6 +11,7 @@ chemin d'import : chaque script l'y ajoute lui-même avant d'importer ce module.
 
 from __future__ import annotations
 
+import datetime
 import io
 import json
 import os
@@ -302,6 +303,10 @@ def use_utf8_streams() -> None:
 KIT_TOML_VARIABLE = "KIT_TOML"
 KIT_TOML_DEFAULT = Path(__file__).resolve().parents[1] / "kit.toml"
 KIT_TOML_MAX_BYTES = 64 * 1024
+BOM = "\ufeff"
+BOM_ERROR = (
+    "fichier enregistré avec une marque d'ordre (BOM) : l'enregistrer en UTF-8 sans BOM"
+)
 KIT_SCHEMA = 1
 
 # Valeurs du kit, celles d'un dépôt sans kit.toml.
@@ -313,6 +318,10 @@ KIT_SEMGREP_RULES = ("p/python", "p/django", "p/github-actions")
 
 PREFIX_PATTERN = re.compile(r"[a-z][a-z0-9-]{0,30}")
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
+NULL_COMMIT = "0" * 40
+# Date au format des documents du kit (« Dernière mise à jour : JJ/MM/AAAA »),
+# chiffres ASCII seulement ; la date elle-même est vérifiée (_is_import_date).
+IMPORT_DATE_PATTERN = re.compile(r"[0-9]{2}/[0-9]{2}/[0-9]{4}")
 SEMGREP_RULE_PATTERN = re.compile(r"p/[a-z0-9-]+")
 
 # Contrôles qu'un dépôt peut couper, et ce que chacun fait une fois coupé
@@ -412,18 +421,35 @@ def _check_kit(table: dict[str, Any]) -> list[str]:
     schema = table.get("schema")
     if schema is None:
         errors.append("[kit] : « schema » manque (vaut 1)")
-    elif isinstance(schema, bool) or schema != KIT_SCHEMA:
+    elif type(schema) is not int or schema != KIT_SCHEMA:
+        # `type(...) is int` : ni booléen (un int en Python), ni flottant
+        # (`schema = 1.0` vaut 1 en Python mais n'est pas un entier TOML).
         errors.append(f"[kit] : « schema » : version inconnue (attendu : {KIT_SCHEMA})")
     commit = table.get("commit")
     if not isinstance(commit, str) or not COMMIT_PATTERN.fullmatch(commit):
         errors.append("[kit] : « commit » manque ou n'a pas 40 caractères hexadécimaux")
+    elif commit == NULL_COMMIT:
+        errors.append("[kit] : « commit » nul : noter le commit du kit importé")
     date = table.get("date_import")
     if not isinstance(date, str) or not date.strip():
         errors.append("[kit] : « date_import » manque")
+    elif not _is_import_date(date):
+        errors.append("[kit] : « date_import » : une date réelle, au format JJ/MM/AAAA")
     for key in ("nom", "reference"):
         if key in table and not isinstance(table[key], str):
             errors.append(f"[kit] : « {key} » doit être un texte")
     return errors
+
+
+def _is_import_date(value: str) -> bool:
+    if not IMPORT_DATE_PATTERN.fullmatch(value):
+        return False
+    day, month, year = (int(part) for part in value.split("/"))
+    try:
+        datetime.date(year, month, day)
+    except ValueError:
+        return False
+    return True
 
 
 def _is_relative_folder(value: str) -> bool:
@@ -559,6 +585,10 @@ def parse_kit_settings(raw: bytes, path: Path) -> KitSettings:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         return KitSettings(path, True, ("fichier illisible : pas en UTF-8",))
+    if text.startswith(BOM):
+        # tomllib refuse la marque d'ordre en tête (« Invalid statement at
+        # line 1, column 1 ») : dire la vraie cause, que voit seul l'éditeur.
+        return KitSettings(path, True, (BOM_ERROR,))
     if not text.strip():
         return KitSettings(path, True, ("fichier vide",))
     # Import ici : seul un dépôt qui a un kit.toml en paie le chargement.
@@ -569,6 +599,16 @@ def parse_kit_settings(raw: bytes, path: Path) -> KitSettings:
     except tomllib.TOMLDecodeError as error:
         return KitSettings(
             path, True, (f"syntaxe TOML fausse : {shown_text(str(error))}",)
+        )
+    except RecursionError:
+        # tomllib est récursif : des tableaux ou tables imbriqués par milliers
+        # (64 Ko suffisent) dépassent la pile. Sans ce refus, l'erreur
+        # remonterait dans chaque hook, qui se tairait ou refuserait tout.
+        return KitSettings(path, True, ("fichier trop imbriqué : illisible",))
+    except ValueError as error:
+        # Entier de plus de 4 300 chiffres : limite de conversion de Python.
+        return KitSettings(
+            path, True, (f"valeur illisible : {shown_text(str(error))}",)
         )
     errors = _check_document(document)
     if errors:
