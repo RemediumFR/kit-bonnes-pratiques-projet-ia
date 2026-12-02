@@ -17,6 +17,31 @@ Lis le document concerné avant de travailler sur son sujet.
 `docs/archives/conversations/` (conversations archivées) : lue seulement à la demande
 d'un membre, pour vérifier l'origine d'une décision.
 
+## Consignes du dépôt
+
+- Les skills de `.claude/skills/` sont des copies fidèles du kit de bonnes
+  pratiques : on ne les modifie pas ici. Chacun commence par une ligne qui
+  demande de lire le fichier `DEPOT.md` de son dossier, s'il existe.
+- `DEPOT.md` porte les consignes propres à ce dépôt, en deux rubriques :
+  « Ajouts » (dont les valeurs que le skill attend du dépôt) et
+  « Remplacements ». Chaque remplacement cite le passage du skill qu'il
+  remplace, donne la consigne du dépôt et porte une ligne « Risque : ».
+- Les consignes du dépôt priment sur celles du skill en cas de désaccord.
+- Dans ton plan, annonce chaque remplacement que tu vas appliquer, avec son
+  risque ; reprends cette liste dans la description de la PR (« Consignes du
+  dépôt appliquées »).
+- Une contradiction entre une consigne du dépôt et un skill qui n'est pas
+  déclarée comme un remplacement : suis la consigne du dépôt, signale-la en
+  toutes lettres dès que tu la rencontres, et propose de la déclarer.
+- `.claude/kit.toml` dit ce qui vient du kit, à quel commit, les valeurs du
+  dépôt et les contrôles coupés, avec leur risque. Ne le modifie qu'à l'import
+  ou sur accord explicite du membre.
+- Un test vérifie la forme des `DEPOT.md`
+  (`.claude/hooks/tests/test_depot_md.py`).
+
+À l'essai (`INVENTAIRE.md` du kit, section 8). Sans `DEPOT.md` ni `kit.toml`, les
+skills et les hooks s'appliquent tels que le kit les livre.
+
 ## Documentation du projet
 
 `docs/index-des-documents.md` est le point d'entrée : il dit, pour chaque
@@ -387,8 +412,9 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
 
 Quand la situation se présente, suivre le skill correspondant (`.claude/skills/`).
 Avant d'annoncer les étapes d'un skill (dans un plan, un bilan ou une proposition),
-le lire : jamais de mémoire, car un résumé de mémoire peut contredire le skill et
-se propager une fois le plan validé.
+le lire, avec son `DEPOT.md` s'il existe (« Consignes du dépôt ») : jamais de
+mémoire, car un résumé de mémoire peut contredire le skill et se propager une fois
+le plan validé.
 
 | Quand... | Suivre |
 |---|---|

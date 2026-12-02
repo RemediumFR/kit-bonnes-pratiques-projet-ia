@@ -1,0 +1,475 @@
+"""Forme des consignes du dépôt (`.claude/skills/<nom>/DEPOT.md`), à l'essai.
+
+Un skill du kit est copié sans retouche ; les consignes propres au dépôt vivent
+dans le fichier `DEPOT.md` de son dossier, que le kit ne livre jamais, en deux
+rubriques : « Ajouts » (dont les valeurs que le skill attend du dépôt) et
+« Remplacements » (`CLAUDE.md`, « Consignes du dépôt »).
+
+Ce test refuse, avec un message qui nomme le fichier et le remplacement :
+
+- un skill sans la ligne de tête entière, qui demande de lire `DEPOT.md` ;
+- un `DEPOT.md` vide, sans ses deux rubriques une fois chacune et dans l'ordre,
+  ou sans `SKILL.md` à côté ;
+- sous « Remplacements », un texte qui n'est ni un bloc `### R<n> — …` ni
+  « Aucun. », ou deux fois le même numéro ;
+- un remplacement sans citation du skill (lignes « > »), à la citation de moins
+  de 20 caractères, ou absente des fichiers `.md` du skill (espaces et retours à
+  la ligne ignorés) : le passage a disparu, ou la citation est fausse ;
+- un remplacement sans « Consigne du dépôt : » ou sans « Risque : » rempli
+  (« aucun » est permis) ;
+- quand `.claude/kit.toml` existe : une valeur attendue par le skill
+  (« valeur du dépôt « clé » ») absente du `DEPOT.md`, une puce
+  « Valeur « clé » : » vide ou en double, ou dont la clé n'est plus dans le skill.
+  Sans `kit.toml` (le kit, un dépôt installé à l'ancienne), ce contrôle ne
+  s'applique pas.
+
+Il lit `.claude/kit.toml` à son emplacement, pas la variable `KIT_TOML`, que les
+`conftest.py` règlent sur un fichier absent pour éprouver les valeurs du kit.
+Les vérifications sont des fonctions, appelées aussi sur des textes fabriqués :
+les tests de refus restent dans la suite, même sans aucun `DEPOT.md`. Ce test ne
+voit pas une contradiction écrite dans les « Ajouts » : la règle de `CLAUDE.md`
+la couvre. Rangé avec le test des descriptions des skills ; il ne dépend
+d'aucun hook.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+CLAUDE_FOLDER = Path(__file__).resolve().parents[2]
+SKILLS = CLAUDE_FOLDER / "skills"
+KIT_TOML = CLAUDE_FOLDER / "kit.toml"
+HEAD = (
+    "Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte\n"
+    "les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des\n"
+    "points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).\n"
+)
+ADDITIONS = "## Ajouts"
+REPLACEMENTS = "## Remplacements"
+NONE = "Aucun."
+INSTRUCTION = "Consigne du dépôt :"
+RISK = "Risque :"
+MIN_QUOTE = 20
+BLOCK_TITLE = re.compile(r"### R(\d+) — \S.*")
+EXPECTED = re.compile(r"valeur du dépôt « ([a-z0-9-]+) »")
+GIVEN = re.compile(r"- Valeur « ([a-z0-9-]+) » :(.*)")
+
+
+def squash(text: str) -> str:
+    """Le texte sur une ligne : une citation peut être coupée autrement que le skill."""
+    return " ".join(text.split())
+
+
+def body(skill_text: str) -> str:
+    """Le skill après son en-tête ; tout le texte s'il n'en a pas."""
+    if skill_text.startswith("---\n"):
+        end = skill_text.find("\n---\n", 4)
+        if end != -1:
+            return skill_text[end + len("\n---\n") :]
+    return skill_text
+
+
+def skill_errors(name: str, skill_text: str) -> list[str]:
+    """La ligne de tête entière, avant tout autre texte du skill."""
+    if squash(body(skill_text)).startswith(squash(HEAD)):
+        return []
+    return [
+        f"{name} : la ligne de tête qui demande de lire DEPOT.md manque ou est incomplète"
+    ]
+
+
+def expected_keys(skill_texts: str) -> set[str]:
+    """Clés des valeurs que le skill attend du dépôt (« valeur du dépôt « clé » »)."""
+    return set(EXPECTED.findall(squash(skill_texts)))
+
+
+def section(lines: list[str], title: str) -> list[str]:
+    """Lignes d'une rubrique, jusqu'à la rubrique suivante (`## `)."""
+    start = lines.index(title) + 1
+    end = next(
+        (i for i in range(start, len(lines)) if lines[i].startswith("## ")),
+        len(lines),
+    )
+    return lines[start:end]
+
+
+def field(block: list[str], label: str) -> str:
+    """Texte qui suit `label` dans un remplacement, jusqu'à la ligne vide suivante."""
+    for index, line in enumerate(block):
+        if line.startswith(label):
+            text = [line.removeprefix(label)]
+            for following in block[index + 1 :]:
+                if not following.strip():
+                    break
+                text.append(following)
+            return squash(" ".join(text))
+    return ""
+
+
+def replacement_errors(where: str, block: list[str], skill_texts: str) -> list[str]:
+    errors: list[str] = []
+    quote = squash(" ".join(line[1:] for line in block if line.startswith(">")))
+    if not quote:
+        errors.append(f"{where} : aucune citation du skill (lignes « > »)")
+    elif len(quote) < MIN_QUOTE:
+        errors.append(f"{where} : citation de moins de {MIN_QUOTE} caractères")
+    elif quote not in squash(skill_texts):
+        errors.append(f"{where} : passage absent du skill : {quote[:80]}")
+    if not field(block, INSTRUCTION):
+        errors.append(f"{where} : « {INSTRUCTION} » absente ou vide")
+    if not field(block, RISK):
+        errors.append(f"{where} : ligne « {RISK} » absente ou vide")
+    return errors
+
+
+def depot_errors(name: str, depot_text: str, skill_texts: str | None) -> list[str]:
+    """Forme d'un `DEPOT.md` : rubriques, remplacements. `skill_texts` : les
+    fichiers `.md` du skill, `None` s'il n'y a pas de `SKILL.md` à côté."""
+    if skill_texts is None:
+        return [f"{name} : pas de SKILL.md à côté de ce DEPOT.md"]
+    if not depot_text.strip():
+        return [f"{name} : fichier vide"]
+    lines = depot_text.splitlines()
+    if lines.count(ADDITIONS) != 1 or lines.count(REPLACEMENTS) != 1:
+        return [
+            f"{name} : les rubriques « Ajouts » et « Remplacements » une fois chacune"
+        ]
+    if lines.index(ADDITIONS) > lines.index(REPLACEMENTS):
+        return [f"{name} : « Ajouts » vient avant « Remplacements »"]
+    errors: list[str] = []
+    blocks: list[tuple[str, list[str]]] = []
+    loose: list[str] = []
+    for line in section(lines, REPLACEMENTS):
+        if line.startswith("### "):
+            blocks.append((line, []))
+        elif blocks:
+            blocks[-1][1].append(line)
+        elif line.strip():
+            loose.append(line.strip())
+    if not blocks and loose != [NONE]:
+        errors.append(
+            f"{name} : sous « Remplacements », des blocs « ### R<n> — … » ou « {NONE} »"
+        )
+    elif blocks and loose:
+        errors.append(
+            f"{name} : texte hors d'un bloc sous « Remplacements » : {loose[0][:60]}"
+        )
+    numbers: set[str] = set()
+    for title, block in blocks:
+        match = BLOCK_TITLE.fullmatch(title)
+        if not match:
+            errors.append(f"{name} : titre de remplacement mal formé : {title[:60]}")
+            continue
+        where = f"{name}, R{match.group(1)}"
+        if match.group(1) in numbers:
+            errors.append(f"{where} : numéro déjà pris")
+        numbers.add(match.group(1))
+        errors.extend(replacement_errors(where, block, skill_texts))
+    return errors
+
+
+def given_values(depot_text: str) -> list[tuple[str, str]]:
+    """Clé et texte de chaque puce « Valeur « clé » : … » des « Ajouts »."""
+    lines = depot_text.splitlines()
+    if lines.count(ADDITIONS) != 1:
+        return []
+    values: list[tuple[str, str]] = []
+    in_value = False  # la ligne précédente fait partie d'une puce « Valeur »
+    for line in section(lines, ADDITIONS):
+        match = GIVEN.fullmatch(line)
+        if match:
+            values.append((match.group(1), match.group(2)))
+            in_value = True
+        elif in_value and line.startswith("  ") and line.strip():
+            key, text = values[-1]
+            values[-1] = (key, f"{text} {line}")
+        else:
+            in_value = False
+    return [(key, squash(text)) for key, text in values]
+
+
+def value_errors(name: str, expected: set[str], depot_text: str | None) -> list[str]:
+    """Chaque valeur attendue est donnée, une fois, non vide, et toujours attendue."""
+    if depot_text is None:
+        missing = ", ".join(sorted(expected))
+        return (
+            [f"{name} : pas de DEPOT.md, valeurs attendues : {missing}"]
+            if expected
+            else []
+        )
+    errors: list[str] = []
+    given = given_values(depot_text)
+    keys = [key for key, _ in given]
+    for key in sorted(expected - set(keys)):
+        errors.append(f"{name} : valeur « {key} » attendue par le skill, absente")
+    for key, text in given:
+        if key not in expected:
+            errors.append(f"{name} : valeur « {key} » qui n'est plus dans le skill")
+        if not text:
+            errors.append(f"{name} : valeur « {key} » vide (« sans objet » est permis)")
+        if keys.count(key) > 1:
+            errors.append(f"{name} : valeur « {key} » donnée plusieurs fois")
+    return sorted(set(errors), key=errors.index)
+
+
+def skill_texts_of(folder: Path) -> str | None:
+    """Les fichiers `.md` du skill, `DEPOT.md` exclu ; `None` sans `SKILL.md`."""
+    if not (folder / "SKILL.md").is_file():
+        return None
+    files = sorted(p for p in folder.rglob("*.md") if p.name != "DEPOT.md")
+    return "\n".join(p.read_text(encoding="utf-8") for p in files)
+
+
+SKILL_FILES = sorted(SKILLS.glob("*/SKILL.md"))
+DEPOT_FILES = sorted(SKILLS.glob("*/DEPOT.md"))
+
+
+@pytest.mark.parametrize("skill_file", SKILL_FILES, ids=lambda path: path.parent.name)
+def test_skill_starts_with_the_head_line(skill_file: Path) -> None:
+    name = f"{skill_file.parent.name}/SKILL.md"
+    assert skill_errors(name, skill_file.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("depot_file", DEPOT_FILES, ids=lambda path: path.parent.name)
+def test_depot_md_is_well_formed(depot_file: Path) -> None:
+    name = f"{depot_file.parent.name}/DEPOT.md"
+    text = depot_file.read_text(encoding="utf-8")
+    assert depot_errors(name, text, skill_texts_of(depot_file.parent)) == []
+
+
+def test_expected_values_are_given() -> None:
+    if not KIT_TOML.is_file():
+        pytest.skip("pas de .claude/kit.toml : valeurs attendues non contrôlées")
+    errors: list[str] = []
+    for skill_file in SKILL_FILES:
+        folder = skill_file.parent
+        depot = folder / "DEPOT.md"
+        texts = skill_texts_of(folder) or ""
+        errors += value_errors(
+            f"{folder.name}/DEPOT.md",
+            expected_keys(texts),
+            depot.read_text(encoding="utf-8") if depot.is_file() else None,
+        )
+    assert errors == []
+
+
+# Textes fabriqués : chaque refus est prouvé à chaque passage, même sans DEPOT.md.
+
+SKILL = (
+    '---\nname: essai\ndescription: "À suivre quand on essaie."\n---\n\n'
+    + HEAD
+    + "\n# Essai\n\nLancer les tests avant chaque commit, sans exception aucune.\n"
+    "Simuler les services tiers du projet (valeur du dépôt\n« services-tiers », "
+    "dans `DEPOT.md`).\n"
+)
+REFERENCE = "Un modèle de compte rendu, rangé à part dans references/.\n"
+DEPOT = """# Consignes du dépôt : essai
+
+Copié du kit sans retouche (commit du kit : `.claude/kit.toml`).
+
+Dernière mise à jour : 01/01/2026.
+
+## Ajouts
+
+- Une consigne de plus.
+- Valeur « services-tiers » : messagerie,
+  et rien d'autre
+
+## Remplacements
+
+### R1 — tests avant le push
+
+> Lancer les tests avant chaque
+> commit, sans exception aucune.
+
+Consigne du dépôt : lancer les tests avant chaque envoi.
+
+Risque : aucun.
+
+### R2 — modèle à part
+
+> rangé à part dans references/
+
+Consigne du dépôt : pas de modèle.
+
+Risque : un compte rendu de forme libre.
+"""
+NAME = "essai/DEPOT.md"
+
+
+def check(depot: str = DEPOT) -> list[str]:
+    return depot_errors(NAME, depot, SKILL + REFERENCE)
+
+
+def test_accepts_a_well_formed_depot_md() -> None:
+    assert skill_errors("essai/SKILL.md", SKILL) == []
+    assert check() == []
+    no_replacement = DEPOT.split("### R1")[0] + "Aucun.\n"
+    assert check(no_replacement) == []
+    assert expected_keys(SKILL + REFERENCE) == {"services-tiers"}
+    assert value_errors(NAME, {"services-tiers"}, DEPOT) == []
+    assert value_errors(NAME, set(), None) == []
+
+
+def test_refuses_a_skill_without_the_full_head_line() -> None:
+    first_line_only = SKILL.replace(HEAD, HEAD.splitlines()[0] + "\n")
+    assert skill_errors("essai/SKILL.md", first_line_only) == [
+        "essai/SKILL.md : la ligne de tête qui demande de lire DEPOT.md manque ou est incomplète"
+    ]
+    after_title = SKILL.replace(HEAD + "\n# Essai\n", "# Essai\n\n" + HEAD)
+    assert skill_errors("essai/SKILL.md", after_title)
+
+
+@pytest.mark.parametrize(
+    ("depot", "message"),
+    [
+        ("", "fichier vide"),
+        (DEPOT.replace("## Ajouts\n", ""), "une fois chacune"),
+        (DEPOT + "\n## Ajouts\n", "une fois chacune"),
+        (
+            DEPOT.replace("## Ajouts", "## X")
+            .replace("## Remplacements", "## Ajouts")
+            .replace("## X", "## Remplacements"),
+            "vient avant",
+        ),
+    ],
+    ids=["vide", "sans-ajouts", "ajouts-deux-fois", "ordre-inverse"],
+)
+def test_refuses_a_depot_md_without_its_two_sections(depot: str, message: str) -> None:
+    errors = check(depot)
+    assert len(errors) == 1
+    assert errors[0].startswith(f"{NAME} : ") and message in errors[0]
+    assert depot_errors(NAME, DEPOT, None) == [
+        f"{NAME} : pas de SKILL.md à côté de ce DEPOT.md"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("depot", "message"),
+    [
+        (
+            DEPOT.split("### R1")[0] + "Rien à remplacer.\n",
+            "des blocs « ### R<n> — … » ou « Aucun. »",
+        ),
+        (DEPOT.split("### R1")[0], "des blocs « ### R<n> — … » ou « Aucun. »"),
+        (
+            DEPOT.replace("## Remplacements\n", "## Remplacements\n\nVoir plus bas.\n"),
+            "texte hors d'un bloc",
+        ),
+        (
+            DEPOT.replace("### R2 — modèle à part", "### R2 modèle à part"),
+            "titre de remplacement mal formé",
+        ),
+        (
+            DEPOT.replace("### R2 —", "### R1 —"),
+            "essai/DEPOT.md, R1 : numéro déjà pris",
+        ),
+    ],
+    ids=[
+        "texte-libre",
+        "rubrique-vide",
+        "texte-avant-les-blocs",
+        "titre-sans-tiret",
+        "numero-double",
+    ],
+)
+def test_refuses_text_that_is_not_a_replacement_block(depot: str, message: str) -> None:
+    errors = check(depot)
+    assert any(message in error for error in errors), errors
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("> rangé à part dans references/\n", "", "R2 : aucune citation du skill"),
+        (
+            "> rangé à part dans references/",
+            "> rangé à part",
+            "R2 : citation de moins de 20 caractères",
+        ),
+        (
+            "> commit, sans exception aucune.",
+            "> commit, sans aucune exception.",
+            "R1 : passage absent du skill",
+        ),
+    ],
+    ids=["sans-citation", "citation-courte", "citation-fausse"],
+)
+def test_refuses_a_replacement_whose_quote_is_not_in_the_skill(
+    old: str, new: str, message: str
+) -> None:
+    errors = check(DEPOT.replace(old, new))
+    assert len(errors) == 1
+    assert errors[0].startswith(f"{NAME}, ") and message in errors[0]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        (
+            "Consigne du dépôt : pas de modèle.\n",
+            "",
+            "R2 : « Consigne du dépôt : » absente ou vide",
+        ),
+        (
+            "Consigne du dépôt : pas de modèle.",
+            "Consigne du dépôt :",
+            "R2 : « Consigne du dépôt : » absente ou vide",
+        ),
+        ("Risque : aucun.\n", "", "R1 : ligne « Risque : » absente ou vide"),
+        ("Risque : aucun.", "Risque :  ", "R1 : ligne « Risque : » absente ou vide"),
+    ],
+    ids=["sans-consigne", "consigne-vide", "sans-risque", "risque-vide"],
+)
+def test_refuses_a_replacement_without_instruction_or_risk(
+    old: str, new: str, message: str
+) -> None:
+    errors = check(DEPOT.replace(old, new))
+    assert len(errors) == 1
+    assert errors[0].startswith(f"{NAME}, ") and message in errors[0]
+
+
+@pytest.mark.parametrize(
+    ("expected", "depot", "message"),
+    [
+        (
+            {"services-tiers", "ports"},
+            DEPOT,
+            "valeur « ports » attendue par le skill, absente",
+        ),
+        (set(), DEPOT, "valeur « services-tiers » qui n'est plus dans le skill"),
+        (
+            {"services-tiers"},
+            DEPOT.replace("messagerie,\n  et rien d'autre", ""),
+            "valeur « services-tiers » vide (« sans objet » est permis)",
+        ),
+        (
+            {"services-tiers"},
+            DEPOT.replace(
+                "- Une consigne",
+                "- Valeur « services-tiers » : sans objet\n- Une consigne",
+            ),
+            "valeur « services-tiers » donnée plusieurs fois",
+        ),
+        (
+            {"services-tiers"},
+            None,
+            "pas de DEPOT.md, valeurs attendues : services-tiers",
+        ),
+    ],
+    ids=[
+        "valeur-absente",
+        "cle-disparue",
+        "valeur-vide",
+        "valeur-en-double",
+        "sans-depot-md",
+    ],
+)
+def test_refuses_missing_empty_or_unknown_values(
+    expected: set[str], depot: str | None, message: str
+) -> None:
+    errors = value_errors(NAME, expected, depot)
+    assert errors == [f"{NAME} : {message}"]

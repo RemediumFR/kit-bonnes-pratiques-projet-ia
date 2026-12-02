@@ -35,7 +35,7 @@ Points fragiles, comportements nouveaux, cas limites.
 
 Lignes prêtes à coller, une par fichier :
 
-- <à adapter : un fichier commun par ligne, avec ce qu'on y reporte d'ordinaire (tableau du README.md, ligne de la feuille de route…)>
+- Un fichier commun par ligne (valeur du dépôt « fichiers-communs », dans le `DEPOT.md` du skill `cloturer-session`), avec ce qu'on y reporte d'ordinaire (tableau du README.md, ligne de la feuille de route…)
 - Autre fichier commun touché par le chantier : la modification, si elle est sur la branche, ou la ligne à ajouter.
 
 ## Remarques de méthode

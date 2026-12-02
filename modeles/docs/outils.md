@@ -215,16 +215,16 @@ Même module.
     dossier du dépôt ;
   - dossiers hors dépôt : chaque membre peut lister, sur son poste, d'autres
     dossiers de conversations à compter
-    (`~/.claude/projet-dossiers-de-conversations.txt`, <à adapter : nom du
-    projet>) ; leurs requêtes sont écrites « (hors dépôt) », sans nom de branche
+    (`~/.claude/projet-dossiers-de-conversations.txt`, où `projet` est le
+    préfixe du dépôt, « Paramètres du dépôt (kit.toml) ») ; leurs requêtes sont écrites « (hors dépôt) », sans nom de branche
     ni chemin ; un dossier introuvable est signalé et le comptage continue ;
   - **compter sans attendre une PR** : dans le projet d'origine, des conversations
     sans PR n'étaient dans aucun fichier. Sans PR en cours, une petite PR
     `docs: compte les jetons de <Prénom>` en haut de la pile ; un membre qui
     n'ouvre pas de PR compte ainsi. Avec le module « garde-fous de Claude Code »,
     `conversation_guard.py` rappelle le comptage au premier message d'une
-    conversation quand le dernier comptage complet du poste a plus de 7 jours, ou
-    quand rien n'a jamais été compté. Chaque comptage complet écrit un
+    conversation quand le dernier comptage complet du poste a plus de 7 jours
+    (`seuils.comptage_jours` de `.claude/kit.toml`), ou quand rien n'a jamais été compté. Chaque comptage complet écrit un
     repère sur le poste, hors du dépôt (la date, rien d'autre) : il dit « compté
     sur ce poste », pas « committé » ;
   - le format des conversations n'est pas garanti par Anthropic : le script s'arrête
@@ -272,7 +272,8 @@ Module « garde-fous de Claude Code ».
   Il **avertit sans bloquer** dans deux cas :
   - la branche Git active n'est plus celle du début de la conversation : une fois par
     changement, réarmé au retour sur la branche de départ ;
-  - le contexte franchit un palier de 200 000 jetons (200 000, 400 000…) : une fois
+  - le contexte franchit un palier de 200 000 jetons (200 000, 400 000… ;
+    `seuils.contexte_jetons` de `.claude/kit.toml`) : une fois
     par palier, réarmé si le contexte redescend (`/compact`).
 
   L'avertissement s'affiche pour l'humain (`systemMessage`) et est transmis à Claude
@@ -323,8 +324,8 @@ Module « garde-fous de Claude Code ».
     change de branche volontairement : l'avertissement est attendu, il suffit de l'ignorer ;
   - seuil personnel : `"env": {"PROJET_CONTEXT_THRESHOLD": "300000"}` dans son
     `.claude/settings.local.json`, ignoré par Git ; `"0"` coupe l'avertissement de
-    seuil. Le préfixe `PROJET_` se renomme avec le nom du projet (repère dans le
-    script) ;
+    seuil, et prime sur le réglage du dépôt. Le préfixe `PROJET_` est celui du
+    dépôt, en majuscules (« Paramètres du dépôt (kit.toml) ») ;
   - Claude Code n'exécute les hooks d'un dossier qu'après son approbation (dialogue
     de confiance), sauf en mode `-p` ;
   - le format des fichiers de conversation n'est pas garanti par Anthropic : s'il
@@ -354,9 +355,9 @@ Module « garde-fous de Claude Code » ; ses règles visent le module backend.
   - fichier Python d'un dossier `tests/` de `backend/` : `ecrire-des-tests` ;
   - autre fichier Python de `backend/` : `preparer-une-modification`.
 
-  Dossiers surveillés : `CODE_FOLDERS` dans le script (<à adapter : dossiers du
-  code serveur, par exemple un second service ; le même choix que dans
-  `measure_reads.py`>). Un rappel par skill et par conversation, aucun si le
+  Dossiers surveillés : `projet.dossiers_code` de `.claude/kit.toml`, `backend`
+  sans lui (`CODE_FOLDERS` dans le script), les mêmes que ceux qu'attend
+  `measure_reads.py` (« Paramètres du dépôt (kit.toml) »). Un rappel par skill et par conversation, aucun si le
   skill a déjà été ouvert (outil `Skill` ou lecture de son `SKILL.md`, notées par
   le hook). Un sous-agent a ses propres rappels (champ `agent_id`). Les règles
   reprennent celles du script de mesure (`measure_reads.py`), en plus strict :
@@ -911,7 +912,8 @@ de la pile).
   absent ou modifié depuis la validation, mode boosté suspendu et tout envoi refusé.
   Plan absent, vide ou illisible à la validation : refus, rien n'est retenu.
   `mode boosté : stop`, une autre conversation ou une nouvelle conversation : mode
-  normal. L'étiquette et les deux phrases sont dans `push_guard.py` (repère).
+  normal. L'étiquette et les deux phrases sont des valeurs du kit, dans
+  `push_guard.py`, non réglables.
 - **Évaluation** (grille ci-dessous) :
   - auteur : notre code, sur le mécanisme officiel des hooks de Claude Code
     (version 2.1.296 ; champs `if` et `onFailure`, ce dernier depuis la 2.1.295) ;
@@ -1311,8 +1313,10 @@ Module « garde-fous de Claude Code ».
     si Claude Code change les textes d'annonce, le contrôle redevient strict (au
     pire un refus de trop par tour) ;
   - interrupteur personnel : `"env": {"PROJET_STOP_CHECKS": "0"}` dans son
-    `.claude/settings.local.json` coupe tous les contrôles (<à adapter : nom de
-    la variable, le même que dans `turn_guard.py`>) ;
+    `.claude/settings.local.json` coupe tous les contrôles (`PROJET` : le
+    préfixe du dépôt en majuscules, « Paramètres du dépôt (kit.toml) ») ; un
+    contrôle coupé dans `kit.toml` (`format_reponse`, `rapport_session`) est
+    sauté lui aussi : l'un ou l'autre suffit ;
   - le format des fichiers de conversation n'est pas garanti par Anthropic :
     s'il change, le contrôle du bloc du haut se tait ;
   - où le hook est lu : dans une session de l'application de bureau ouverte dans
@@ -1385,6 +1389,129 @@ n'exige aucun hook.
   - **conséquences** : une question de moins par message de fin. Le risque est
     une décision gardée sans avoir été lue : la relecture de la PR, où le journal
     figure dans la rubrique « Choix », reste le filet.
+
+### Paramètres du dépôt (kit.toml)
+
+À l'essai (`INVENTAIRE.md` du kit, section 8). Tronc commun : lu par les hooks
+(`hook_support.py`), les scripts du skill d'archivage (`kit_values.py`) et la CI
+(`ci-socle.yml`), quels que soient les modules gardés.
+
+- **Contexte** : les hooks, les scripts et la CI du kit portaient des valeurs à
+  adapter dans leur code (nom du projet, dossiers du code, règles Semgrep). Un
+  dépôt qui les réglait retouchait des copies du kit, et chaque mise à jour du kit
+  écrasait ses réglages ou faisait un conflit. Les skills ont le même besoin,
+  réglé par leurs `DEPOT.md` (`CLAUDE.md`, « Consignes du dépôt »).
+- **Décision** : un fichier par dépôt, `.claude/kit.toml`, écrit à l'import
+  (procédures du modèle `accueil/` du kit). Il dit ce qui vient du kit et à quel
+  commit, les valeurs du dépôt et les contrôles coupés, chacun avec son risque.
+  **Sans lui, les valeurs du kit s'appliquent** : un dépôt installé à l'ancienne
+  se comporte comme avant. Exemple complet : `.claude/kit.exemple.toml`, que rien
+  ne lit, sauf un test qui vérifie qu'il reste valide.
+
+| Rubrique | Clé | Type | Sans fichier | Règle |
+|---|---|---|---|---|
+| `[kit]` | `schema` | entier | — | obligatoire, vaut 1 |
+| | `commit` | texte | — | obligatoire, 40 caractères hexadécimaux |
+| | `date_import` | texte | — | obligatoire |
+| | `nom`, `reference` | texte | — | information |
+| `[projet]` | `nom` | texte | — | obligatoire |
+| | `prefixe` | texte | `projet` | `[a-z][a-z0-9-]{0,30}` |
+| | `dossiers_code` | liste de textes | `["backend"]` | chemins relatifs, sans `..` |
+| | `type`, `python`, `dossiers_tests` | texte, liste | — | information |
+| `[seuils]` | `contexte_jetons` | entier ≥ 1 | 200000 | la variable personnelle garde la priorité |
+| | `comptage_jours` | entier ≥ 1 | 7 | |
+| `[ci]` | `regles_semgrep` | liste de textes | `p/python`, `p/django`, `p/github-actions` | chaque règle : `p/[a-z0-9-]+` |
+| `[modules]`, `[outils]`, `[documents]`, `[squelettes]` | libres | listes de textes | — | information ; seuls les types sont vérifiés |
+| `[controles]` | `<nom>` | booléen | `true` | un nom de la liste ci-dessous |
+| | `risque_<nom>` | texte | — | obligatoire et non vide si `<nom> = false` |
+
+- **Le préfixe** donne les noms qui portaient un repère « nom du projet » :
+  dossiers d'état des hooks (`<prefixe>-conversation-guard`, `-push-guard`,
+  `-pr-followup`, `-skill-reminder`, `-bienvenue`, `-comptage-jetons`), variables
+  `<PREFIXE>_CONTEXT_THRESHOLD` et `<PREFIXE>_STOP_CHECKS`, pilote
+  `<prefixe>-archives`, listes personnelles
+  `<prefixe>-dossiers-de-conversations.txt` et `<prefixe>-mots-a-masquer.txt`.
+- **Les dossiers du code** (`dossiers_code`) : ceux que surveille
+  `skill_reminder.py` et qu'attend `measure_reads.py`.
+
+| Contrôle | Ce qu'il fait | Coupé, il… |
+|---|---|---|
+| `verification_version` | contrôle de la pile au démarrage (`stack_guard.py`) | se tait |
+| `nouveautes_bienvenue` | résumé de `bienvenue.md` au démarrage | n'est pas donné |
+| `dossier_du_projet` | `project_guard.py` | se tait |
+| `une_conversation_par_sujet` | avertissements de branche et de palier | se tait |
+| `rappel_comptage` | rappel du comptage des jetons | se tait |
+| `rappel_skill` | `skill_reminder.py` | se tait |
+| `suite_pr` | rappel après l'ouverture d'une PR, refus du second envoi | ne rappelle ni ne refuse |
+| `mode_booste` | phrases d'activation du mode boosté | reste sans effet |
+| `format_reponse`, `rapport_session` | contrôles de fin de tour (`turn_guard.py`) | est sauté |
+| `pre_commit`, `ci`, `test_descriptions_des_skills`, `test_depot_md` | déclarés seulement | est affiché au démarrage ; aucun outil ne le lit |
+
+- **Ne se coupent pas** : le garde des envois (refus d'un envoi vers `main`, d'une
+  fusion, d'une commande illisible) et l'affichage du démarrage lui-même. Un garde
+  de sécurité ne se coupe pas par un fichier du dépôt.
+- **Lecture** : `hook_support.py` lit le fichier avec `tomllib`, depuis
+  l'emplacement du hook ; `tomllib` ne se charge que si le fichier existe. Une
+  clé ou une rubrique inconnue est une erreur, hors des quatre rubriques
+  d'information : une faute de frappe ne coupe ni ne règle rien en silence.
+  **Une erreur invalide tout le fichier** : un contrôle coupé sans ligne de risque
+  reste donc actif.
+
+| Cas | Hooks | Scripts du skill d'archivage | `kit_status.py --check` |
+|---|---|---|---|
+| fichier absent | valeurs du kit, silence | valeurs du kit | « absent : valeurs du kit », code 0 |
+| illisible, syntaxe fausse, vide, plus de 64 Ko, clé inconnue, contrôle coupé sans risque, préfixe refusé | valeurs du kit, aucun contrôle coupé | refus avant toute écriture, « Rien n'a été écrit », code 1 | une ligne par erreur, code 1 |
+
+- **Au démarrage**, `kit_status.py` (entrée du groupe `SessionStart` de
+  `.claude/settings.json`, toujours code 0) dit une ligne par contrôle coupé, au
+  membre et à Claude, avec son risque (texte du dépôt, présenté comme tel et non
+  comme une consigne : une ligne, caractères imprimables, 300 caractères au
+  plus) ; un fichier invalide, avec son erreur et « les valeurs du kit
+  s'appliquent, aucun contrôle n'est coupé » ; sinon, rien.
+- **En ligne de commande** : `python .claude/hooks/kit_status.py --check` (contrôle
+  du fichier) et `--valeur <clé>` (`projet.prefixe`, `projet.dossiers_code`,
+  `seuils.contexte_jetons`, `seuils.comptage_jours`, `ci.regles_semgrep`).
+- **CI** : `ci-socle.yml` lance `--check`, puis lit ses règles Semgrep par
+  `--valeur ci.regles_semgrep`. Le job Semgrep exige donc
+  `.claude/hooks/kit_status.py` et `hook_support.py`, deux fichiers du tronc
+  commun (`README.md`, « Lancer les tests des outils de Claude Code ») : un dépôt
+  qui retire le module « garde-fous de Claude Code » les garde.
+  `ci-backend.yml` et `ci-frontend.yml` ne lisent pas `kit.toml`.
+- **Scripts du skill d'archivage** : un lecteur jumeau, `kit_values.py`, dans le
+  dossier du skill, qui ne lit que `schema`, `prefixe` et `dossiers_code`, avec
+  les mêmes règles (un test compare les deux lecteurs). Les scripts n'importent
+  pas `hook_support.py` : un skill ne dépend pas du dossier des hooks.
+- **Tests** : la variable `KIT_TOML` désigne un autre fichier. Les `conftest.py`
+  des hooks et du skill d'archivage la règlent sur un chemin absent : les tests
+  éprouvent toujours les valeurs du kit, même dans un dépôt qui a son `kit.toml`.
+  Le test de forme des `DEPOT.md` (`tests/test_depot_md.py`) lit, lui,
+  `.claude/kit.toml` à son emplacement : avec ce fichier, il exige aussi chaque
+  valeur que les skills attendent du dépôt.
+- **Modification** : `.claude/settings.json` porte une règle `ask` sur
+  `Edit(./.claude/kit.toml)`, qui demande l'accord du membre avant que Claude
+  modifie le fichier par ses outils d'édition. `CLAUDE.md` (« Consignes du
+  dépôt ») le réserve à l'import ou à un accord explicite.
+- **Conséquences et limites** :
+  - **couper `verification_version` fait aussi taire le résumé de
+    `bienvenue.md` et l'avertissement du pilote de fusion des archives** : tous
+    deux dépendent de la même vérification de la pile (`stack_guard.py`).
+    Couplage gardé pour cet essai ;
+  - **le rappel du comptage dit toujours « une fois par semaine »**, même quand
+    `comptage_jours` vaut une autre valeur : seul le délai suit le réglage.
+    Limite acceptée pour cet essai ;
+  - **la règle `ask` ne couvre pas une commande shell** qui écrirait le fichier
+    (redirection, script) : seule la consigne de `CLAUDE.md` l'interdit. Risque
+    accepté ; un changement de `kit.toml` se voit aussi dans la PR ;
+  - **changer `prefixe` dans un dépôt en service** fait perdre l'état des hooks et
+    ne retrouve plus les listes personnelles (mots à masquer, dossiers de
+    conversations) : il ne se règle qu'à l'import ;
+  - **`.gitattributes` ne lit pas `kit.toml`** : le nom du pilote
+    `<prefixe>-archives` s'y écrit à la main, et son repère reste ;
+  - **un hook de plus au démarrage** : de 0,56 à 0,95 s mesuré sur un poste
+    chargé ; non vérifié si Claude Code lance en parallèle les hooks d'un même
+    groupe ;
+  - jamais éprouvé dans un projet : `kit.toml` lu par les hooks, au-delà d'un
+    essai de `--check` sur le fichier d'un dépôt d'essai.
 
 ### Limites connues de la CI
 

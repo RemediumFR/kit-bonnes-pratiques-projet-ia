@@ -3,6 +3,10 @@ name: revue-des-ressources
 description: "À suivre quand un membre partage des ressources de veille (captures de réseaux sociaux, vidéos, articles, outils, skills, plugins, MCP, bibliothèques) ou dit « j'ai vu cet outil », « regarde cette vidéo ». Une ressource à la fois, rien installé sans accord."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Revue des ressources
 
 But : transformer des ressources trouvées en veille en décisions rangées dans le

@@ -3,11 +3,16 @@ name: concevoir-un-ecran
 description: "À suivre quand on conçoit ou modifie un écran de l'interface. Structure tirée de la maquette de référence, système de design, quatre états, erreurs de l'API sans perte de saisie, accessibilité."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Concevoir un écran
 
 Apparence visée : sobre et professionnelle, sans les marqueurs habituels du design
-généré par IA (<à adapter : décision d'apparence, par exemple
-`docs/decisions-produit.md`, « Apparence de l'interface »>). La maquette de
+généré par IA (décision d'apparence : valeur du dépôt « decision-d-apparence »,
+dans `DEPOT.md`, par exemple `docs/decisions-produit.md`, « Apparence de
+l'interface »). La maquette de
 référence donne la structure des écrans ; leur apparence passe par les règles
 ci-dessous. Le code suit le skill `ecrire-du-typescript`.
 
@@ -15,8 +20,9 @@ ci-dessous. Le code suit le skill `ecrire-du-typescript`.
 
 - Lire la capture de l'écran dans la maquette de référence et sa description :
   contenu, organisation, enchaînement, et décisions de transposition (ce qui est
-  retiré, reporté ou remplacé). <à adapter : dossier des captures (par exemple
-  `docs/maquettes/`) et document qui décrit les écrans.>
+  retiré, reporté ou remplacé). Dossier des captures et document qui décrit les
+  écrans : valeur du dépôt « dossier-des-captures », dans `DEPOT.md` (par exemple
+  `docs/maquettes/`).
 - Si une autre source fait foi sur le fond (logiciel repris, règle métier), elle
   l'emporte sur la maquette. Un point en attente du responsable métier
   (`docs/points-a-valider.md`) s'applique selon sa proposition, comme le dit le
@@ -27,9 +33,10 @@ ci-dessous. Le code suit le skill `ecrire-du-typescript`.
 
 ## 2. Choisir la surface
 
-<à adapter : une ligne par surface de l'application (par exemple un logiciel
-métier utilisé toute la journée sur ordinateur, un portail public souvent ouvert
-sur mobile) ; retirer la section 8 s'il n'y a pas de surface publique.>
+Surfaces de l'application : valeur du dépôt « surfaces », dans `DEPOT.md`, une
+ligne par surface (par exemple un logiciel métier utilisé toute la journée sur
+ordinateur, un portail public souvent ouvert sur mobile). Sans surface
+publique, la section 8 ne s'applique pas.
 
 | Surface | Pour qui | Ce qui change |
 |---|---|---|
@@ -61,9 +68,10 @@ produiraient des styles, et le contrôle du CSS construit échouerait.
 
 Tout le reste de ce skill se respecte à la main.
 
-<à adapter : liste des jetons du système (fonds, traits, texte, accent, états),
-échelle des espacements (multiples de 4 px nommés par leur multiple), tailles de
-texte, arrondis, ombres.>
+Jetons du système : valeur du dépôt « jetons-de-design », dans
+`DEPOT.md` (fonds, traits, texte, accent, états ; échelle des espacements, en
+multiples de 4 px nommés par leur multiple ; tailles de texte, arrondis,
+ombres).
 
 ## 4. Règles communes
 
@@ -167,9 +175,10 @@ Réécrites et adaptées à un logiciel ; voir « Sources d'inspiration ».
   faire, jamais le message technique) ; normal. Dans le code : une union de cas
   (`ecrire-du-typescript`, « React »).
 - Saisie refusée (400) : chaque message sous son champ, ceux qui ne visent aucun
-  champ en tête du formulaire. <à adapter : forme des erreurs de l'API, par
-  exemple `{ detail, errors: { champ: [messages] } }` et la clé des erreurs
-  générales.>
+  champ en tête du formulaire. Forme des erreurs de
+  l'API : valeur du dépôt « forme-des-erreurs », dans `DEPOT.md` (par exemple
+  `{ detail, errors: { champ: [messages] } }` et la clé des erreurs
+  générales).
 - Fiche modifiée entre-temps par quelqu'un d'autre (409, verrouillage optimiste) :
   proposer de rouvrir la fiche ; la saisie en cours reste visible, pour la reporter.
   Une fois la fiche rouverte, un champ que la personne n'a pas touché prend la

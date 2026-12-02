@@ -3,6 +3,10 @@ name: travailler-en-mode-booste
 description: "À suivre quand un membre veut enchaîner plusieurs PR en mode boosté, ou envoie « mode boosté : go <nom> ». Plan dans docs/plans-boost/, PR ouvertes sans accord à chaque PR, problèmes tranchés par l'option la plus prudente, pauses fixées par le plan."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Travailler en mode boosté
 
 Module « mode boosté », à l'essai (`docs/outils.md`, « Mode boosté ») : il exige
@@ -58,12 +62,13 @@ la liste « Arrêts » attendent l'utilisateur (section 5).
   lit elle-même les skills qu'elle nomme. Tout lire dans la conversation
   principale coûterait cher : ce contexte serait relu à chaque réponse.
 - **Fichiers générés** : ce qu'une PR touche comprend les fichiers à régénérer
-  (<à adapter : fichiers générés du projet et leurs commandes, par exemple le
-  schéma de l'API et les types de l'interface>), que la CI contrôle. Constaté dans
+  (fichiers générés du projet et leurs commandes : valeur du dépôt
+  « fichiers-generes », dans `DEPOT.md`, par exemple le schéma de l'API et les
+  types de l'interface), que la CI contrôle. Constaté dans
   le projet d'origine : une PR publiée sans ses types générés a arrêté la chaîne.
 - **Outils requis, vérifiés avant la validation** : le plan note, PR par PR, les
-  outils et les versions qu'elle utilisera (<à adapter : outils du projet, par
-  exemple Node, Docker, uv>), avec la commande lancée et sa sortie (section
+  outils et les versions qu'elle utilisera (outils du projet : valeur du dépôt
+  « outils-du-projet », dans `DEPOT.md`, par exemple Node, Docker, uv), avec la commande lancée et sa sortie (section
   « Outils requis » du modèle). Un outil absent ou à la mauvaise version se règle
   avant la validation.
 - **Changement de visibilité ou de droits** : le plan cherche tous les appelants
@@ -427,8 +432,9 @@ dans une seule conversation finit compactée, et le détail des skills lus s'y p
   n'est pas une preuve. Elle relit le diff de la branche (les fichiers prévus au
   plan, rien d'autre) et les preuves du rapport, relance lint, types et tests si
   la branche a intégré la précédente, puis suit la section 4, étapes 4 à 7. Avant
-  chaque publication, elle refait aussi les contrôles de la CI (<à adapter :
-  fichier de la CI et contrôles des fichiers générés>), sur la branche telle
+  chaque publication, elle refait aussi les contrôles de la CI (fichier de la CI
+  et contrôles des fichiers générés : valeur du dépôt « controles-de-la-ci »,
+  dans `DEPOT.md`), sur la branche telle
   qu'elle sera envoyée. **Les tests ne tournent pas en double** : la série
   complète des tests passée par la session sur le hash de son rapport n'est
   relancée que si la branche a changé depuis ce hash (intégration de la

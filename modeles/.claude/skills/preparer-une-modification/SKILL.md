@@ -3,6 +3,10 @@ name: preparer-une-modification
 description: "À suivre quand une modification de code se prépare (fonctionnalité, correction, refonte), avant d'écrire la moindre ligne. Comprendre la demande, situer la tâche, présenter le plan et attendre sa validation, puis, si l'équipe empile ses PR, réserver sa place en haut de la pile."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Préparer une modification
 
 Aucun fichier n'est créé ni modifié avant la validation explicite du plan.
@@ -114,6 +118,9 @@ Format :
 - **Scénarios de vérification** : ceux de la demande, ceux proposés, ceux tirés de la
   liste de contrôle, avec pour chacun la façon de le vérifier.
 - **Ce qui sera touché**.
+- **Consignes du dépôt appliquées** : chaque remplacement d'un `DEPOT.md` des skills
+  que le plan suit, avec son risque, ou « aucune » (`CLAUDE.md`, « Consignes du
+  dépôt »).
 - **Choix** : ce qui est volontairement laissé de côté et pourquoi ; pourquoi du code
   neuf ou une dépendance, le cas échéant.
 - **Points en attente** : questions ouvertes et points à valider que la tâche

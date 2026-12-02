@@ -18,6 +18,10 @@ Les règles du projet (architecture, sécurité, conventions) sont décrites dan
   chaque étape du projet.
 - `.claude/skills/` : procédures de travail que Claude Code suit de lui-même
   (préparer une modification, corriger un bug, préparer une PR…).
+- `.claude/skills/<nom>/DEPOT.md` et `.claude/kit.toml` : consignes et paramètres
+  propres à ce dépôt, à côté des copies du kit de bonnes pratiques
+  ([CLAUDE.md](CLAUDE.md), « Consignes du dépôt » ; `docs/outils.md`,
+  « Paramètres du dépôt (kit.toml) »). À l'essai.
 - `docs/archives/` : documents historiques, non normatifs.
 
 ## Installation du poste
@@ -92,6 +96,26 @@ Docker, les réglages `log_min_error_statement = panic` et
 `log_error_verbosity = terse` dans `postgresql.conf`. Avec le module interface :
 la version de Node de `frontend/.node-version`, `npm ci`, `npm run dev`, et les
 commandes de `ci-frontend.yml`.>
+
+### 4. Lancer les tests des outils de Claude Code
+
+Depuis la racine du dépôt, chaque dossier de tests avec son chemin :
+
+```bash
+pytest -p no:cacheprovider -q .claude/hooks/tests
+pytest -p no:cacheprovider -q .claude/skills/archiver-les-conversations/tests
+```
+
+Le second, avec le module « conversations et jetons », demande Faker (commandes
+exactes de la CI : `.github/workflows/ci-skills.yml`). Un `pytest` sans chemin ne
+les collecte que si la configuration pytest du dépôt (`pyproject.toml`) les nomme
+dans `testpaths` : comparer alors le nombre de tests collectés
+(`pytest --co -q`) au total des deux commandes.
+
+Fichiers du tronc commun, quels que soient les modules gardés :
+`.claude/hooks/kit_status.py` et `.claude/hooks/hook_support.py`. La CI
+(`ci-socle.yml`) les lance pour contrôler `.claude/kit.toml` et y lire ses règles
+Semgrep, même sans le module « garde-fous de Claude Code ».
 
 ## Contribuer
 
