@@ -463,9 +463,9 @@ garder, corriger ou retirer après les premiers usages.
 | Valeurs du dépôt : les 27 repères des skills deviennent « valeur du dépôt « clé », dans `DEPOT.md` » (26 clés), données par des puces « Valeur « clé » : … » des « Ajouts » | jamais éprouvé tel quel : le dépôt d'essai n'avait pas de skill à valeurs. Risque : un skill en squelette (`lancer-la-demo`, 8 valeurs) devient peu lisible sans son `DEPOT.md` ; une clé renommée dans le kit casse les `DEPOT.md` des dépôts (le test le dit à la mise à jour) |
 | Test de forme des `DEPOT.md` (`modeles/.claude/hooks/tests/test_depot_md.py`) : rubriques, remplacements (citation présente dans le skill, consigne, risque), et, avec `.claude/kit.toml`, chaque valeur attendue | repris du dépôt d'essai et étendu. La ligne de tête n'est contrôlée que sur les skills du kit, nommés dans le test (`KIT_SKILLS`, tenue égale au dossier des skills par un test qui ne tourne que dans le kit) : un skill propre au dépôt n'est jamais refusé. Limite : le test ne voit pas une contradiction écrite dans les « Ajouts » ; la règle de `CLAUDE.md` la couvre |
 | `.claude/kit.toml` : commit du kit, valeurs du dépôt (préfixe des noms, dossiers du code, seuils, règles Semgrep), contrôles coupés chacun avec son risque ; lu par `hook_support.py` (hooks), `kit_values.py` (scripts du skill d'archivage) et `ci-socle.yml` ; nouveau hook de démarrage `kit_status.py` (`--check`, `--valeur`) ; règle `ask` sur `Edit(./.claude/kit.toml)` ; exemple `kit.exemple.toml` | jamais éprouvé dans un projet : seul `--check` a tourné sur le fichier du dépôt d'essai (valide une fois `schema = 1` ajouté). Sans fichier, valeurs du kit. Fichiers du tronc commun, quels que soient les modules : `.claude/hooks/kit_status.py` et `hook_support.py`, dont `ci-socle.yml` dépend désormais. Limites écrites dans `modeles/docs/outils.md`, « Paramètres du dépôt (kit.toml) » : couper `verification_version` fait aussi taire le résumé de `bienvenue.md` et l'avertissement du pilote ; le rappel du comptage dit toujours « une fois par semaine » ; la règle `ask` ne couvre pas une commande shell ; changer le préfixe d'un dépôt en service perd l'état des hooks |
-| `count_tokens.py --no-merge-driver` (destination sans pilote de fusion, refusée si la destination le déclare) et coûts des conversations du dépôt d'accueil recopiés sous « (accueil) » (`~/.claude/accueil-couts/<dossier>.csv`) | jamais éprouvés dans un projet : tests et un essai à la main dans un dépôt temporaire. Sans le fichier de l'accueil, la sortie ne change pas |
+| `count_tokens.py --no-merge-driver` (destination sans pilote de fusion, refusée si la destination déclare un pilote, quel qu'il soit, nommé dans le refus) et coûts des conversations du dépôt d'accueil recopiés sous « (accueil) » (`~/.claude/accueil-couts/<dossier>.csv`), chaque ligne vérifiée : nombres en chiffres ASCII et bornés, date AAAA-MM-JJ, modèle présent dans la table des tarifs, coût égal aux jetons × prix de la ligne à un millionième de dollar près | jamais éprouvés dans un projet : tests et un essai à la main dans un dépôt temporaire. Sans le fichier de l'accueil, la sortie ne change pas |
 | `measure_reads.py`, rapport `skills` : `DEPOT.md` lu après l'ouverture de son skill (lu ensuite, lu aussitôt) | testé sur des conversations fabriquées ; jamais lancé sur de vraies conversations |
-| Modèle `accueil/` : procédures « créer », « équiper » et « mettre à jour » un dépôt ; règles de lecture avant un plan, registre des lancements et ligne repère ; outils `lister_skills.py` (hook de démarrage) et `compter_jetons.py` (comptage du poste, dépôt des coûts de l'accueil) et leurs 45 tests ; `journal/` | outils et règles éprouvés sur le premier poste qui a un accueil (lancements L001 à L007, dont ce chantier). Procédures écrites d'après la création du dépôt d'essai, jamais suivies telles quelles. Limites : la commande de copie par `git archive` n'a pas été essayée ; une conversation en cours d'écriture peut empêcher le comptage d'un projet ; les tests du comptage sont sautés hors du kit tant que le kit lu sur `origin/main` n'a pas `kit_values.py` |
+| Modèle `accueil/` : procédures « créer », « équiper » et « mettre à jour » un dépôt ; règles de lecture avant un plan, registre des lancements et ligne repère ; outils `lister_skills.py` (hook de démarrage) et `compter_jetons.py` (comptage du poste, dépôt des coûts de l'accueil) et leurs 47 tests ; `journal/` | outils et règles éprouvés sur le premier poste qui a un accueil (plusieurs sessions lancées, dont celles de ce chantier). Procédures écrites d'après la création du dépôt d'essai, jamais suivies telles quelles pour un vrai dépôt ; les premiers pas de « créer » (dossier, `git init`, copie par `git archive` sans conversion des fins de ligne, premier commit) ont été rejoués dans un dossier temporaire. Limites : une conversation en cours d'écriture peut empêcher le comptage d'un projet ; les tests du comptage sont sautés hors du kit tant que le kit lu sur `origin/main` n'a pas `kit_values.py` |
 | Collecte pytest : commandes exactes des deux dossiers de tests dans `preparer-la-pr` (section 3) et `modeles/README.md` ; étape `testpaths` dans la procédure « créer » de l'accueil | constat de l'essai : un `pytest` nu à la racine d'un dépôt ne collecte pas les tests des hooks. Pas de `pytest.ini` dans les modèles : il l'emporterait sur le `pyproject.toml` d'un dépôt (documentation de pytest, non essayé) |
 | Tâche remise à plus tard : la liste de contrôle de l'étape, pas les questions ouvertes | règle du kit gardée ; l'écart venait du dépôt d'essai, qui déclare lui-même son remplacement, hors de ce chantier |
 
@@ -1869,7 +1869,7 @@ par sujet : `feat/kit-toml-hooks`, `feat/kit-toml-scripts`,
 `feat/accueil-procedures`, `feat/consignes-du-depot`, puis celle-ci,
 `docs/inventaire-consignes-du-depot`. Réalisé par des sessions lancées depuis
 l'accueil, avec les réponses du membre données pendant une avancée autonome ;
-relecture indépendante prévue dans une autre session. Décision du membre, tenue
+relecture indépendante faite dans une autre session, puis ses douze défauts corrigés (tableau « Corrections de la relecture » ci-dessous). Décision du membre, tenue
 dans toutes les branches : un dépôt sans `.claude/kit.toml` se comporte comme
 avant, et aucun fichier de tests existant ne change, sauf les deux
 `conftest.py`. Repères : 147 lignes dans 64 fichiers de `modeles/` avant, 98
@@ -1903,9 +1903,22 @@ pendant la réalisation) :
 | Nouveaux tests | dans des fichiers à part, aucun fichier de tests existant modifié |
 | Skill propre à un dépôt sans ligne de tête | jamais refusé : contrôle limité aux skills du kit |
 
+Corrections de la relecture indépendante, une par branche, chacune dans un
+commit à part sur la branche qui avait introduit le défaut ; chaque refus
+ajouté a son test, qui échoue sans la correction :
+
+| Branche | Défauts corrigés |
+|---|---|
+| `feat/kit-toml-hooks` | `kit.toml` trop imbriqué (la pile de `tomllib` dépassée coupait les hooks en silence ou faisait refuser toute commande) ou entier trop long : fichier invalide, valeurs du kit ; fichier avec BOM nommé comme tel ; commit nul et date hors JJ/MM/AAAA refusés, `kit.exemple.toml` gardé valide par des valeurs factices dites comme telles ; `schema = 1.0` refusé |
+| `feat/kit-toml-scripts` | mêmes règles dans `kit_values.py`, toujours jumeau des hooks ; son refus renvoie au schéma, plus à un hook absent d'un dépôt sans hooks ; lignes des coûts de l'accueil vérifiées (section 8) ; dossiers du code ramenés à leur forme simple par la mesure des lectures ; `--no-merge-driver` cite le pilote trouvé |
+| `feat/accueil-procedures` | `compter_jetons.py` ne dit « Rien n'a été écrit » que si c'est vrai, sinon liste les fichiers déjà écrits ; « Créer un dépôt » crée le dossier et lance `git init` avant la copie |
+| `feat/consignes-du-depot` | test de forme : un champ vide n'avale plus le libellé qui le suit ; tout titre autre qu'un bloc `###` refusé sous « Remplacements » ; une clé mal écrite dans un skill refusée ; commandes du pilote avec `<prefixe>` dans le skill d'archivage ; schéma de `docs/outils.md` à jour |
+| `docs/inventaire-consignes-du-depot` | plus aucun repère du registre d'un poste dans le kit ; cette entrée et la section 8 à jour |
+
 Laissé à plus tard :
 
-- relecture indépendante des cinq branches, puis PR, après accord du membre ;
+- seconde relecture indépendante, sur les corrections, puis PR, après accord du
+  membre ;
 - `/simplify`, relecture structurelle et `/security-review` : non lancés, ils
   demandent un accord ;
 - première mesure du rapport `skills` étendu sur de vraies conversations, puis
