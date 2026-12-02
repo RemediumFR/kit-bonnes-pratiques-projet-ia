@@ -1410,9 +1410,9 @@ n'exige aucun hook.
 
 | Rubrique | Clé | Type | Sans fichier | Règle |
 |---|---|---|---|---|
-| `[kit]` | `schema` | entier | — | obligatoire, vaut 1 |
-| | `commit` | texte | — | obligatoire, 40 caractères hexadécimaux |
-| | `date_import` | texte | — | obligatoire |
+| `[kit]` | `schema` | entier | — | obligatoire, vaut 1 (`1.0` refusé) |
+| | `commit` | texte | — | obligatoire, 40 caractères hexadécimaux, jamais le commit nul |
+| | `date_import` | texte | — | obligatoire, une date réelle au format JJ/MM/AAAA |
 | | `nom`, `reference` | texte | — | information |
 | `[projet]` | `nom` | texte | — | obligatoire |
 | | `prefixe` | texte | `projet` | `[a-z][a-z0-9-]{0,30}` |
@@ -1460,7 +1460,7 @@ n'exige aucun hook.
 | Cas | Hooks | Scripts du skill d'archivage | `kit_status.py --check` |
 |---|---|---|---|
 | fichier absent | valeurs du kit, silence | valeurs du kit | « absent : valeurs du kit », code 0 |
-| illisible, syntaxe fausse, vide, plus de 64 Ko, clé inconnue, contrôle coupé sans risque, préfixe refusé | valeurs du kit, aucun contrôle coupé | refus avant toute écriture, « Rien n'a été écrit », code 1 | une ligne par erreur, code 1 |
+| illisible, syntaxe fausse, vide, plus de 64 Ko, trop imbriqué, enregistré avec une marque d'ordre (BOM), clé inconnue, contrôle coupé sans risque, préfixe refusé | valeurs du kit, aucun contrôle coupé | refus avant toute écriture, « Rien n'a été écrit », code 1 | une ligne par erreur, code 1 |
 
 - **Au démarrage**, `kit_status.py` (entrée du groupe `SessionStart` de
   `.claude/settings.json`, toujours code 0) dit une ligne par contrôle coupé, au

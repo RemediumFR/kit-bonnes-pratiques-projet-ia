@@ -85,13 +85,14 @@ l'archive d'une PR du milieu de la pile était reportée sur le haut de la pile.
 
 **Réglage du pilote, une fois par poste**, après accord du membre (Git exige que
 chaque copie du dépôt sache quelle commande lancer ; le réglage vaut pour le dépôt
-et toutes ses copies de travail). `projet-archives` est le nom du pilote
-(`<prefixe>-archives`, d'après `projet.prefixe` de `.claude/kit.toml` ; `projet` sans lui), repris à la main
-dans `.gitattributes` :
+et toutes ses copies de travail). Le pilote s'appelle `<prefixe>-archives`,
+nom repris à la main dans `.gitattributes` : `<prefixe>` est `projet.prefixe` de
+`.claude/kit.toml`, ou `projet` sans ce fichier ; le remplacer dans les deux
+commandes :
 
 ```bash
-git config merge.projet-archives.name "archives : garder la version la plus complète"
-git config merge.projet-archives.driver "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I .claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
+git config merge.<prefixe>-archives.name "archives : garder la version la plus complète"
+git config merge.<prefixe>-archives.driver "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I .claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
 ```
 
 Avec les modules « garde-fous de Claude Code » et « PR empilées », le hook de

@@ -58,7 +58,16 @@ INSTRUCTION = "Consigne du dépôt :"
 RISK = "Risque :"
 MIN_QUOTE = 20
 BLOCK_TITLE = re.compile(r"### R(\d+) — \S.*")
-EXPECTED = re.compile(r"valeur du dépôt « ([a-z0-9-]+) »")
+# Toute mention « valeur du dépôt « … » » d'un skill, quelle que soit la clé :
+# une clé mal écrite (majuscule, espace) est refusée (`key_errors`), jamais
+# ignorée en silence.
+EXPECTED = re.compile(r"[Vv]aleur du dépôt « ?([^»]*?) ?»")
+KEY = re.compile(r"[a-z0-9-]+")
+# Lignes qui ouvrent un autre champ d'un remplacement : la fin du précédent.
+LABELS = (INSTRUCTION, RISK)
+# Titre de Markdown (« # », « ## »…) : sous « Remplacements », seul « ### »
+# ouvre un bloc ; tout autre titre est refusé (`depot_errors`).
+HEADING = re.compile(r"#+ ")
 GIVEN = re.compile(r"- Valeur « ([a-z0-9-]+) » :(.*)")
 # Skills livrés par le kit : les seuls dont la ligne de tête est contrôlée. Un
 # skill ajouté au kit s'ajoute ici (test_kit_skills_are_listed le rappelle).
@@ -136,6 +145,16 @@ def expected_keys(skill_texts: str) -> set[str]:
     return set(EXPECTED.findall(squash(skill_texts)))
 
 
+def key_errors(name: str, skill_texts: str) -> list[str]:
+    """Chaque clé attendue par le skill a la forme d'une clé : minuscules,
+    chiffres et tirets. Une clé mal écrite ne pourrait jamais être donnée."""
+    return [
+        f"{name} : clé « {key} » mal écrite (minuscules, chiffres et tirets)"
+        for key in sorted(expected_keys(skill_texts))
+        if not KEY.fullmatch(key)
+    ]
+
+
 def section(lines: list[str], title: str) -> list[str]:
     """Lignes d'une rubrique, jusqu'à la rubrique suivante (`## `)."""
     start = lines.index(title) + 1
@@ -147,12 +166,14 @@ def section(lines: list[str], title: str) -> list[str]:
 
 
 def field(block: list[str], label: str) -> str:
-    """Texte qui suit `label` dans un remplacement, jusqu'à la ligne vide suivante."""
+    """Texte qui suit `label` dans un remplacement, jusqu'à la ligne vide
+    suivante ou à la ligne qui ouvre un autre champ (`LABELS`) : une consigne
+    vide n'avale pas la ligne « Risque : » qui la suit."""
     for index, line in enumerate(block):
         if line.startswith(label):
             text = [line.removeprefix(label)]
             for following in block[index + 1 :]:
-                if not following.strip():
+                if not following.strip() or following.startswith(LABELS):
                     break
                 text.append(following)
             return squash(" ".join(text))
@@ -190,9 +211,19 @@ def depot_errors(name: str, depot_text: str, skill_texts: str | None) -> list[st
     if lines.index(ADDITIONS) > lines.index(REPLACEMENTS):
         return [f"{name} : « Ajouts » vient avant « Remplacements »"]
     errors: list[str] = []
+    # « Remplacements » est la dernière rubrique : tout titre qui n'ouvre pas un
+    # bloc « ### » (« ## Notes », « ## R2 — … ») ferait sortir de la rubrique
+    # des lignes que le test ne lirait plus.
+    after = lines[lines.index(REPLACEMENTS) + 1 :]
+    errors.extend(
+        f"{name} : titre refusé sous « Remplacements », la dernière rubrique "
+        f"(un remplacement s'ouvre par « ### R<n> — … ») : {line[:60]}"
+        for line in after
+        if HEADING.match(line) and not line.startswith("### ")
+    )
     blocks: list[tuple[str, list[str]]] = []
     loose: list[str] = []
-    for line in section(lines, REPLACEMENTS):
+    for line in after:
         if line.startswith("### "):
             blocks.append((line, []))
         elif blocks:
@@ -299,6 +330,12 @@ def test_depot_md_is_well_formed(depot_file: Path) -> None:
     assert depot_errors(name, text, skill_texts_of(depot_file.parent)) == []
 
 
+@pytest.mark.parametrize("skill_file", SKILL_FILES, ids=lambda path: path.parent.name)
+def test_expected_keys_are_well_formed(skill_file: Path) -> None:
+    folder = skill_file.parent
+    assert key_errors(folder.name, skill_texts_of(folder) or "") == []
+
+
 def test_expected_values_are_given() -> None:
     if not KIT_TOML.is_file():
         pytest.skip("pas de .claude/kit.toml : valeurs attendues non contrôlées")
@@ -369,6 +406,7 @@ def test_accepts_a_well_formed_depot_md() -> None:
     no_replacement = DEPOT.split("### R1")[0] + "Aucun.\n"
     assert check(no_replacement) == []
     assert expected_keys(SKILL + REFERENCE) == {"services-tiers"}
+    assert key_errors("essai", SKILL + REFERENCE) == []
     assert value_errors(NAME, {"services-tiers"}, DEPOT) == []
     assert value_errors(NAME, set(), None) == []
 
@@ -442,6 +480,19 @@ def test_refuses_a_depot_md_without_its_two_sections(depot: str, message: str) -
             DEPOT.replace("### R2 —", "### R1 —"),
             "essai/DEPOT.md, R1 : numéro déjà pris",
         ),
+        (
+            DEPOT.split("### R1")[0]
+            + "Aucun.\n\n## Notes\n\n### R1 — sans citation ni risque\n",
+            "titre refusé sous « Remplacements »",
+        ),
+        (
+            DEPOT.replace("### R2 —", "## R2 —"),
+            "titre refusé sous « Remplacements »",
+        ),
+        (
+            DEPOT + "\n# Annexe\n\nUn texte que personne ne lit.\n",
+            "titre refusé sous « Remplacements »",
+        ),
     ],
     ids=[
         "texte-libre",
@@ -449,6 +500,9 @@ def test_refuses_a_depot_md_without_its_two_sections(depot: str, message: str) -
         "texte-avant-les-blocs",
         "titre-sans-tiret",
         "numero-double",
+        "rubrique-apres-remplacements",
+        "bloc-de-niveau-deux",
+        "titre-de-niveau-un",
     ],
 )
 def test_refuses_text_that_is_not_a_replacement_block(depot: str, message: str) -> None:
@@ -496,8 +550,25 @@ def test_refuses_a_replacement_whose_quote_is_not_in_the_skill(
         ),
         ("Risque : aucun.\n", "", "R1 : ligne « Risque : » absente ou vide"),
         ("Risque : aucun.", "Risque :  ", "R1 : ligne « Risque : » absente ou vide"),
+        (
+            "Consigne du dépôt : pas de modèle.\n\nRisque",
+            "Consigne du dépôt :\nRisque",
+            "R2 : « Consigne du dépôt : » absente ou vide",
+        ),
+        (
+            "Consigne du dépôt : pas de modèle.\n\nRisque : un compte rendu de forme libre.",
+            "Risque :\nConsigne du dépôt : pas de modèle.",
+            "R2 : ligne « Risque : » absente ou vide",
+        ),
     ],
-    ids=["sans-consigne", "consigne-vide", "sans-risque", "risque-vide"],
+    ids=[
+        "sans-consigne",
+        "consigne-vide",
+        "sans-risque",
+        "risque-vide",
+        "consigne-vide-collee-au-risque",
+        "risque-vide-colle-a-la-consigne",
+    ],
 )
 def test_refuses_a_replacement_without_instruction_or_risk(
     old: str, new: str, message: str
@@ -505,6 +576,23 @@ def test_refuses_a_replacement_without_instruction_or_risk(
     errors = check(DEPOT.replace(old, new))
     assert len(errors) == 1
     assert errors[0].startswith(f"{NAME}, ") and message in errors[0]
+
+
+@pytest.mark.parametrize(
+    "mention",
+    [
+        "valeur du dépôt « Services-Tiers »",
+        "valeur du dépôt « services tiers »",
+        "Valeur du dépôt « services_tiers »",
+        "valeur du dépôt «  »",
+    ],
+    ids=["majuscules", "espace", "souligne", "vide"],
+)
+def test_refuses_a_badly_written_key_in_a_skill(mention: str) -> None:
+    skill = SKILL.replace("valeur du dépôt\n« services-tiers »", mention)
+    assert skill != SKILL
+    errors = key_errors("essai", skill)
+    assert len(errors) == 1 and "mal écrite" in errors[0], errors
 
 
 @pytest.mark.parametrize(
