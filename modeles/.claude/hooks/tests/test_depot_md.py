@@ -68,6 +68,9 @@ LABELS = (INSTRUCTION, RISK)
 # Titre de Markdown (« # », « ## »…) : sous « Remplacements », seul « ### »
 # ouvre un bloc ; tout autre titre est refusé (`depot_errors`).
 HEADING = re.compile(r"#+ ")
+# Ligne qui ouvre ou ferme un bloc de code balisé (trois espaces au plus devant,
+# comme en Markdown) : les lignes du bloc ne sont ni des titres ni des blocs.
+FENCE = re.compile(r" {0,3}(```|~~~)")
 GIVEN = re.compile(r"- Valeur « ([a-z0-9-]+) » :(.*)")
 # Skills livrés par le kit : les seuls dont la ligne de tête est contrôlée. Un
 # skill ajouté au kit s'ajoute ici (test_kit_skills_are_listed le rappelle).
@@ -165,6 +168,25 @@ def section(lines: list[str], title: str) -> list[str]:
     return lines[start:end]
 
 
+def in_code(lines: list[str]) -> list[bool]:
+    """Pour chaque ligne, vrai si elle est dans un bloc de code balisé (les
+    lignes de balise comprises)."""
+    flags: list[bool] = []
+    fence: str | None = None
+    for line in lines:
+        match = FENCE.match(line)
+        if fence is None and match:
+            fence = match.group(1)
+            flags.append(True)
+        elif fence is not None:
+            flags.append(True)
+            if match and match.group(1) == fence:
+                fence = None
+        else:
+            flags.append(False)
+    return flags
+
+
 def field(block: list[str], label: str) -> str:
     """Texte qui suit `label` dans un remplacement, jusqu'à la ligne vide
     suivante ou à la ligne qui ouvre un autre champ (`LABELS`) : une consigne
@@ -218,13 +240,13 @@ def depot_errors(name: str, depot_text: str, skill_texts: str | None) -> list[st
     errors.extend(
         f"{name} : titre refusé sous « Remplacements », la dernière rubrique "
         f"(un remplacement s'ouvre par « ### R<n> — … ») : {line[:60]}"
-        for line in after
-        if HEADING.match(line) and not line.startswith("### ")
+        for line, code in zip(after, in_code(after), strict=True)
+        if not code and HEADING.match(line) and not line.startswith("### ")
     )
     blocks: list[tuple[str, list[str]]] = []
     loose: list[str] = []
-    for line in after:
-        if line.startswith("### "):
+    for line, code in zip(after, in_code(after), strict=True):
+        if not code and line.startswith("### "):
             blocks.append((line, []))
         elif blocks:
             blocks[-1][1].append(line)
@@ -394,6 +416,20 @@ Consigne du dépôt : pas de modèle.
 Risque : un compte rendu de forme libre.
 """
 NAME = "essai/DEPOT.md"
+# Un remplacement dont la consigne porte un bloc de code : ses lignes « # … »
+# sont des commentaires, pas des titres.
+WITH_CODE = DEPOT.replace(
+    "Consigne du dépôt : lancer les tests avant chaque envoi.\n",
+    "Consigne du dépôt : lancer les tests avant chaque envoi, ainsi :\n"
+    "\n"
+    "```bash\n"
+    "# installer les dépendances\n"
+    "uv sync\n"
+    "## puis lancer les tests\n"
+    "### R9 — pas un bloc\n"
+    "uv run pytest\n"
+    "```\n",
+)
 
 
 def check(depot: str = DEPOT) -> list[str]:
@@ -405,6 +441,7 @@ def test_accepts_a_well_formed_depot_md() -> None:
     assert check() == []
     no_replacement = DEPOT.split("### R1")[0] + "Aucun.\n"
     assert check(no_replacement) == []
+    assert check(WITH_CODE) == []
     assert expected_keys(SKILL + REFERENCE) == {"services-tiers"}
     assert key_errors("essai", SKILL + REFERENCE) == []
     assert value_errors(NAME, {"services-tiers"}, DEPOT) == []
@@ -493,6 +530,10 @@ def test_refuses_a_depot_md_without_its_two_sections(depot: str, message: str) -
             DEPOT + "\n# Annexe\n\nUn texte que personne ne lit.\n",
             "titre refusé sous « Remplacements »",
         ),
+        (
+            WITH_CODE + "\n## Notes\n",
+            "titre refusé sous « Remplacements »",
+        ),
     ],
     ids=[
         "texte-libre",
@@ -503,6 +544,7 @@ def test_refuses_a_depot_md_without_its_two_sections(depot: str, message: str) -
         "rubrique-apres-remplacements",
         "bloc-de-niveau-deux",
         "titre-de-niveau-un",
+        "titre-apres-un-bloc-de-code",
     ],
 )
 def test_refuses_text_that_is_not_a_replacement_block(depot: str, message: str) -> None:

@@ -1406,17 +1406,19 @@ n'exige aucun hook.
   commit, les valeurs du dépôt et les contrôles coupés, chacun avec son risque.
   **Sans lui, les valeurs du kit s'appliquent** : un dépôt installé à l'ancienne
   se comporte comme avant. Exemple complet : `.claude/kit.exemple.toml`, que rien
-  ne lit, sauf un test qui vérifie qu'il reste valide.
+  ne lit, sauf un test qui vérifie qu'il est valide une fois le commit et
+  la date de l'import remplacés ; tel quel, `--check` le refuse (commit nul,
+  date modèle), pour qu'une copie oubliée ne passe pas.
 
 | Rubrique | Clé | Type | Sans fichier | Règle |
 |---|---|---|---|---|
 | `[kit]` | `schema` | entier | — | obligatoire, vaut 1 (`1.0` refusé) |
 | | `commit` | texte | — | obligatoire, 40 caractères hexadécimaux, jamais le commit nul |
-| | `date_import` | texte | — | obligatoire, une date réelle au format JJ/MM/AAAA |
+| | `date_import` | texte entre guillemets | — | obligatoire, une date réelle au format JJ/MM/AAAA |
 | | `nom`, `reference` | texte | — | information |
 | `[projet]` | `nom` | texte | — | obligatoire |
 | | `prefixe` | texte | `projet` | `[a-z][a-z0-9-]{0,30}` |
-| | `dossiers_code` | liste de textes | `["backend"]` | chemins relatifs, sans `..` |
+| | `dossiers_code` | liste de textes | `["backend"]` | chemins relatifs, sans `..`, sans espace au bord ni caractère de contrôle ; casse ignorée à la comparaison |
 | | `type`, `python`, `dossiers_tests` | texte, liste | — | information |
 | `[seuils]` | `contexte_jetons` | entier ≥ 1 | 200000 | la variable personnelle garde la priorité |
 | | `comptage_jours` | entier ≥ 1 | 7 | |
