@@ -333,6 +333,22 @@ def deposit_accueil_costs(
     return lines
 
 
+def write_marks(path: Path, marks: list[tuple[str, str, str]]) -> None:
+    """Écrit les repères d'un coup, comme `write_rows` du kit : un fichier
+    temporaire, puis remplacé. Une panne en cours d'écriture laisse l'ancien
+    fichier entier ; le fichier temporaire est retiré."""
+    temporary = path.with_suffix(".tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, delimiter=";", lineterminator="\n")
+            writer.writerow(["repere", "projet", "conversation"])
+            writer.writerows(marks)
+        temporary.replace(path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def collect(
     settings: Path,
     journal: Path,
@@ -391,10 +407,7 @@ def collect(
                 for session, mark in sorted(launch_marks(folders).items())
             )
         journal.mkdir(parents=True, exist_ok=True)
-        with (journal / MARKS_FILE).open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.writer(handle, delimiter=";", lineterminator="\n")
-            writer.writerow(["repere", "projet", "conversation"])
-            writer.writerows(sorted(marks))
+        write_marks(journal / MARKS_FILE, sorted(marks))
         written.append(journal / MARKS_FILE)
         lines.append(
             f"{len(marks)} session(s) lancée(s) depuis l'accueil retrouvée(s)."

@@ -255,6 +255,43 @@ def test_error_after_a_write_says_what_was_written(poste: Poste) -> None:
     assert "\n" not in message
 
 
+def test_marks_file_is_written_whole_or_left_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Panne au milieu de l'écriture des repères : l'ancien fichier reste
+    entier, sans fichier temporaire laissé à côté."""
+    path = tmp_path / "reperes.csv"
+    path.write_text("repere;projet;conversation\nL001;ancien;s0\n", encoding="utf-8")
+    before = path.read_bytes()
+
+    class BrokenWriter:
+        def __init__(self, *_: object, **__: object) -> None:
+            pass
+
+        def writerow(self, _: object) -> None:
+            pass
+
+        def writerows(self, _: object) -> None:
+            raise OSError("disque plein")
+
+    monkeypatch.setattr(compter.csv, "writer", BrokenWriter)
+    with pytest.raises(OSError, match="disque plein"):
+        compter.write_marks(path, [("L002", "nouveau", "s1")])
+    assert path.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["reperes.csv"]
+
+
+def test_marks_file_is_replaced_by_the_new_marks(tmp_path: Path) -> None:
+    path = tmp_path / "reperes.csv"
+    path.write_text("ancien\n", encoding="utf-8")
+    compter.write_marks(path, [("L002", "nouveau", "s1")])
+    assert path.read_text(encoding="utf-8").splitlines() == [
+        "repere;projet;conversation",
+        "L002;nouveau;s1",
+    ]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["reperes.csv"]
+
+
 def test_error_before_any_write_says_nothing_was_written() -> None:
     message = compter.failure_message(compter.CollectError("kit introuvable"), [])
     assert message == "Comptage impossible : kit introuvable. Rien n'a été écrit."
