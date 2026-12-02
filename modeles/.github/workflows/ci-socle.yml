@@ -79,6 +79,13 @@ jobs:
       - name: Installer Semgrep
         run: python -m pip install semgrep==1.182.0
 
+      - name: Vérifier les paramètres du dépôt (.claude/kit.toml)
+        # Sans kit.toml : « absent : valeurs du kit », le job continue. Un
+        # fichier invalide (clé inconnue, contrôle coupé sans risque…) fait
+        # échouer le job, une ligne par erreur (docs/outils.md, « Paramètres du
+        # dépôt (kit.toml) »).
+        run: python .claude/hooks/kit_status.py --check
+
       - name: Analyser le code
         # --metrics=off : aucune statistique envoyée à l'éditeur de Semgrep.
         # --disable-version-check : ne contacte pas l'éditeur pour proposer une
@@ -87,14 +94,17 @@ jobs:
         # Les listes de règles sont téléchargées chez l'éditeur à chaque passage
         # (le mode « auto » est exclu : il exige l'envoi de statistiques).
         # Fichiers ignorés : voir .semgrepignore.
-        # <à adapter : une liste de règles par langage présent dans le dépôt.
-        # Sans backend Python, retirer p/python et p/django ; avec le module
-        # interface, ajouter p/typescript et p/react.>
-        run: >-
-          semgrep scan
-          --metrics=off
-          --disable-version-check
-          --error
-          --config p/python
-          --config p/django
-          --config p/github-actions
+        # Règles : `ci.regles_semgrep` de .claude/kit.toml, une liste par
+        # langage présent dans le dépôt ; sans kit.toml, celles du kit
+        # (p/python, p/django, p/github-actions). Sans backend Python, retirer
+        # p/python et p/django ; avec le module interface, ajouter p/typescript
+        # et p/react. Chaque règle a la forme p/<nom>, vérifiée par
+        # kit_status.py : aucune espace, d'où la lecture mot à mot. Une lecture
+        # en échec arrête le job (bash -e, affectation seule).
+        run: |
+          rules="$(python .claude/hooks/kit_status.py --valeur ci.regles_semgrep)"
+          configs=()
+          for rule in $rules; do
+            configs+=(--config "$rule")
+          done
+          semgrep scan --metrics=off --disable-version-check --error "${configs[@]}"

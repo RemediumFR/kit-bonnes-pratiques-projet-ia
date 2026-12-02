@@ -1,12 +1,24 @@
 """Rend les scripts des hooks importables par les tests (ils ne forment pas un
-paquet), et fournit les dépôts fictifs des tests de push_guard.py."""
+paquet), et fournit les dépôts fictifs des tests de push_guard.py.
+
+Les tests éprouvent toujours les valeurs du kit, même dans un dépôt qui a son
+`.claude/kit.toml` : la variable `KIT_TOML` désigne ici un fichier absent, avant
+tout import d'un hook, et les hooks lancés par les tests en héritent. Un test
+qui éprouve kit.toml règle la variable sur son propre fichier (monkeypatch).
+"""
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+ABSENT_KIT_TOML = (
+    Path(__file__).resolve().parent / "kit-toml-absent-pour-les-tests.toml"
+)
+os.environ["KIT_TOML"] = str(ABSENT_KIT_TOML)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

@@ -51,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Import placé après l'ajout du dossier au chemin (voir conversation_guard.py).
 from hook_support import (
+    control_enabled,
     git_process,
     harden_environment,
     prompt_output,
@@ -243,7 +244,9 @@ def build_output(project: Folder, work: Folder) -> dict[str, Any]:
 
 def run(stdin: TextIO, stdout: TextIO, environ: Mapping[str, str] = os.environ) -> None:
     """Lit l'entrée du hook et le dossier du projet, écrit l'avertissement s'il
-    y a lieu."""
+    y a lieu. Coupé par le dépôt (`dossier_du_projet`, kit.toml) : muet."""
+    if not control_enabled("dossier_du_projet"):
+        return
     payload = json.load(stdin)
     if not isinstance(payload, Mapping):
         return

@@ -74,6 +74,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hook_support import (
     REMOTE,
     claim_call,
+    control_enabled,
     prompt_output,
     repository_root,
     safe_name,
@@ -114,13 +115,16 @@ from push_guard_shell import Dialect
 MAIN_BRANCH = "main"
 
 
-LABEL = "mode boosté"  # <à adapter : étiquette et phrases du mode boosté, si besoin>
+# Étiquette et phrases du mode boosté : valeurs du kit, communes à tous les
+# dépôts (les tests et les skills les écrivent en dur), jamais réglées par
+# kit.toml. Un dépôt peut seulement rendre les phrases sans effet
+# (`controles.mode_booste = false`).
+LABEL = "mode boosté"
 
 
 # Phrases d'activation et d'arrêt : le message entier, et rien d'autre (seuls
 # les rappels de l'application placés en tête sont retirés avant).
-# <à adapter : phrases du mode boosté, si besoin ; les tests les écrivent en dur.> Un
-# message qui la cite au milieu d'un texte (consigne recopiée, rapport d'une
+# Un message qui la cite au milieu d'un texte (consigne recopiée, rapport d'une
 # autre session) n'active rien. Majuscules et accent tolérés sur « mode boosté ».
 ACTIVATE = re.compile(
     rf"(?i:mode\s+boost[ée]\s*:\s*go)\s+(?P<plan>{PLAN_NAME.pattern})"
@@ -558,7 +562,8 @@ def decide(
     targets = destinations(action) if isinstance(action, Push) else []
     if isinstance(action, Push):
         decision.merge(check_push_always(action, targets, state))
-        decision.merge(check_push_followup(action, targets, followups, state))
+        if control_enabled("suite_pr"):
+            decision.merge(check_push_followup(action, targets, followups, state))
     # Le plan n'est relu qu'ici, quand la commande envoie vraiment quelque chose.
     match mode_of(state), action:
         case Normal(), Push():
@@ -674,7 +679,7 @@ def on_prompt(payload: dict[str, Any], state_path: Path) -> dict[str, Any] | Non
     """Active ou arrête le mode boosté si le message entier le demande (après
     les rappels de l'application)."""
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str):
+    if not isinstance(prompt, str) or not control_enabled("mode_booste"):
         return None
     text = without_leading_reminders(unicodedata.normalize("NFC", prompt))
     if len(text) > 200:
@@ -740,6 +745,10 @@ def run(stdin: TextIO, stdout: TextIO, state_dir: Path, followups: Path) -> None
         if not claim_call(state_dir / CALLS_DIR, "push_guard", payload):
             return
         state = load_state(path) if path is not None else None
+        if not control_enabled("mode_booste"):
+            # Mode boosté coupé par le dépôt : un état d'avant reste sans effet,
+            # chaque envoi est jugé en mode normal (le plus strict).
+            state = None
         tool_name = payload.get("tool_name")
         tool_input = payload.get("tool_input")
         cwd = payload.get("cwd")

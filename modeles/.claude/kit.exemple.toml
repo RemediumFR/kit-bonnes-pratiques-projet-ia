@@ -1,0 +1,86 @@
+# Exemple complet de `.claude/kit.toml` (à l'essai). Rien ne lit ce fichier : un
+# test vérifie seulement qu'il reste valide. Pour un dépôt, le copier sous le nom
+# `.claude/kit.toml` à l'import et remplacer chaque valeur.
+#
+# `.claude/kit.toml` dit ce qui vient du kit, à quel commit, les valeurs propres
+# au dépôt et les contrôles coupés, avec leur risque. Les hooks, les scripts du
+# skill d'archivage et la CI le lisent ; sans lui, les valeurs du kit
+# s'appliquent. Un fichier invalide est ignoré en entier (valeurs du kit, aucun
+# contrôle coupé) et signalé au démarrage. Vérification :
+#     python .claude/hooks/kit_status.py --check
+# Claude ne modifie ce fichier qu'à l'import, ou sur accord explicite du membre.
+# Schéma : docs/outils.md, « Paramètres du dépôt (kit.toml) ».
+
+[kit]
+# Version du schéma de ce fichier : 1.
+schema = 1
+nom = "kit de bonnes pratiques"
+reference = "origin/main"
+# Commit du kit d'où viennent les copies (40 caractères hexadécimaux).
+commit = "0000000000000000000000000000000000000000"
+date_import = "JJ/MM/AAAA"
+
+[projet]
+nom = "exemple"
+type = "application web"
+python = "3.12"
+# Préfixe des noms propres au dépôt : dossiers d'état des hooks
+# (`~/.cache/<prefixe>-push-guard`…), variables (`<PREFIXE>_STOP_CHECKS`),
+# pilote de fusion des archives, listes personnelles. À choisir à l'import :
+# le changer ensuite fait perdre l'état des hooks et la liste des mots à masquer.
+prefixe = "projet"
+# Dossiers du code Python serveur (rappel du skill attendu, mesure des lectures).
+dossiers_code = ["backend"]
+dossiers_tests = ["backend/tests"]
+
+[seuils]
+# Palier de l'avertissement de contexte, en jetons ; la variable personnelle
+# `<PREFIXE>_CONTEXT_THRESHOLD` garde la priorité.
+contexte_jetons = 200000
+# Âge, en jours, au-delà duquel le comptage des jetons est rappelé.
+comptage_jours = 7
+
+[ci]
+# Règles Semgrep lancées par ci-socle.yml, chacune de la forme p/<nom>.
+regles_semgrep = ["p/python", "p/django", "p/github-actions"]
+
+# Rubriques d'information : clés libres, listes de textes ; rien ne les lit.
+[modules]
+retenus = ["tronc commun", "backend", "garde-fous de Claude Code"]
+non_retenus = ["interface"]
+
+[outils]
+# Copies fidèles du kit au commit ci-dessus.
+skills = ["preparer-la-pr", "preparer-une-modification"]
+agents = ["lecteur", "lecteur-web"]
+fichiers = [".github/pull_request_template.md"]
+
+[documents]
+# Documents modèles remplis à l'import, puis propres au dépôt.
+remplis = ["CLAUDE.md", "README.md"]
+non_repris = ["docs/conformite.md"]
+
+[squelettes]
+# Fichiers repris en squelette, à compléter.
+a_completer = [".github/workflows/ci-backend.yml"]
+
+[controles]
+# Un interrupteur par contrôle, vrai par défaut. Un contrôle coupé (false)
+# porte sa ligne `risque_<nom>`, jamais vide : sans elle, le fichier est
+# invalide et le contrôle reste actif. Exemple :
+#     ci = false
+#     risque_ci = "pas de dépôt distant : les tests ne tournent que sur le poste"
+verification_version = true
+nouveautes_bienvenue = true
+dossier_du_projet = true
+une_conversation_par_sujet = true
+rappel_comptage = true
+rappel_skill = true
+suite_pr = true
+mode_booste = true
+format_reponse = true
+rapport_session = true
+pre_commit = true
+ci = true
+test_descriptions_des_skills = true
+test_depot_md = true

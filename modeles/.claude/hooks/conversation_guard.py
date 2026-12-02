@@ -24,7 +24,8 @@ l'identifiant de la session, le chemin du fichier de conversation et le dossier
 de travail. Le script ne lit que des métadonnées : la branche (champ `gitBranch`)
 et les compteurs de jetons (bloc `usage`), jamais le texte des messages. Il
 n'envoie rien à l'extérieur. Il garde, dans un dossier propre à l'utilisateur
-(`~/.cache/projet-conversation-guard/`), un petit fichier d'état par
+(`~/.cache/projet-conversation-guard/`, `projet` étant le préfixe du dépôt,
+`.claude/kit.toml`), un petit fichier d'état par
 conversation pour ne pas répéter un avertissement.
 
 Ne jamais bloquer : pour ce hook, seul le code de sortie 2 bloque le message
@@ -58,7 +59,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Import placé après l'ajout du dossier au chemin : seule façon de trouver le
 # module voisin sous `python -I` (ruff l'accepte après `sys.path.insert`).
 from hook_support import (
+    control_enabled,
     current_branch,
+    kit_name,
+    load_kit_settings,
     prompt_output,
     read_state,
     safe_name,
@@ -69,7 +73,9 @@ from hook_support import (
 )
 
 DEFAULT_THRESHOLD = 200_000
-THRESHOLD_VARIABLE = "PROJET_CONTEXT_THRESHOLD"  # <à adapter : nom du projet>
+# Noms du kit ; le préfixe du dépôt (`.claude/kit.toml`) s'y applique à l'usage
+# (hook_support.kit_name).
+THRESHOLD_VARIABLE = "PROJET_CONTEXT_THRESHOLD"
 
 # La branche du début figure dès les premières lignes du fichier de conversation
 # (3e ligne dans les conversations du projet d'origine).
@@ -102,10 +108,9 @@ CONTEXT_ADVICE = (
 # Repère du dernier comptage complet des jetons, écrit par count_tokens.py (même
 # emplacement dans le skill, qui ne peut pas être importé d'ici ; un test de
 # chaque côté fixe ce chemin).
-COUNT_MARKER = (
-    Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
-)  # <à adapter : nom du projet>
-# Le comptage se fait à chaque PR, et au moins une fois par semaine.
+COUNT_MARKER = Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
+# Le comptage se fait à chaque PR, et au moins une fois par semaine (valeur du
+# kit ; `seuils.comptage_jours` de kit.toml la change).
 COUNT_MAX_AGE = timedelta(days=7)
 # Le repère tient en une cinquantaine d'octets : au-delà de cette taille, ce
 # n'est pas lui, et il n'est pas lu plus loin (revue de sécurité).
@@ -125,14 +130,22 @@ class State:
 
 
 def read_threshold(environ: Mapping[str, str]) -> int:
-    """Seuil en jetons ; 0 coupe l'avertissement. Valeur illisible : le défaut."""
-    raw = environ.get(THRESHOLD_VARIABLE, "").strip()
+    """Seuil en jetons ; 0 coupe l'avertissement. La variable personnelle
+    l'emporte ; absente ou illisible : `seuils.contexte_jetons` de kit.toml,
+    sinon le défaut du kit."""
+    settings = load_kit_settings()
+    default = (
+        settings.context_tokens
+        if settings.found and not settings.errors
+        else DEFAULT_THRESHOLD
+    )
+    raw = environ.get(kit_name(THRESHOLD_VARIABLE, settings), "").strip()
     if not raw:
-        return DEFAULT_THRESHOLD
+        return default
     try:
         value = int(raw.replace("_", "").replace(" ", ""))
     except ValueError:
-        return DEFAULT_THRESHOLD
+        return default
     return max(value, 0)
 
 
@@ -286,6 +299,15 @@ def check_count(state: State, marker: Path | None, now: datetime) -> str | None:
         return None
 
 
+def count_max_age() -> timedelta:
+    """Âge au-delà duquel le comptage est rappelé : `seuils.comptage_jours` de
+    kit.toml, sinon `COUNT_MAX_AGE`."""
+    settings = load_kit_settings()
+    if settings.count_days == COUNT_MAX_AGE.days:
+        return COUNT_MAX_AGE
+    return timedelta(days=settings.count_days)
+
+
 def due_count_reminder(marker: Path, now: datetime) -> str | None:
     """Rappel du comptage des jetons, s'il est dû : jamais compté sur ce poste,
     ou dernier comptage complet vieux de plus de 7 jours.
@@ -298,7 +320,7 @@ def due_count_reminder(marker: Path, now: datetime) -> str | None:
     if counted_at is None:
         return "les jetons Claude Code n'ont jamais été comptés sur ce poste"
     age = now - counted_at
-    if age <= COUNT_MAX_AGE:
+    if age <= count_max_age():
         return None
     return (
         f"dernier comptage des jetons Claude Code il y a {age.days} jours "
@@ -419,12 +441,18 @@ def run(
         current_branch(Path(cwd), timeout=3) if isinstance(cwd, str) and cwd else None
     )
 
-    context_finding = check_context(state, tokens, read_threshold(environ))
-    findings = [
-        finding
-        for finding in (check_branch(state, start, current), context_finding)
-        if finding is not None
-    ]
+    # Contrôles que le dépôt peut couper (kit.toml) : coupés, ils se taisent.
+    findings: list[str] = []
+    context_finding: str | None = None
+    if control_enabled("une_conversation_par_sujet"):
+        context_finding = check_context(state, tokens, read_threshold(environ))
+        findings = [
+            finding
+            for finding in (check_branch(state, start, current), context_finding)
+            if finding is not None
+        ]
+    if not control_enabled("rappel_comptage"):
+        count_marker = None
     count_reminder = check_count(state, count_marker, now or datetime.now(UTC))
     write_state(path, asdict(state))
     if findings or count_reminder is not None:
@@ -439,7 +467,7 @@ def run(
 def default_state_dir() -> Path:
     """Dossier d'état, hors du dépôt, propre à l'utilisateur (module commun :
     jamais le dossier temporaire, partagé entre comptes)."""
-    return user_state_dir("projet-conversation-guard")  # <à adapter : nom du projet>
+    return user_state_dir(kit_name("projet-conversation-guard"))
 
 
 def main() -> int:
@@ -451,7 +479,10 @@ def main() -> int:
             sys.stdout,
             default_state_dir(),
             os.environ,
-            count_marker=Path.home() / COUNT_MARKER,
+            count_marker=Path.home()
+            / COUNT_MARKER.parent.parent
+            / kit_name(COUNT_MARKER.parent.name)
+            / COUNT_MARKER.name,
         )
     except Exception:  # noqa: BLE001
         # Un avertissement manqué vaut mieux qu'un message bloqué ou une erreur
