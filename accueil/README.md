@@ -95,11 +95,13 @@ premier commit du nouveau dépôt.
    (`README.md` du kit, « Ce que contient `modeles/`, bloc par bloc »).
 2. Lire les modèles sur `origin/main` du kit et noter le commit :
    `git -C "<kit>" rev-parse origin/main` (40 caractères).
-3. Copier les modèles par Git, sans conversion des fins de ligne :
+3. Créer le dossier du dépôt et son dépôt Git :
+   `mkdir "<nouveau dépôt>"`, puis `git -C "<nouveau dépôt>" init -b main`.
+   Copier ensuite les modèles par Git, sans conversion des fins de ligne :
    `git -C "<kit>" -c core.autocrlf=false archive --format=tar origin/main modeles | tar -x -C "<nouveau dépôt>" --strip-components=1`,
    puis retirer les modules non retenus et leurs squelettes.
-4. Écrire `.claude/kit.toml` d'après `.claude/kit.exemple.toml` : commit et date
-   de l'import, nom et préfixe du projet, dossiers du code, modules et outils
+4. Écrire `.claude/kit.toml` d'après `.claude/kit.exemple.toml` : commit (celui
+   du point 2) et date de l'import (JJ/MM/AAAA), nom et préfixe du projet, dossiers du code, modules et outils
    repris. Couper un contrôle exige sa ligne de risque. Le préfixe ne se change
    plus ensuite : l'état des hooks et la liste des mots à masquer en dépendent.
 5. Écrire un `DEPOT.md` dans le dossier de chaque skill qui attend des valeurs du

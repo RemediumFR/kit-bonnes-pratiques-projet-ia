@@ -235,6 +235,31 @@ def test_collect_counts_a_project_and_writes_only_in_the_journal(
     assert sorted(p.name for p in depot.rglob("*")) == before
 
 
+def test_error_after_a_write_says_what_was_written(poste: Poste) -> None:
+    """`reperes.csv` impossible à écrire (ouvert ailleurs, ici un dossier) :
+    les `jetons.csv` sont déjà écrits, le message le dit au lieu de « Rien n'a
+    été écrit »."""
+    depot = poste.add_depot("depot-essai", with_git=False)
+    conversation(poste.conversations_of(depot) / "s1.jsonl", MARK_LINE)
+    (poste.journal / "reperes.csv").mkdir(parents=True)
+    written: list[Path] = []
+    with pytest.raises(OSError) as error:
+        compter.collect(poste.settings, poste.journal, poste.accueil, written)
+    usage = poste.journal / "depot-essai" / "jetons.csv"
+    assert written == [usage]
+    assert usage.is_file()
+    message = compter.failure_message(error.value, written)
+    assert message.startswith("Comptage interrompu : ")
+    assert str(usage) in message
+    assert "Rien n'a été écrit" not in message
+    assert "\n" not in message
+
+
+def test_error_before_any_write_says_nothing_was_written() -> None:
+    message = compter.failure_message(compter.CollectError("kit introuvable"), [])
+    assert message == "Comptage impossible : kit introuvable. Rien n'a été écrit."
+
+
 def test_kit_found_by_its_skills_folder_and_read_on_main(poste: Poste) -> None:
     """Le kit est le dépôt géré qui a `modeles/.claude/skills`, lu par Git sur
     `main` : un module changé dans son dossier, sans commit, n'est pas lu."""
@@ -331,8 +356,9 @@ def test_accueil_costs_are_deposited_for_the_only_depot_named(poste: Poste) -> N
     assert rows[0]["branche"] == "(accueil)"
     assert rows[0]["cout_usd"] == "0.206000"
     # Le même fichier, relu par le comptage du dépôt (fonction du kit).
-    tools, _, _ = compter.load_kit(poste.kit, poste.root / "relu")
-    assert tools.read_accueil_costs(target) == rows
+    # Avec la table des tarifs du kit : modèle connu, coût égal à jetons x prix.
+    tools, rates_file, _ = compter.load_kit(poste.kit, poste.root / "relu")
+    assert tools.read_accueil_costs(target, tools.load_rates(rates_file)) == rows
     assert not poste.costs_file(other).exists()
     assert (
         "- Depot-Essai : 1 conversation(s) de l'accueil déposée(s), 0.21 $, "

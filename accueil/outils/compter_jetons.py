@@ -216,9 +216,14 @@ def launch_marks(sources: list[Path]) -> dict[str, str]:
 
 
 def count_project(
-    kit_tools: ModuleType, rates: list[object], sources: list[Path], target: Path
+    kit_tools: ModuleType,
+    rates: list[object],
+    sources: list[Path],
+    target: Path,
+    written: list[Path],
 ) -> list[dict[str, str]]:
-    """Compte un projet et écrit son fichier ; rend ses lignes."""
+    """Compte un projet et écrit son fichier, noté dans `written` ; rend ses
+    lignes."""
     files = [(s, p) for s in sources for p in sorted(s.rglob("*.jsonl"))]
     existing = kit_tools.read_usage(target) if target.exists() else []
     if not files:
@@ -227,6 +232,7 @@ def count_project(
     rows, _, _ = kit_tools.merge_usage(existing, fresh)
     target.parent.mkdir(parents=True, exist_ok=True)
     kit_tools.write_rows(target, rows)
+    written.append(target)
     return list(rows)
 
 
@@ -286,9 +292,11 @@ def deposit_accueil_costs(
     accueil_rows: list[dict[str, str]],
     launches: dict[str, set[str]],
     depots: dict[str, Path],
+    written: list[Path],
 ) -> list[str]:
     """Écrit le fichier de passage de chaque dépôt que le registre nomme seul
-    pour au moins une conversation de l'accueil. Rend une ligne par dépôt."""
+    pour au moins une conversation de l'accueil, noté dans `written`. Rend une
+    ligne par dépôt."""
     sessions: dict[str, set[str]] = defaultdict(set)
     for conversation, names in launches.items():
         if len(names) == 1:
@@ -315,6 +323,7 @@ def deposit_accueil_costs(
         ]
         target.parent.mkdir(parents=True, exist_ok=True)
         kit_tools.write_rows(target, rows)
+        written.append(target)
         cost = sum((Decimal(row["cout_usd"]) for row in rows), Decimal(0))
         count = len({row["session"] for row in rows})
         lines.append(
@@ -324,7 +333,16 @@ def deposit_accueil_costs(
     return lines
 
 
-def collect(settings: Path, journal: Path, accueil: Path = ACCUEIL) -> list[str]:
+def collect(
+    settings: Path,
+    journal: Path,
+    accueil: Path = ACCUEIL,
+    written: list[Path] | None = None,
+) -> list[str]:
+    """Compte les jetons du poste ; rend les lignes du bilan. Chaque fichier
+    écrit est noté dans `written`, pour qu'une erreur en cours de route dise ce
+    qui l'a déjà été (`failure_message`)."""
+    written = [] if written is None else written
     try:
         managed = lister_skills.managed_folders(settings)
     except (OSError, ValueError, AttributeError) as error:
@@ -358,7 +376,7 @@ def collect(settings: Path, journal: Path, accueil: Path = ACCUEIL) -> list[str]
         for name, folders in projects.items():
             try:
                 rows = count_project(
-                    kit_tools, rates, folders, journal / name / USAGE_FILE
+                    kit_tools, rates, folders, journal / name / USAGE_FILE, written
                 )
             except (kit_tools.CountError, OSError) as error:
                 lines.append(f"- {name} : comptage impossible ({error}).")
@@ -377,6 +395,7 @@ def collect(settings: Path, journal: Path, accueil: Path = ACCUEIL) -> list[str]
             writer = csv.writer(handle, delimiter=";", lineterminator="\n")
             writer.writerow(["repere", "projet", "conversation"])
             writer.writerows(sorted(marks))
+        written.append(journal / MARKS_FILE)
         lines.append(
             f"{len(marks)} session(s) lancée(s) depuis l'accueil retrouvée(s)."
         )
@@ -386,13 +405,29 @@ def collect(settings: Path, journal: Path, accueil: Path = ACCUEIL) -> list[str]
         else:
             lines.append("Coûts de l'accueil déposés pour le comptage des dépôts :")
             lines.extend(
-                deposit_accueil_costs(kit_tools, accueil_rows, launches, depots)
+                deposit_accueil_costs(
+                    kit_tools, accueil_rows, launches, depots, written
+                )
                 or ["- aucune conversation rattachée à un seul dépôt."]
             )
     lines.append(
         "Coût hypothétique, au tarif de l'API : le forfait n'est pas facturé au jeton."
     )
     return [lister_skills.clean(line) for line in lines]
+
+
+def failure_message(error: object, written: list[Path]) -> str:
+    """Message d'un comptage arrêté par une erreur. « Rien n'a été écrit »
+    seulement si c'est vrai ; sinon, les fichiers déjà écrits, chacun complet
+    (écrit d'un coup), le reste laissé tel quel."""
+    reason = lister_skills.clean(error)
+    if not written:
+        return f"Comptage impossible : {reason}. Rien n'a été écrit."
+    files = ", ".join(lister_skills.clean(path) for path in written)
+    return (
+        f"Comptage interrompu : {reason}. Déjà écrits, complets : {files}. "
+        "Le reste n'a pas été écrit : relancer le comptage."
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -402,12 +437,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    written: list[Path] = []
     try:
-        print("\n".join(collect(args.settings, args.journal)))
+        print("\n".join(collect(args.settings, args.journal, written=written)))
     except (CollectError, OSError) as error:
-        print(
-            f"Comptage impossible : {lister_skills.clean(error)}. Rien n'a été écrit."
-        )
+        print(failure_message(error, written))
         return 1
     return 0
 
