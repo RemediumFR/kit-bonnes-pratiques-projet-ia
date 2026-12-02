@@ -42,3 +42,65 @@ le kit à ce commit, et le kit sur `main`.
 | inchangée | changé | mettre la copie à jour, noter le nouveau commit |
 | changée | inchangé | faire remonter l'amélioration au kit (`README.md`) |
 | changée | changé | fusionner à la main |
+
+## Lister les skills des dépôts gérés (à l'essai)
+
+`lister_skills.py` tourne au démarrage de chaque conversation de l'accueil (hook
+de `.claude/settings.json`). Il sert la règle de `CLAUDE.md` : lire les skills
+d'un dépôt, leur `DEPOT.md` et son `.claude/kit.toml` avant d'écrire un plan qui
+le touche.
+
+- Les dépôts sont les dossiers des règles `Read(<dossier>/**)` de
+  `.claude/settings.json` : un dépôt ajouté là apparaît dans la liste.
+- Une ligne par dépôt : nombre de skills, modèle de chemin, noms. Rien du
+  contenu des skills. « aucun skill » pour un dépôt qui n'en a pas, « dossier
+  absent » pour un dossier introuvable.
+- Les skills sont ceux du dossier tel qu'il est, sur sa branche en cours : une
+  copie de travail peut en montrer moins que le dépôt principal.
+- Deux marques : `(DEPOT.md)` après un skill qui a des consignes propres au
+  dépôt, `(.claude/kit.toml présent)` pour un dépôt qui a ses paramètres.
+- Le kit se reconnaît à son dossier `modeles/.claude/skills`. Il est lu par Git
+  sur `origin/main`, ou sur `main` si `origin/main` n'existe pas : la ligne nomme
+  la référence lue et donne la commande qui affiche un skill modèle.
+- Sans réseau ni modification. Toute erreur (`settings.json` illisible, Git
+  absent) devient une ligne de texte, et chaque commande Git a un délai maximal
+  de 5 secondes : le démarrage n'est jamais bloqué.
+
+## Compter les jetons du poste (à l'essai)
+
+`compter_jetons.py` se lance à la main : `python -I outils/compter_jetons.py`.
+
+- Pour chaque dépôt géré et pour l'accueil, il lit les conversations du poste
+  (`~/.claude/projects/`) et écrit `journal/<projet>/jetons.csv`, au format du
+  kit : une ligne par conversation, branche, jour, modèle, vitesse et palier,
+  avec les jetons, les prix et le coût au tarif de l'API. Une copie de travail
+  est comptée avec son dépôt principal.
+- Il relève la ligne repère des sessions lancées depuis l'accueil et écrit
+  `journal/reperes.csv`. Il dépose le coût des conversations de l'accueil dans
+  `~/.claude/accueil-couts/`, pour le comptage du dépôt visé
+  (`journal/README.md`).
+- Il n'écrit rien dans les dépôts et n'utilise pas le réseau. Aucun contenu de
+  conversation n'est recopié.
+- Le calcul et les tarifs sont ceux du kit, sans copie : le kit est le dépôt
+  géré qui a un dossier `modeles/.claude/skills`. Les modules du skill
+  `archiver-les-conversations` et `tarifs.csv` y sont lus par Git sur
+  `origin/main` (ou `main`), puis importés. Si le kit renomme une de leurs
+  fonctions ou ajoute un module, l'outil s'arrête avec une erreur : l'adapter
+  alors (liste `KIT_MODULES`).
+- Erreurs : `settings.json` illisible, kit introuvable ou illisible : une ligne
+  « Comptage impossible : … Rien n'a été écrit. », code 1. Dossier absent : une
+  ligne, les autres dépôts sont comptés. Registre des lancements absent, vide ou
+  mal formé : une ligne, rien n'est déposé.
+- Limites : les sessions dans le cloud et claude.ai ne sont pas comptées ; un
+  dossier de conversations qui n'est ni un dépôt géré ni l'accueil non plus ;
+  une conversation en cours d'écriture peut être refusée par le calcul du kit,
+  et le projet qui la contient n'est alors pas compté (« comptage
+  impossible ») ; le coût est hypothétique, le forfait n'étant pas facturé au
+  jeton.
+
+## Tests
+
+`uvx --offline pytest -p no:cacheprovider outils/tests` ;
+`uvx --offline ruff check outils` et `uvx --offline ruff format --check outils`.
+Les tests du comptage construisent un kit jetable avec les modules du vrai kit,
+trouvé parmi les dépôts gérés : sans lui, ils sont sautés.

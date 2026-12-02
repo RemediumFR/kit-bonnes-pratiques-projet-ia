@@ -1,0 +1,416 @@
+"""Comptage des jetons Claude Code du poste, tous projets, au format du kit.
+
+Collecte lancée à la main depuis l'accueil
+(`python -I outils/compter_jetons.py`). Pour chaque dépôt géré (règles `Read`
+de `.claude/settings.json`) et pour l'accueil lui-même, elle lit les
+conversations du poste (`~/.claude/projects/`) et écrit
+`journal/<projet>/jetons.csv` : une ligne par conversation, branche, jour,
+modèle, vitesse et palier, avec les jetons, les prix et le coût au tarif de
+l'API. Le coût est hypothétique : un forfait n'est pas facturé au jeton.
+
+Elle n'écrit rien dans les dépôts : des fichiers de `journal/` changent, et les
+fichiers de passage des coûts de l'accueil (plus bas), hors de tout dépôt. Elle
+n'utilise pas le réseau. Aucun contenu de conversation n'est recopié : des
+nombres, des identifiants de conversation et des noms de branche.
+
+Le calcul est celui du kit, sans copie : le kit se reconnaît, parmi les dépôts
+gérés, à son dossier `modeles/.claude/skills`. Les modules du skill
+`archiver-les-conversations` et la table des tarifs y sont lus par Git sur
+`origin/main` (ou `main`), extraits dans un dossier temporaire, puis importés.
+Seule l'écriture diffère : on appelle les fonctions de lecture et de calcul de
+`count_tokens.py`, pas sa commande.
+
+Elle relève aussi la ligne repère des sessions lancées depuis l'accueil
+(`ACCUEIL-LANCEMENT L001 | …`, premier message de la session) et écrit
+`journal/reperes.csv` : repère, projet, conversation. Avec
+`journal/lancements.csv`, cela donne le coût de chaque lancement.
+
+Coûts de l'accueil recopiés dans le comptage d'un dépôt (à l'essai) : une
+conversation de l'accueil que le registre des lancements rattache à un seul
+dépôt géré est déposée dans `~/.claude/accueil-couts/<dossier>.csv`, où
+`<dossier>` est le nom que Claude Code donne au dossier de conversations de ce
+dépôt (fonction `accueil_costs_file` du kit). Le comptage complet du dépôt
+(`count_tokens.py`) lit ce fichier et ajoute ses lignes sous la mention
+« (accueil) ». Seuls des nombres, des jours, des modèles et des identifiants de
+conversation y sont écrits : la branche devient « (accueil) ». Une conversation
+rattachée à deux dépôts reste comptée dans l'accueil seulement.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import importlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from decimal import Decimal
+from pathlib import Path
+from types import ModuleType
+
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+
+import lister_skills
+
+ACCUEIL = TOOLS.parent
+KIT_SKILL = "modeles/.claude/skills/archiver-les-conversations"
+# Modules du comptage, avec tout ce qu'ils importent : un module ajouté dans le
+# kit et absent de cette liste arrête l'outil (« No module named … »).
+KIT_MODULES = [
+    "count_tokens.py",
+    "usage_files.py",
+    "usage_report.py",
+    "conversation_folders.py",
+    "merge_archives.py",
+    "redaction.py",
+    "stack_check.py",
+    "kit_values.py",
+]
+KIT_RATES = "modeles/docs/consommation-ia/tarifs.csv"
+# Extraits sous ce chemin, dans le dossier temporaire : `kit_values.py` y
+# cherche `.claude/kit.toml` deux dossiers plus haut, donc dans ce dossier
+# temporaire, où il n'y en a pas. Les valeurs du kit s'appliquent.
+EXTRACT_DIR = Path(".claude") / "skills" / "archiver-les-conversations"
+GIT_TIMEOUT = 30  # secondes, par commande Git
+USAGE_FILE = "jetons.csv"
+MARKS_FILE = "reperes.csv"
+LAUNCHES_FILE = "lancements.csv"
+LAUNCH_COLUMNS = ("conversation_accueil", "depot")
+MARK = re.compile(r"ACCUEIL-LANCEMENT (L\d{3,})\b")
+TOKEN_LABELS = ("entree", "ecriture_cache_5min", "ecriture_cache_1h", "lecture_cache")
+FROM_ACCUEIL = "(accueil)"
+
+
+class CollectError(Exception):
+    """La collecte ne peut pas commencer : message à afficher tel quel."""
+
+
+def git(repo: Path, *args: str) -> bytes:
+    """Sortie d'une commande Git dans `repo`, en octets ; `CollectError` sinon."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            check=False,
+            timeout=GIT_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise CollectError("Git ne répond pas") from error
+    except OSError as error:
+        raise CollectError("Git introuvable") from error
+    if result.returncode != 0:
+        message = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise CollectError(message[0] if message else f"git {args[0]} a échoué")
+    return result.stdout
+
+
+def main_ref(repo: Path) -> str:
+    """`origin/main` s'il existe, sinon `main` : le dossier du kit montre la
+    branche en cours, qui peut être en retard."""
+    for ref in ("origin/main", "main"):
+        try:
+            git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        except CollectError as error:
+            if str(error) in ("Git ne répond pas", "Git introuvable"):
+                raise
+            continue
+        return ref
+    raise CollectError("ni origin/main ni main")
+
+
+def kit_folder(folders: list[Path]) -> Path:
+    """Le kit, parmi les dépôts gérés : le premier qui a `modeles/.claude/skills`."""
+    for folder in folders:
+        if (folder / lister_skills.KIT_SKILLS).is_dir():
+            return folder
+    raise CollectError(
+        "kit introuvable : aucun dépôt géré (règles Read de .claude/settings.json) "
+        f"n'a de dossier {lister_skills.KIT_SKILLS}"
+    )
+
+
+def load_kit(kit: Path, target: Path) -> tuple[ModuleType, Path, str]:
+    """Extrait du kit (`origin/main`, sinon `main`) les modules du comptage et
+    les tarifs. Rend le module `count_tokens`, le fichier des tarifs et la
+    référence lue avec son commit."""
+    folder = target / EXTRACT_DIR
+    folder.mkdir(parents=True)
+    try:
+        ref = main_ref(kit)
+        for name in KIT_MODULES:
+            (folder / name).write_bytes(git(kit, "show", f"{ref}:{KIT_SKILL}/{name}"))
+        rates = target / "tarifs.csv"
+        rates.write_bytes(git(kit, "show", f"{ref}:{KIT_RATES}"))
+        commit = git(kit, "rev-parse", "--short", ref).decode().strip()
+    except CollectError as error:
+        raise CollectError(f"kit illisible ({error})") from error
+    # Modules d'un comptage précédent (même processus) : relus depuis ce kit.
+    for name in KIT_MODULES:
+        sys.modules.pop(name.removesuffix(".py"), None)
+    sys.path.insert(0, str(folder))
+    try:
+        tools = importlib.import_module("count_tokens")
+        # Recherche des dossiers de conversations d'un dépôt : même module du kit.
+        tools.folders = importlib.import_module("conversation_folders")  # type: ignore[attr-defined]
+    except (ImportError, AttributeError) as error:
+        raise CollectError(f"modules du kit inutilisables ({error})") from error
+    finally:
+        sys.path.remove(str(folder))
+    return tools, rates, f"{ref} au {commit}"
+
+
+def project_of(folder: Path, kit_tools: ModuleType) -> tuple[str, list[Path]]:
+    """Nom du projet et dossiers de ses conversations.
+
+    Une copie de travail d'un dépôt géré est comptée avec son dépôt principal :
+    le projet porte le nom du dossier principal.
+    """
+    try:
+        roots = kit_tools.folders.worktree_roots(folder)
+        sources = kit_tools.default_source_dirs(folder)
+    except RuntimeError:
+        # Pas un dépôt Git : seulement le dossier de conversations à son nom.
+        name = kit_tools.folders.claude_folder_name(folder)
+        home = Path.home() / ".claude" / "projects"
+        found = sorted(home.iterdir()) if home.is_dir() else []
+        return folder.name, [p for p in found if p.name.lower() == name]
+    return roots[0].name, sources
+
+
+def first_user_text(path: Path) -> str:
+    """Texte du premier message d'un membre dans une conversation."""
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            try:
+                entry = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(entry, dict) or entry.get("type") != "user":
+                continue
+            message = entry.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list):
+                return " ".join(
+                    str(part.get("text", ""))
+                    for part in content
+                    if isinstance(part, dict) and part.get("type") == "text"
+                )
+    return ""
+
+
+def launch_marks(sources: list[Path]) -> dict[str, str]:
+    """Repère de lancement de chaque conversation qui en porte un."""
+    marks: dict[str, str] = {}
+    for source in sources:
+        for path in sorted(source.glob("*.jsonl")):
+            found = MARK.search(first_user_text(path)[:400])
+            if found:
+                marks[path.stem] = found.group(1)
+    return marks
+
+
+def count_project(
+    kit_tools: ModuleType, rates: list[object], sources: list[Path], target: Path
+) -> list[dict[str, str]]:
+    """Compte un projet et écrit son fichier ; rend ses lignes."""
+    files = [(s, p) for s in sources for p in sorted(s.rglob("*.jsonl"))]
+    existing = kit_tools.read_usage(target) if target.exists() else []
+    if not files:
+        return existing
+    fresh = kit_tools.build_rows(kit_tools.read_requests(files).requests, rates)
+    rows, _, _ = kit_tools.merge_usage(existing, fresh)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    kit_tools.write_rows(target, rows)
+    return list(rows)
+
+
+def summary(name: str, rows: list[dict[str, str]]) -> str:
+    """Une ligne par projet : conversations, jetons et coût, par modèle."""
+    cost: dict[str, Decimal] = defaultdict(Decimal)
+    for row in rows:
+        cost[row["modele"]] += Decimal(row["cout_usd"])
+    prompt = sum(int(row[f"jetons_{label}"]) for row in rows for label in TOKEN_LABELS)
+    output = sum(int(row["jetons_sortie"]) for row in rows)
+    sessions = len({row["session"] for row in rows})
+    by_model = ", ".join(
+        f"{model} {amount:.2f} $" for model, amount in sorted(cost.items())
+    )
+    total = sum(cost.values(), Decimal(0))
+    return (
+        f"- {name} : {sessions} conversation(s), {prompt:,} jetons lus ou écrits "
+        f"en entrée, {output:,} en sortie, {total:.2f} $ ({by_model})."
+    )
+
+
+def launches_by_conversation(path: Path) -> tuple[dict[str, set[str]], str | None]:
+    """Dépôts que le registre des lancements rattache à chaque conversation de
+    l'accueil. Rend aussi la raison pour laquelle rien n'est déposé (registre
+    absent, vide, sans en-tête, ligne mal formée), ou None."""
+    try:
+        with path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.reader(handle, delimiter=";")
+            header = next(reader, None)
+            if header is None:
+                return {}, "registre des lancements vide"
+            if not all(column in header for column in LAUNCH_COLUMNS):
+                return {}, (
+                    "registre des lancements sans en-tête "
+                    f"({', '.join(LAUNCH_COLUMNS)} attendues en première ligne)"
+                )
+            positions = [header.index(column) for column in LAUNCH_COLUMNS]
+            depots: dict[str, set[str]] = defaultdict(set)
+            for line, values in enumerate(reader, start=2):
+                if not values:
+                    continue
+                if len(values) != len(header):
+                    return {}, f"registre des lancements, ligne {line} : colonnes"
+                conversation, depot = (values[p].strip() for p in positions)
+                if not conversation or not depot:
+                    return {}, f"registre des lancements, ligne {line} : vide"
+                depots[conversation].add(depot)
+    except FileNotFoundError:
+        return {}, "registre des lancements absent"
+    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        return {}, f"registre des lancements illisible ({type(error).__name__})"
+    return dict(depots), None
+
+
+def deposit_accueil_costs(
+    kit_tools: ModuleType,
+    accueil_rows: list[dict[str, str]],
+    launches: dict[str, set[str]],
+    depots: dict[str, Path],
+) -> list[str]:
+    """Écrit le fichier de passage de chaque dépôt que le registre nomme seul
+    pour au moins une conversation de l'accueil. Rend une ligne par dépôt."""
+    sessions: dict[str, set[str]] = defaultdict(set)
+    for conversation, names in launches.items():
+        if len(names) == 1:
+            sessions[next(iter(names))].add(conversation)
+    lines: list[str] = []
+    for name in sorted(sessions):
+        folder = depots.get(name)
+        if folder is None:
+            lines.append(
+                f"- {name} : pas un dépôt géré, coûts de l'accueil non déposés."
+            )
+            continue
+        try:
+            target = kit_tools.accueil_costs_file(folder)
+        except RuntimeError:
+            lines.append(
+                f"- {name} : pas un dépôt Git, coûts de l'accueil non déposés."
+            )
+            continue
+        rows = [
+            {**row, "branche": FROM_ACCUEIL}
+            for row in accueil_rows
+            if row["session"] in sessions[name]
+        ]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        kit_tools.write_rows(target, rows)
+        cost = sum((Decimal(row["cout_usd"]) for row in rows), Decimal(0))
+        count = len({row["session"] for row in rows})
+        lines.append(
+            f"- {name} : {count} conversation(s) de l'accueil déposée(s), "
+            f"{cost:.2f} $, dans ~/.claude/accueil-couts/{target.name}."
+        )
+    return lines
+
+
+def collect(settings: Path, journal: Path, accueil: Path = ACCUEIL) -> list[str]:
+    try:
+        managed = lister_skills.managed_folders(settings)
+    except (OSError, ValueError, AttributeError) as error:
+        raise CollectError(
+            f"{settings.name} illisible ({type(error).__name__})"
+        ) from error
+    kit = kit_folder(managed)
+    lines: list[str] = []
+    marks: list[tuple[str, str, str]] = []
+    with tempfile.TemporaryDirectory() as temporary:
+        kit_tools, rates_file, read_at = load_kit(kit, Path(temporary))
+        rates = kit_tools.load_rates(rates_file)
+        lines.append(
+            f"Comptage des jetons du poste, calcul et tarifs du kit ({read_at})."
+        )
+        projects: dict[str, list[Path]] = {}
+        depots: dict[str, Path] = {}
+        accueil_name = ""
+        for folder in [*managed, accueil]:
+            if not folder.is_dir():
+                lines.append(f"- {folder.name} : dossier absent, non compté.")
+                continue
+            name, sources = project_of(folder, kit_tools)
+            known = projects.setdefault(name, [])
+            known.extend(source for source in sources if source not in known)
+            if folder == accueil:
+                accueil_name = name
+            else:
+                depots.setdefault(name, folder)
+        accueil_rows: list[dict[str, str]] = []
+        for name, folders in projects.items():
+            try:
+                rows = count_project(
+                    kit_tools, rates, folders, journal / name / USAGE_FILE
+                )
+            except (kit_tools.CountError, OSError) as error:
+                lines.append(f"- {name} : comptage impossible ({error}).")
+                continue
+            if name == accueil_name:
+                accueil_rows = rows
+            lines.append(
+                summary(name, rows) if rows else f"- {name} : aucune conversation."
+            )
+            marks.extend(
+                (mark, name, session)
+                for session, mark in sorted(launch_marks(folders).items())
+            )
+        journal.mkdir(parents=True, exist_ok=True)
+        with (journal / MARKS_FILE).open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, delimiter=";", lineterminator="\n")
+            writer.writerow(["repere", "projet", "conversation"])
+            writer.writerows(sorted(marks))
+        lines.append(
+            f"{len(marks)} session(s) lancée(s) depuis l'accueil retrouvée(s)."
+        )
+        launches, problem = launches_by_conversation(journal / LAUNCHES_FILE)
+        if problem:
+            lines.append(f"Coûts de l'accueil non déposés : {problem}.")
+        else:
+            lines.append("Coûts de l'accueil déposés pour le comptage des dépôts :")
+            lines.extend(
+                deposit_accueil_costs(kit_tools, accueil_rows, launches, depots)
+                or ["- aucune conversation rattachée à un seul dépôt."]
+            )
+    lines.append(
+        "Coût hypothétique, au tarif de l'API : le forfait n'est pas facturé au jeton."
+    )
+    return [lister_skills.clean(line) for line in lines]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--settings", type=Path, default=lister_skills.DEFAULT_SETTINGS)
+    parser.add_argument("--journal", type=Path, default=ACCUEIL / "journal")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        print("\n".join(collect(args.settings, args.journal)))
+    except (CollectError, OSError) as error:
+        print(
+            f"Comptage impossible : {lister_skills.clean(error)}. Rien n'a été écrit."
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
