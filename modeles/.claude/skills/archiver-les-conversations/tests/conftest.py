@@ -25,6 +25,15 @@ from pathlib import Path
 
 import pytest
 
+# Les tests éprouvent toujours les valeurs du kit, même dans un dépôt qui a son
+# `.claude/kit.toml` : la variable `KIT_TOML` désigne ici un fichier absent,
+# avant tout import d'un script, et les scripts lancés par les tests en héritent.
+# Un test qui éprouve kit.toml règle la variable sur son propre fichier.
+ABSENT_KIT_TOML = (
+    Path(__file__).resolve().parent / "kit-toml-absent-pour-les-tests.toml"
+)
+os.environ["KIT_TOML"] = str(ABSENT_KIT_TOML)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Prénom fictif du membre dont on exporte les conversations.

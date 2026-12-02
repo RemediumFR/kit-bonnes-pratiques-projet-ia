@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kit_values import kit_name
+
 if TYPE_CHECKING:
     # Pour la vérification des types seulement : export_conversations importe
     # déjà ce module, les deux ne doivent pas s'importer l'un l'autre.
@@ -37,13 +39,14 @@ SIGNED_URL_REPLACEMENT = "lien-signe-retire-de-l-archive"
 
 # Liste des mots à masquer, propre au poste du membre et hors du dépôt : la
 # mettre dans le dépôt y publierait justement ce qu'elle doit cacher.
-MASK_FILE_NAME = "projet-mots-a-masquer.txt"  # <à adapter : nom du projet>
+# Nom du kit, renommé à l'usage avec le préfixe du dépôt (`.claude/kit.toml`).
+MASK_FILE_NAME = "projet-mots-a-masquer.txt"
 MASK_REPLACEMENT = "[retiré]"
 
 
 def mask_file() -> Path:
     """Emplacement de la liste des mots à masquer, sur le poste du membre."""
-    return Path.home() / ".claude" / MASK_FILE_NAME
+    return Path.home() / ".claude" / kit_name(MASK_FILE_NAME)
 
 
 def load_masked_words(path: Path) -> list[str]:

@@ -57,6 +57,11 @@ LEGACY_USAGE_COLUMNS = [c for c in USAGE_COLUMNS if c != "branche"]
 # qu'aucune branche Git ne porte ce nom.
 OUTSIDE_REPOSITORY = "(hors dépôt)"
 
+# Écrit à la place de la branche pour les coûts des conversations du dépôt
+# d'accueil qui ont préparé ou lancé un travail dans ce dépôt (count_tokens.py,
+# à l'essai) : quoi que dise le fichier recopié, jamais une branche de ce dépôt.
+FROM_ACCUEIL = "(accueil)"
+
 
 class CountError(Exception):
     """Erreur à afficher telle quelle : le comptage s'arrête sans rien écrire."""

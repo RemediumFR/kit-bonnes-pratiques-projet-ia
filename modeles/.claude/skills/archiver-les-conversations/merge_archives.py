@@ -9,7 +9,8 @@ conversation, archivée à deux moments sur deux branches, a deux contenus.
 Ce conflit se tranche presque toujours de la même façon. Sur un poste, une conversation
 ne fait que grandir : la bonne version est **la plus complète**. Git appelle ce
 script à la place de sa fusion ligne à ligne, pour les fichiers que
-`.gitattributes` lui confie (`merge=projet-archives`, nom réglé par `DRIVER_NAME`) :
+`.gitattributes` lui confie (`merge=projet-archives`, nom réglé par `DRIVER_NAME`,
+`projet` étant le préfixe du dépôt, `.claude/kit.toml`) :
 
 - une conversation (`docs/archives/conversations/*.md`) : la version dont le
   dernier horodatage est le plus tardif. Le résultat est l'une des deux
@@ -57,12 +58,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Imports placés après l'ajout du dossier au chemin : seule façon de trouver les
 # modules voisins sous `python -I` (même raison que dans les hooks ; ruff
 # l'accepte après `sys.path.insert`).
+from kit_values import KitValuesError, kit_name, load_kit_values
 from redaction import MASK_REPLACEMENT
 from stack_check import Repository, StackCheckError
 from usage_files import CountError, merge_usage, read_usage, write_rows
 
-# Nom du pilote, dans `.gitattributes` et dans le réglage de Git.
-DRIVER_NAME = "projet-archives"  # <à adapter : nom du projet>
+# Nom du pilote, dans `.gitattributes` et dans le réglage de Git : nom du
+# kit, renommé à l'usage avec le préfixe du dépôt (`driver_name`,
+# `.claude/kit.toml`). `.gitattributes` ne lit pas kit.toml : le nom s'y
+# écrit à la main, le même.
+DRIVER_NAME = "projet-archives"
 
 # Commande que Git lance, depuis la racine de la copie de travail. `%O`, `%A`,
 # `%B` : fichiers temporaires de l'ancêtre, de la branche en cours et de l'autre
@@ -175,13 +180,28 @@ def merge_file(ours: Path, theirs: Path, path: str) -> None:
 # --- Contrôle avant écriture (export et comptage, jamais lancé par Git) ---
 
 
+def driver_name() -> str:
+    """Nom du pilote, avec le préfixe du dépôt (kit.toml)."""
+    return kit_name(DRIVER_NAME)
+
+
+def setup_commands(name: str) -> tuple[str, str]:
+    """Les deux commandes du réglage du pilote `name` (`SETUP_COMMANDS` pour le
+    nom du kit)."""
+    return (
+        f'git config merge.{name}.name "{DRIVER_LABEL}"',
+        f'git config merge.{name}.driver "{DRIVER_COMMAND}"',
+    )
+
+
 def archive_driver_problem(repo: Repository) -> str | None:
     """Ce qui empêche d'écrire des archives sans risque de conflit, ou None :
     la branche ne déclare pas le pilote de fusion, ou le poste ne l'a pas
     réglé. Deux appels à Git, quel que soit le nombre de PR ouvertes."""
+    name = driver_name()
     declared = repo.output("check-attr", "merge", "--", *ARCHIVE_SAMPLES)
     values = [line.rpartition(": ")[2] for line in declared.splitlines()]
-    if len(values) != len(ARCHIVE_SAMPLES) or set(values) != {DRIVER_NAME}:
+    if len(values) != len(ARCHIVE_SAMPLES) or set(values) != {name}:
         return (
             "Cette branche ne déclare pas le pilote de fusion des archives "
             "(`.gitattributes` : branche sans doute partie avant son ajout) : la "
@@ -189,7 +209,7 @@ def archive_driver_problem(repo: Repository) -> str | None:
             "Archiver sur une branche qui le déclare, puis inscrire le report dans la "
             "description de cette PR-ci (skill preparer-la-pr, section 6)."
         )
-    configured = repo.optional_output("config", "--get", f"merge.{DRIVER_NAME}.driver")
+    configured = repo.optional_output("config", "--get", f"merge.{name}.driver")
     if configured != DRIVER_COMMAND:
         state = "n'est pas réglé" if configured is None else "est réglé autrement"
         return (
@@ -197,7 +217,7 @@ def archive_driver_problem(repo: Repository) -> str | None:
             "les PR du dessus feraient un conflit en intégrant ces archives. Le "
             "régler une fois, après accord du membre (skill "
             "archiver-les-conversations, section 2) : "
-            + " ; puis ".join(f"`{command}`" for command in SETUP_COMMANDS)
+            + " ; puis ".join(f"`{command}`" for command in setup_commands(name))
             + "."
         )
     return None
@@ -207,7 +227,14 @@ def check_archive_target(start: Path) -> None:
     """Refuse (`StackCheckError`) d'écrire des archives ou des comptages dans le
     dépôt de `start` si une fusion pouvait ensuite y faire un conflit
     (`archive_driver_problem`). Hors d'un dépôt Git, rien ne sera fusionné :
-    écriture permise. Le message finit toujours par « Rien n'a été écrit »."""
+    écriture permise. Le message finit toujours par « Rien n'a été écrit ».
+
+    Un `.claude/kit.toml` invalide est refusé d'abord, même hors d'un dépôt :
+    les noms propres au dépôt (pilote, liste des mots à masquer) en dépendent."""
+    try:
+        load_kit_values()
+    except KitValuesError as error:
+        raise StackCheckError(str(error)) from error
     try:
         repo = Repository.find(start)
         if repo is None:
@@ -217,6 +244,18 @@ def check_archive_target(start: Path) -> None:
         raise StackCheckError(f"{error} {NOTHING_WRITTEN}") from error
     if problem is not None:
         raise StackCheckError(f"{problem} {NOTHING_WRITTEN}")
+
+
+def declares_driver(directory: Path) -> bool:
+    """Vrai si le dépôt qui contient `directory` confie à un pilote de fusion
+    les fichiers de ce dossier (`git check-attr merge`). Hors d'un dépôt Git :
+    faux. Sert de garde à `count_tokens.py --no-merge-driver`."""
+    repo = Repository.find(directory)
+    if repo is None:
+        return False
+    sample = (directory.resolve() / "exemple.csv").relative_to(repo.root.resolve())
+    declared = repo.output("check-attr", "merge", "--", sample.as_posix())
+    return declared.rpartition(": ")[2] not in ("", "unspecified", "unset")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
