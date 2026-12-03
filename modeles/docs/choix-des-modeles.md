@@ -4,6 +4,8 @@ Module « choix du modèle et de l'effort », à l'essai (`docs/questions-ouvert
 Né hors du projet d'origine, dans un autre projet, d'un essai comparé de Fable 5.2
 et d'Opus 5.5 sur un même chantier, le 28/11/2026 (section 7), et de la
 documentation d'Anthropic (skill `claude-api`, tableau des modèles du 03/11/2026).
+La règle de la revue de sécurité (section 3.3) est née autrement : d'un échange du
+03/12/2026 entre un membre et une conversation sur Fable 5.2, sans essai.
 
 Ce document dit **quel modèle et quel effort** donner à chaque session et à chaque
 agent du dépôt, **quelles phrases** mettre dans leurs consignes, et **comment
@@ -11,8 +13,9 @@ vérifier** ce choix par un second essai. Il complète `docs/guide-prompting.md`
 (« Niveaux d'effort », « Sous-agents ») et, avec le module « orchestration de
 sous-sessions », `docs/orchestrer-des-sessions.md`.
 
-C'est une règle provisoire : elle repose sur un seul essai. La revoir après le
-second essai (section 8), ou à la sortie d'un nouveau modèle.
+C'est une règle provisoire : elle repose sur un seul essai, et sa section 3.3 sur
+aucun. La revoir après le second essai (section 8), ou à la sortie d'un nouveau
+modèle.
 
 Dernière mise à jour : JJ/MM/AAAA.
 
@@ -26,6 +29,8 @@ Dernière mise à jour : JJ/MM/AAAA.
 - **Sonnet 5.5** relit le code et fait les lectures qui demandent du jugement ;
   **Haiku 5.5** fait les lectures simples et les relevés mécaniques. Jamais Fable
   pour ces tâches.
+- **La revue de sécurité** fait exception : son modèle suit ce que le code
+  protège, et elle ne lit que les fichiers sensibles (section 3.3).
 - **Avant toute fusion**, chaque branche est vérifiée par un autre modèle que celui
   qui l'a écrite, puis par l'orchestration dans l'application réelle.
 
@@ -80,7 +85,8 @@ des sessions. Le module « pause avant la limite d'usage » (skill
 | **Orchestration** : consignes, vérification, synthèse, décisions de fusion | Opus 5.5 | Élevé au quotidien ; Extra pour écrire la consigne d'un gros chantier ou comparer des branches | Une fusion demande de vérifier et de protéger l'existant : c'est le point fort d'Opus dans l'essai. L'orchestration est aussi la session la plus longue de la journée (environ 320 000 jetons de contexte après une journée, dans l'essai), donc la plus coûteuse : un jeton écrit par Opus coûte moitié moins que par Fable, et ses tours sont plus courts dans un échange suivi avec le membre. |
 | **Conception** : spécification, architecture d'un chantier, consigne délicate | Fable 5.2 | Élevé | Dans l'essai, Fable a mieux suivi l'esprit de la consigne et conçu des outils plus faciles à faire évoluer. Une spécification est un travail court, donc peu coûteux en quota. Une session Fable courte écrit la spécification dans le dossier de notes ; l'orchestration la relit avec le membre et la fait valider point par point avant tout code. |
 | **Implémentation d'un chantier** | Opus 5.5 par défaut. Fable 5.2 si le chantier est surtout de la conception (nouvel outil, nouvelle architecture) et qu'il reste du quota Fable. | Opus : Élevé ; Extra pour un chantier long sur beaucoup de fichiers. Fable : Élevé. | Opus est plus rapide et plus prudent sur l'existant : à préférer quand des données ou des comportements existants ne doivent jamais bouger. Avec Fable, mettre dans la consigne les phrases de la section 4.1. |
-| **Relecture ou vérification croisée** | Toujours un autre modèle que celui qui a écrit le code. D'abord une relecture du code par Sonnet 5.5, puis des contrôles ciblés de l'orchestration Opus dans l'application réelle et le navigateur. Une relecture par Fable seulement pour un chantier critique écrit par Opus. | Sonnet : Élevé, pas Extra. La revue de sécurité reste en Extra (`docs/guide-prompting.md`, « Niveaux d'effort »). | Les défauts ne se voient que d'un regard extérieur (section 5). Une relecture lit beaucoup et écrit peu, et Sonnet coûte la moitié d'Opus. Les contrôles dans l'application demandent la rigueur d'Opus. |
+| **Relecture ou vérification croisée** | Toujours un autre modèle que celui qui a écrit le code. D'abord une relecture du code par Sonnet 5.5, puis des contrôles ciblés de l'orchestration Opus dans l'application réelle et le navigateur. Une relecture par Fable seulement pour un chantier critique écrit par Opus. | Sonnet : Élevé, pas Extra. | Les défauts ne se voient que d'un regard extérieur (section 5). Une relecture lit beaucoup et écrit peu, et Sonnet coûte la moitié d'Opus. Les contrôles dans l'application demandent la rigueur d'Opus. |
+| **Revue de sécurité** (`/security-review`, relecture d'un domaine dans une revue de tout le code) | Selon ce que le code protège : tableau de la section 3.3. Jamais le modèle qui a écrit le code. | Élevé, à la place de l'Extra de la règle de base (`docs/guide-prompting.md`, « Niveaux d'effort ») | Une revue de sécurité cherche ce que fait le code sur une entrée hostile : c'est la fidélité au comportement réel, que Sonnet juge moins bien (section 5). Déduit, sans mesure (section 3.3). |
 | **Tâches mécaniques et lectures** : recherche, inventaire, résumé de fichiers, relevés | Haiku 5.5 pour les lectures simples dont le résultat se vérifie (agent `lecteur`). Sonnet 5.5 quand il faut juger (par exemple, trier les avertissements d'un outil de contrôle), dans une session ouverte sur ce modèle (section 3.1). | Haiku : Faible, fixé par l'agent `lecteur`. Sonnet : Moyen ou Élevé. | Haiku coûte 40 fois moins qu'Opus par jeton d'entrée ou de sortie jusqu'à 100 000 jetons d'entrée, 8 fois moins au-delà ; en lecture du cache, 20 fois moins (4 fois au-delà). La documentation le destine aux travaux en volume et aux tâches de sous-agent ; en Faible, dans une longue consigne d'agent, il saute plus volontiers une recherche ou une vérification, ou s'arrête avant la fin. D'où des lectures courtes dont le résultat se vérifie. |
 | **Rédaction fidèle à une source** : textes repris ou résumés d'une source, correction de défauts d'extraction | Opus 5.5. Les sous-agents qui rédigent en volume restent sur le modèle de la session, relus par elle : aucun agent fourni ne fixe Sonnet (section 3.1). | Élevé | Le texte doit rester fidèle à sa source, et les ajouts se présenter comme tels. Opus 5.5 est documenté comme bien moins enclin que la génération précédente à avancer un chiffre ou une source que ses entrées ne portent pas, avec une prose claire. Le volume rendrait Fable trop coûteux, sans avantage attendu. |
 
@@ -109,7 +115,19 @@ des sessions. Le module « pause avant la limite d'usage » (skill
   existe aussi (variable `CLAUDE_CODE_SUBAGENT_MODEL`, documentation de Claude
   Code, lue le 30/11/2026) ; il est écarté : il s'appliquerait à tous les agents
   qui ne fixent pas leur modèle, relectures et revues de sécurité comprises, que
-  `docs/guide-prompting.md` garde sur le modèle de la session.
+  `docs/guide-prompting.md` garde sur le modèle de la session (pour la revue de
+  sécurité : puce suivante).
+- **Lancer une revue de sécurité.** Dans une session ouverte sur le modèle du
+  tableau (section 3.3), en effort Élevé, réglée avant de recevoir la consigne.
+  Pas dans un sous-agent de la session qui a écrit le code : un sous-agent prend
+  le modèle de sa session, et le code serait relu par son auteur, contre la règle
+  de la section 3. La règle de base du guide (« dans son sous-agent ») ne
+  convient donc que si la session qui lance le sous-agent est déjà sur le modèle
+  du tableau et n'a pas écrit le code. Pour Fable depuis une orchestration Opus :
+  consigne d'attente, réglage, puis vraie consigne (première puce) ; quota Fable
+  lu avant (dernière puce). La consigne porte les phrases de la section 4.4.
+  Aucun agent fourni ne fixe le modèle de la revue, comme `lecteur` fixe Haiku :
+  essai à faire (`docs/questions-ouvertes.md`).
 - **L'effort d'un agent** ne se fixe que si le membre, `CLAUDE.md` ou un skill le
   demande expressément. C'est pourquoi `CLAUDE.md` renvoie à ce tableau (« Façon de
   travailler ») : sans cette ligne, Claude ne l'appliquerait pas de lui-même.
@@ -158,6 +176,83 @@ Autres combinaisons possibles, selon la situation :
 | Opus partout, Sonnet et Haiku pour lire, sans Fable | Semaine où le quota manque |
 | Double chantier : le même chantier confié à Opus et à Fable en parallèle, puis comparé | Seulement pour un chantier critique : chaque branche révèle les défauts de l'autre, mais cela coûte deux chantiers |
 | Orchestration Fable, chantiers Opus | Non retenue ; à essayer seulement selon la section 8, étape 9 |
+
+### 3.3 Revue de sécurité : le modèle suit ce que le code protège
+
+Règle à l'essai, née le 03/12/2026 d'un échange entre un membre et une
+conversation sur Fable 5.2, pas d'un essai.
+
+**Le principe**, posé par le membre, en deux moitiés à garder ensemble :
+
+1. Une revue de sécurité vérifie ce que Claude a produit. Le modèle qui la fait
+   suit ce que le code protège, jusqu'au plus capable pour un code d'un projet
+   commercialisable, qu'une menace extérieure peut attaquer.
+2. On ne dépense pas plus que ce niveau de risque ne demande : le modèle le plus
+   économe en ressources capable de la tâche, pour limiter l'impact
+   environnemental.
+
+| Ce que le code protège | Revue de sécurité |
+|---|---|
+| Code exposé à l'extérieur : connexion, droits, données personnelles, montants | Fable 5.2, Élevé |
+| Outils qui s'exécutent sur un poste ou en CI avec une entrée venue du dépôt : hooks, CI, réglages de Claude Code | Fable 5.2, Élevé, sur ces seuls fichiers |
+| Le reste du code | Sonnet 5.5, Élevé |
+| Documents, tests | aucune |
+
+La première ligne vaut pour toutes les zones sensibles de la liste de `CLAUDE.md`
+(« Sécurité et données personnelles », la liste qui impose `/security-review`) :
+le tableau n'en cite que quatre, sans recopier la liste. La deuxième vaut pour
+les hooks, la CI et les réglages de Claude Code, que la même rubrique range
+aussi en zone sensible. Le reste du code n'impose pas de revue : sa ligne vaut
+quand une revue le couvre quand même (revue de tout le code, `docs/securite.md`).
+
+Le modèle qui a écrit le code est exclu de sa revue (section 3). Quand Fable a
+écrit le code, ou n'a plus de quota (section 3.1, dernière puce) : Opus 5.5 en
+Élevé, s'il n'a pas écrit le code ; sinon la revue attend, et le membre décide.
+Déduit, sans mesure.
+
+**Deux leviers pèsent plus que le choix du modèle** (déduit des prix et du constat
+de la section 6) :
+
+- le périmètre : la revue lit les fichiers des zones sensibles, nommés dans la
+  consigne, pas toute la PR ;
+- une seule passe, en dernier : l'ordre des revues du skill `preparer-la-pr`
+  (section 2) l'assure déjà.
+
+**Ce qui est établi, et d'où.**
+
+- Un relecteur sur Sonnet juge bien la structure, les tests et la documentation,
+  moins bien la fidélité au comportement réel (section 5, essai du 28/11/2026).
+  Une revue de sécurité cherche ce que fait le code sur une entrée hostile.
+- Une branche est relue par un autre modèle que celui qui l'a écrite (section 3).
+- Pour Fable, commencer en Élevé : au-delà, les gains sont inégaux et l'Extra
+  consomme beaucoup plus (section 2, documentation d'Anthropic).
+- Fable 5.2, Opus 5.5 et Sonnet 5.5 ont un garde-fou de cybersécurité qui peut
+  refuser une demande (`stop_reason: "refusal"`, catégorie `cyber`). Chercher des
+  failles dans du code source est permis ; ce qui aide à écrire un exploit ne
+  l'est pas (skill `claude-api`, guide de migration).
+- Fable coûte quatre fois Sonnet par jeton en entrée et en sortie, deux fois en
+  lecture du cache (section 2).
+- Coûts constatés sur un poste, le 02/12/2026 : section 6.
+
+**Ce qui n'est qu'un raisonnement.**
+
+- Aucune mesure ne compare les modèles sur la recherche de failles, ni dans le
+  kit, ni dans la documentation lue : la règle est déduite des faits ci-dessus.
+- Elle a été proposée par une conversation sur Fable 5.2 : le modèle se juge
+  lui-même.
+- Aucune donnée sur l'énergie par modèle : le prix de l'API est le seul indice,
+  imparfait.
+- Le coût de Sonnet en Extra sur une revue de sécurité n'est pas mesuré. « Fable
+  en Élevé sur le tiers utile coûte du même ordre que Sonnet en Extra sur tout »
+  est une estimation.
+- Le risque réel d'un refus du garde-fou sur une revue de sécurité n'est pas
+  mesuré.
+- L'Élevé pour Sonnet sur le reste du code, à la place de l'Extra de la règle de
+  base, est rapproché de la section 5 (« l'Élevé suffit pour une première
+  lecture ») : ce constat vient d'une relecture, pas d'une revue de sécurité.
+
+Le second essai compare les deux réglages sur une même revue (section 8,
+étape 10).
 
 ## 4. Phrases de consigne
 
@@ -220,6 +315,18 @@ Anthropic.
 - Lui demander de vérifier au moins un comportement dans l'application réelle
   (outil de contrôle du projet, écran concerné), pas seulement le code.
 
+Pour une revue de sécurité, en plus :
+
+- « Limite la revue à ces fichiers : … », avec la liste nommée des fichiers
+  sensibles de la PR (section 3.3). Le reste de la PR n'est pas à lire.
+- « Pour chaque faille, donne la preuve du défaut : l'entrée, l'état, le résultat
+  obtenu. N'écris jamais d'exploit. »
+- « Si le garde-fou de cybersécurité refuse une demande, signale-le et
+  arrête-toi : ne reformule pas pour le contourner. » (Chercher des failles dans
+  du code source est permis, écrire un exploit ne l'est pas : section 3.3. La
+  limite du périmètre par la consigne n'a pas été essayée avec
+  `/security-review`.)
+
 ## 5. Vérifier avant de fusionner
 
 L'essai l'a montré : **le compte rendu d'une session est exact mais incomplet**. Les
@@ -256,11 +363,22 @@ session et envoyé sur GitHub. Avec le module « garde-fous de Claude Code », l
   la relecture du contexte en cache coûte le même prix. Sonnet coûte la moitié
   d'Opus. Haiku coûte quarante fois moins jusqu'à 100 000 jetons d'entrée et huit
   fois moins au-delà ; en lecture du cache, vingt fois moins, et quatre fois
-  au-delà.
+  au-delà. Fable coûte quatre fois Sonnet par jeton écrit ou lu hors cache, deux
+  fois en lecture du cache.
+- **Constaté sur un poste**, le 02/12/2026, au tarif de l'API, sur une pile
+  d'environ 6 800 lignes ajoutées, dont le code des zones sensibles fait environ
+  un tiers : deux relectures de toute la pile par Sonnet en Élevé, 3,96 $ et
+  3,17 $, 18 défauts trouvés en tout ; une session Fable en Élevé, en lecture
+  seule, 43 tours, 8,94 $. Aucune n'était une revue de sécurité limitée aux
+  fichiers sensibles : la session Fable écrivait une spécification, en lecture
+  seule ; les deux relectures par Sonnet étaient des relectures générales, et
+  leurs 18 défauts n'étaient pas tous de sécurité. Ces montants donnent un ordre
+  de grandeur, pas le coût de la règle de la section 3.3.
 - **Pas encore connu** : si l'usage de Fable compte aussi dans la limite
   hebdomadaire tous modèles ; comment le forfait pèse chaque modèle ; ce que coûte
-  Fable en Élevé plutôt qu'en Extra. Le second essai (section 8) mesure le premier
-  et le troisième point, et donne une idée du deuxième.
+  Fable en Élevé plutôt qu'en Extra ; ce que coûte une revue de sécurité selon le
+  modèle et l'effort (section 3.3). Le second essai (section 8) mesure le
+  premier, le troisième et le quatrième point, et donne une idée du deuxième.
 
 ## 7. L'essai du 28/11/2026, en résumé
 
@@ -317,11 +435,13 @@ relecture du code à l'aveugle par Sonnet 5.5.
 
 ## 8. Second essai : protocole
 
-**But.** Répondre à deux questions qui changent les décisions de ce document :
+**But.** Répondre à trois questions qui changent les décisions de ce document :
 
 1. Fable en Élevé garde-t-il son avantage de conception, pour beaucoup moins de
    quota qu'en Extra ?
 2. Cet avantage tient-il quand le membre fait les mêmes réponses aux deux sessions ?
+3. Pour une revue de sécurité, Fable en Élevé trouve-t-il ce que Sonnet en Extra
+   ne trouve pas, et à quel coût ?
 
 L'orchestration sur Fable ne s'essaie qu'ensuite, si la réponse à la première
 question est favorable (étape 9).
@@ -386,9 +506,17 @@ question est favorable (étape 9).
    <à adapter : plafond, en part de la limite hebdomadaire Fable ; 10 % dans le projet du premier essai>.
    Compter le quota, les demandes d'accord inutiles, les agents lancés et les
    défauts trouvés à la vérification.
+10. **Revue de sécurité** (section 3.3). Sur une même branche écrite par Opus et
+    les mêmes fichiers sensibles, nommés : une revue par Sonnet 5.5 en Extra et
+    une par Fable 5.2 en Élevé, chacune dans sa session, avec les phrases de la
+    section 4.4. Relever pour chacune : les failles trouvées, chacune avec sa
+    preuve du défaut puis reproduite par un test ; les constats faux ; les refus
+    du garde-fou ; le quota et le coût au tarif de l'API ; la durée. La règle de
+    décision s'écrit avant de lancer.
 
 **Coût estimé** : les plafonds des étapes 7 et 9 sur la limite Fable, et quelques
-points de la limite tous modèles. Deux essais restent peu : traiter le résultat
+points de la limite tous modèles. Le coût de l'étape 10 n'est pas estimé : aucune
+mesure ne le donne (section 3.3). Deux essais restent peu : traiter le résultat
 comme une règle provisoire, et mettre ce document à jour.
 
 ## Sources
@@ -398,4 +526,8 @@ comme une règle provisoire, et mettre ce document à jour.
   l'aveugle, usage du forfait relevé dans l'application.
 - Skill `claude-api` de Claude Code (version groupée 2.1.330) : tableau des modèles
   du 03/11/2026, et guide de migration, sections sur Fable 5.2 et Opus 5.5 (choix de
-  l'effort, comportements, délégation, précautions accumulées, rapports finaux).
+  l'effort, comportements, délégation, précautions accumulées, rapports finaux,
+  garde-fous et refus).
+- L'échange du 03/12/2026 entre un membre et une conversation sur Fable 5.2, sur
+  le modèle d'une revue de sécurité (section 3.3), et les coûts constatés sur un
+  poste le 02/12/2026 (section 6).
