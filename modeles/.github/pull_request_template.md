@@ -55,7 +55,8 @@ Ce qui n'a pas pu être vérifié, et les risques à connaître.
   - [ ] Relecture structurelle : faite, non utile (critère non rempli), ou écartée (raison)
   - [ ] `/security-review` **en dernier**, après les deux cases ci-dessus, si la PR touche
         une zone sensible (connexion, droits, saisies, requêtes en base, fichiers, services
-        extérieurs, montants, données personnelles)
+        extérieurs, montants, données personnelles).
+        Les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible.
 - [ ] Si `CLAUDE.md` ou un skill est modifié, l'autre a été vérifié
 
 <!-- Remarques de relecture : un cas concret par remarque, et sa gravité :

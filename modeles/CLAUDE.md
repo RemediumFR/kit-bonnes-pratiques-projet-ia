@@ -190,6 +190,12 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Une modification qui touche une zone sensible (connexion, droits, saisies,
   requêtes en base, fichiers, services extérieurs, montants, données personnelles)
   passe par `/security-review` avant la PR.
+- Les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible :
+  ces outils s'exécutent sur un poste ou en CI avec une entrée venue du dépôt
+  (à l'essai).
+- Avec le module « choix du modèle et de l'effort » (à l'essai) : le modèle,
+  l'effort et le périmètre de la revue de sécurité suivent
+  `docs/choix-des-modeles.md`, section 3.3. Sans ce module, retirer cette puce.
 
 ## Interdits
 

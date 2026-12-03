@@ -60,6 +60,12 @@ sont en général petites et ne remettent pas la structure en cause.
 3. `/security-review` si la PR touche une zone sensible : connexion, droits,
    saisies, requêtes en base, fichiers, services extérieurs, montants, données
    personnelles. En dernier, sur le code qui sera relu par l'humain.
+   Les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible
+   (`CLAUDE.md`, « Sécurité et données personnelles »).
+   Avec le module « choix du modèle et de l'effort » (si
+   `docs/choix-des-modeles.md` est dans le dépôt) : la revue se lance sur le
+   modèle, à l'effort et sur le périmètre de la section 3.3 de ce document, pas
+   d'office dans la session qui a écrit le code.
 4. Corrections de sécurité : chacune prouvée par un test qui échoue avant la
    correction (skill `corriger-un-bug`). Relire seulement les lignes qu'elles
    changent, pas toute la PR. Jamais de `/simplify` après : il pourrait retirer une
