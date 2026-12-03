@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 02/12/2026.
+Dernière mise à jour : 03/12/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -41,6 +41,10 @@ aux changements de plan sont entrés ainsi, à l'essai. Le 02/12/2026, après un
 essai dans un dépôt qui utilise le kit : les consignes propres à un dépôt dans
 un `DEPOT.md` à côté de chaque skill, copié sans retouche, et les paramètres du
 dépôt dans `.claude/kit.toml`, lus par les hooks, les scripts et la CI
+(`INVENTAIRE.md`, section 8). Le 03/12/2026, une règle née d'un échange entre un
+membre et Claude Code, sans essai : le modèle d'une revue de sécurité suit ce
+que le code protège (module « choix du modèle et de l'effort »), et les hooks,
+la CI et les réglages de Claude Code deviennent une zone sensible
 (`INVENTAIRE.md`, section 8).
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
@@ -68,7 +72,7 @@ section 8 ; `modeles/docs/bienvenue.md` et `modeles/docs/outils.md`).
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 | Pause avant la limite d'usage (à l'essai) | skill `pause-avant-limite` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 26/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lecture de l'usage, tâches planifiées) |
-| Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; sa puce de `CLAUDE.md` (« Façon de travailler »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle |
+| Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, revue de sécurité par niveau de risque, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; ses puces de `CLAUDE.md` (« Façon de travailler » et « Sécurité et données personnelles »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), son paragraphe de `docs/securite.md` (« Revue de sécurité de tout le code »), sa phrase du skill `preparer-la-pr` (section 2, étape 3), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle ; revue de sécurité par niveau de risque ajoutée le 03/12/2026, née d'un échange, sans essai |
 | Nettoyage de projet (à l'essai) | skill `nettoyer-le-projet` (partie projet : copies de travail, branches locales et distantes, caches ; partie poste : `Temp`, caches des outils, Docker) et son script d'inventaire en lecture seule `inventaire.sh` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; Git Bash ; `gh` pour l'état des PR, l'application de bureau Claude pour les sessions (sans elles, ces étapes se sautent) |
 | Orchestration de sous-sessions (à l'essai) | `docs/orchestrer-des-sessions.md` (sous-agent, sous-session ou session indépendante ; brief ; repli quand le lancement est refusé ; suivi et vérification ; recette lourde en sous-agent ; pièges) ; skill `cloturer-session` et ses trois références ; sa puce de `CLAUDE.md` (« Façon de travailler ») et sa ligne du tableau « Procédures », ses deux paragraphes de `docs/guide-prompting.md`, ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lancement des sessions, messages, archivage) ; s'appuie, s'ils sont installés, sur les modules « choix du modèle et de l'effort », « pause avant la limite d'usage » et « nettoyage de projet » |
 
@@ -156,9 +160,12 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    retirer le skill `pause-avant-limite` et ses lignes de `CLAUDE.md`
    (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module « choix du
    modèle et de l'effort » : retirer `docs/choix-des-modeles.md` et ses lignes de
-   `CLAUDE.md` (« Façon de travailler »), de `docs/guide-prompting.md`
-   (« Sous-agents »), de `docs/index-des-documents.md` et de
-   `docs/questions-ouvertes.md`. Sans le module « nettoyage de projet » : retirer
+   `CLAUDE.md` (« Façon de travailler », et sa puce de « Sécurité et données
+   personnelles »), de `docs/guide-prompting.md` (« Sous-agents »), de
+   `docs/securite.md` (son paragraphe de « Revue de sécurité de tout le code »),
+   de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` ; sa
+   phrase du skill `preparer-la-pr` (section 2, étape 3) reste, elle ne vaut que
+   si le document est dans le dépôt. Sans le module « nettoyage de projet » : retirer
    le dossier du skill `nettoyer-le-projet` et ses lignes de `CLAUDE.md`
    (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module
    « orchestration de sous-sessions » : retirer `docs/orchestrer-des-sessions.md`,
