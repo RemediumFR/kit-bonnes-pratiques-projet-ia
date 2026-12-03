@@ -29,8 +29,8 @@ Dernière mise à jour : JJ/MM/AAAA.
 - **Sonnet 5.5** relit le code et fait les lectures qui demandent du jugement ;
   **Haiku 5.5** fait les lectures simples et les relevés mécaniques. Jamais Fable
   pour ces tâches.
-- **La revue de sécurité** fait exception : son modèle suit ce que le code
-  protège, et elle ne lit que les fichiers sensibles (section 3.3).
+- **La revue de sécurité** fait exception : plus le code est exposé, plus le
+  modèle est capable, et elle ne lit que les fichiers sensibles (section 3.3).
 - **Avant toute fusion**, chaque branche est vérifiée par un autre modèle que celui
   qui l'a écrite, puis par l'orchestration dans l'application réelle.
 
@@ -177,7 +177,7 @@ Autres combinaisons possibles, selon la situation :
 | Double chantier : le même chantier confié à Opus et à Fable en parallèle, puis comparé | Seulement pour un chantier critique : chaque branche révèle les défauts de l'autre, mais cela coûte deux chantiers |
 | Orchestration Fable, chantiers Opus | Non retenue ; à essayer seulement selon la section 8, étape 9 |
 
-### 3.3 Revue de sécurité : le modèle suit ce que le code protège
+### 3.3 Revue de sécurité : plus le code est exposé, plus le modèle est capable
 
 Règle à l'essai, née le 03/12/2026 d'un échange entre un membre et une
 conversation sur Fable 5.2, pas d'un essai.
