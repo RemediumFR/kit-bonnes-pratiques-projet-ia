@@ -86,7 +86,7 @@ des sessions. Le module « pause avant la limite d'usage » (skill
 | **Conception** : spécification, architecture d'un chantier, consigne délicate | Fable 5.2 | Élevé | Dans l'essai, Fable a mieux suivi l'esprit de la consigne et conçu des outils plus faciles à faire évoluer. Une spécification est un travail court, donc peu coûteux en quota. Une session Fable courte écrit la spécification dans le dossier de notes ; l'orchestration la relit avec le membre et la fait valider point par point avant tout code. |
 | **Implémentation d'un chantier** | Opus 5.5 par défaut. Fable 5.2 si le chantier est surtout de la conception (nouvel outil, nouvelle architecture) et qu'il reste du quota Fable. | Opus : Élevé ; Extra pour un chantier long sur beaucoup de fichiers. Fable : Élevé. | Opus est plus rapide et plus prudent sur l'existant : à préférer quand des données ou des comportements existants ne doivent jamais bouger. Avec Fable, mettre dans la consigne les phrases de la section 4.1. |
 | **Relecture ou vérification croisée** | Toujours un autre modèle que celui qui a écrit le code. D'abord une relecture du code par Sonnet 5.5, puis des contrôles ciblés de l'orchestration Opus dans l'application réelle et le navigateur. Une relecture par Fable seulement pour un chantier critique écrit par Opus. | Sonnet : Élevé, pas Extra. | Les défauts ne se voient que d'un regard extérieur (section 5). Une relecture lit beaucoup et écrit peu, et Sonnet coûte la moitié d'Opus. Les contrôles dans l'application demandent la rigueur d'Opus. |
-| **Revue de sécurité** (`/security-review`, relecture d'un domaine dans une revue de tout le code) | Selon ce que le code protège : tableau de la section 3.3. Jamais le modèle qui a écrit le code. | Élevé, à la place de l'Extra de la règle de base (`docs/guide-prompting.md`, « Niveaux d'effort ») | Une revue de sécurité cherche ce que fait le code sur une entrée hostile : c'est la fidélité au comportement réel, que Sonnet juge moins bien (section 5). Déduit, sans mesure (section 3.3). |
+| **Revue de sécurité** (`/security-review`, relecture d'un domaine dans une revue de tout le code) | Selon ce que le code protège : tableau de la section 3.3. Jamais le modèle qui a écrit le code. | Élevé, à la place de l'Extra de la règle de base (`docs/guide-prompting.md`, « Niveaux d'effort ») | Une revue de sécurité cherche ce que fait le code sur une entrée hostile : c'est la fidélité au comportement réel, que Sonnet juge moins bien d'après l'essai (section 5, appréciation sans mesure). D'où Fable pour le code exposé ; le reste du code relève d'un risque plus faible, et Sonnet y suffit. Déduit, sans mesure (section 3.3). |
 | **Tâches mécaniques et lectures** : recherche, inventaire, résumé de fichiers, relevés | Haiku 5.5 pour les lectures simples dont le résultat se vérifie (agent `lecteur`). Sonnet 5.5 quand il faut juger (par exemple, trier les avertissements d'un outil de contrôle), dans une session ouverte sur ce modèle (section 3.1). | Haiku : Faible, fixé par l'agent `lecteur`. Sonnet : Moyen ou Élevé. | Haiku coûte 40 fois moins qu'Opus par jeton d'entrée ou de sortie jusqu'à 100 000 jetons d'entrée, 8 fois moins au-delà ; en lecture du cache, 20 fois moins (4 fois au-delà). La documentation le destine aux travaux en volume et aux tâches de sous-agent ; en Faible, dans une longue consigne d'agent, il saute plus volontiers une recherche ou une vérification, ou s'arrête avant la fin. D'où des lectures courtes dont le résultat se vérifie. |
 | **Rédaction fidèle à une source** : textes repris ou résumés d'une source, correction de défauts d'extraction | Opus 5.5. Les sous-agents qui rédigent en volume restent sur le modèle de la session, relus par elle : aucun agent fourni ne fixe Sonnet (section 3.1). | Élevé | Le texte doit rester fidèle à sa source, et les ajouts se présenter comme tels. Opus 5.5 est documenté comme bien moins enclin que la génération précédente à avancer un chiffre ou une source que ses entrées ne portent pas, avec une prose claire. Le volume rendrait Fable trop coûteux, sans avantage attendu. |
 
@@ -208,22 +208,28 @@ quand une revue le couvre quand même (revue de tout le code, `docs/securite.md`
 Le modèle qui a écrit le code est exclu de sa revue (section 3). Quand Fable a
 écrit le code, ou n'a plus de quota (section 3.1, dernière puce) : Opus 5.5 en
 Élevé, s'il n'a pas écrit le code ; sinon la revue attend, et le membre décide.
-Déduit, sans mesure.
+Deux autres cas n'ont pas de modèle : le garde-fou de cybersécurité refuse la
+revue (section 4.4), ou Sonnet a écrit le reste du code qu'une revue couvre. Là
+aussi, la revue attend, et le membre décide. Déduit, sans mesure.
 
-**Deux leviers pèsent plus que le choix du modèle** (déduit des prix et du constat
-de la section 6) :
+**Deux leviers compensent en grande partie le choix du modèle** (déduit des prix
+de la section 2 et de la part des zones sensibles constatée en section 6) :
 
 - le périmètre : la revue lit les fichiers des zones sensibles, nommés dans la
   consigne, pas toute la PR ;
 - une seule passe, en dernier : l'ordre des revues du skill `preparer-la-pr`
   (section 2) l'assure déjà.
 
+Le calcul : dans la pile de la section 6, le code des zones sensibles fait
+environ un tiers des lignes. Ne lire que ce tiers divise la lecture par trois
+environ ; passer de Sonnet à Fable multiplie le prix par quatre en entrée et en
+sortie, par deux en lecture du cache. Le périmètre compense donc le modèle, sans
+le dépasser. C'est une estimation sur les prix de l'API, pas une mesure.
+
 **Ce qui est établi, et d'où.**
 
-- Un relecteur sur Sonnet juge bien la structure, les tests et la documentation,
-  moins bien la fidélité au comportement réel (section 5, essai du 28/11/2026).
-  Une revue de sécurité cherche ce que fait le code sur une entrée hostile.
-- Une branche est relue par un autre modèle que celui qui l'a écrite (section 3).
+- Règle déjà posée par ce document : une branche est relue par un autre modèle
+  que celui qui l'a écrite (section 3).
 - Pour Fable, commencer en Élevé : au-delà, les gains sont inégaux et l'Extra
   consomme beaucoup plus (section 2, documentation d'Anthropic).
 - Fable 5.2, Opus 5.5 et Sonnet 5.5 ont un garde-fou de cybersécurité qui peut
@@ -242,17 +248,28 @@ de la section 6) :
   lui-même.
 - Aucune donnée sur l'énergie par modèle : le prix de l'API est le seul indice,
   imparfait.
-- Le coût de Sonnet en Extra sur une revue de sécurité n'est pas mesuré. « Fable
-  en Élevé sur le tiers utile coûte du même ordre que Sonnet en Extra sur tout »
-  est une estimation.
+- Le coût de Sonnet en Extra sur une revue de sécurité n'est pas mesuré. Que
+  Fable en Élevé sur le seul tiers sensible d'une pile coûte du même ordre que
+  Sonnet en Extra sur toute la pile est une estimation.
 - Le risque réel d'un refus du garde-fou sur une revue de sécurité n'est pas
   mesuré.
+- Qu'un relecteur sur Sonnet juge bien la structure, les tests et la
+  documentation, moins bien la fidélité au comportement réel, est une
+  appréciation tirée de l'essai du 28/11/2026 (sections 5 et 7), pas une mesure.
+  La règle s'appuie dessus : une revue de sécurité cherche ce que fait le code
+  sur une entrée hostile. Le seul fait relevé par cet essai sur la fidélité au
+  comportement joue contre elle : le contrôle nouveau écrit par Fable manquait
+  9 cas, que celui d'Opus voyait (section 7). C'était un travail d'écriture, pas
+  une relecture.
 - L'Élevé pour Sonnet sur le reste du code, à la place de l'Extra de la règle de
   base, est rapproché de la section 5 (« l'Élevé suffit pour une première
   lecture ») : ce constat vient d'une relecture, pas d'une revue de sécurité.
+- La limite du périmètre par la consigne n'a pas été essayée avec
+  `/security-review` (section 4.4) : le levier du périmètre repose dessus.
 
-Le second essai compare les deux réglages sur une même revue (section 8,
-étape 10).
+Le second essai compare, sur une même revue, Sonnet 5.5 en Extra et Fable 5.2 en
+Élevé (section 8, étape 10). Il ne met pas à l'épreuve Sonnet en Élevé sur le
+reste du code.
 
 ## 4. Phrases de consigne
 
@@ -323,7 +340,8 @@ Pour une revue de sécurité, en plus :
   obtenu. N'écris jamais d'exploit. »
 - « Si le garde-fou de cybersécurité refuse une demande, signale-le et
   arrête-toi : ne reformule pas pour le contourner. » (Chercher des failles dans
-  du code source est permis, écrire un exploit ne l'est pas : section 3.3. La
+  du code source est permis, écrire un exploit ne l'est pas ; après un refus, la
+  revue attend et le membre décide : section 3.3. La
   limite du périmètre par la consigne n'a pas été essayée avec
   `/security-review`.)
 

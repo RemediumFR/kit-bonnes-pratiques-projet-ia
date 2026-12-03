@@ -478,9 +478,9 @@ ou retirer après les premiers usages.
 | Point | État au 03/12/2026 |
 |---|---|
 | Modèle, effort et périmètre d'une revue de sécurité selon ce que le code protège (`modeles/docs/choix-des-modeles.md`, section 3.3 ; module « choix du modèle et de l'effort ») ; façon de la lancer (section 3.1) ; trois phrases de consigne (section 4.4) | jamais appliqué : règle déduite, aucune mesure ne compare les modèles sur la recherche de failles, et le modèle qui l'a proposée se juge lui-même (le document le dit). La limite du périmètre par la consigne n'a pas été essayée avec `/security-review`. À juger par l'étape 10 du second essai (section 8 du document) |
-| Les hooks, la CI et les réglages de Claude Code sont une zone sensible, sans condition de module (décision du membre : c'est une règle de sécurité, pas de choix du modèle) : une phrase à côté de cinq des six copies de la liste (`modeles/CLAUDE.md`, `modeles/docs/securite.md`, modèle de PR, skill `preparer-la-pr`, `BONNES-PRATIQUES.md`) | jamais éprouvé dans un projet. Effet : une PR qui touche un hook, la CI ou un réglage de Claude Code passe par `/security-review`, et un choix que le plan n'y fixe pas revient à l'humain en avancée express. Sixième copie laissée telle quelle : la ligne 11 de la grille du skill `avancer-en-express` est une ligne de tableau d'un skill, qu'une phrase ne complète pas sans la modifier (un `DEPOT.md` peut la citer) ; elle renvoie à `CLAUDE.md`, qui porte la phrase, et la ligne 16 de la grille met déjà les hooks et `.claude/settings.json` en « Humain », pas la CI |
+| Les hooks, la CI et les réglages de Claude Code sont une zone sensible, sans condition de module (décision du membre : c'est une règle de sécurité, pas de choix du modèle) : une phrase à côté de cinq des six copies de la liste (`modeles/CLAUDE.md`, `modeles/docs/securite.md`, modèle de PR, skill `preparer-la-pr`, `BONNES-PRATIQUES.md`) | jamais éprouvé dans un projet. Effet : une PR qui touche un hook, la CI ou un réglage de Claude Code passe par `/security-review`. Les réglages sont `.claude/settings.json` et ses variantes locales, sans `CLAUDE.md` ni les skills (`modeles/CLAUDE.md` le dit, les autres copies y renvoient). Sixième copie laissée telle quelle : la ligne 11 de la grille du skill `avancer-en-express` est une ligne de tableau d'un skill, qu'une phrase ne complète pas sans la modifier (un `DEPOT.md` peut la citer). Conséquence en avancée express : les hooks et `.claude/settings.json` reviennent déjà à l'humain (ligne 16 de la grille), mais la ligne 11 ne cite pas la CI ; un choix dans un fichier de CI que le plan ne fixe pas reste « Seul » (ligne 6) tant que le lecteur ne suit pas le renvoi de la ligne 11 vers `CLAUDE.md`. À trancher avec cette sixième copie |
 | « secrets », présent dans la seule copie de `modeles/docs/securite.md` | écart antérieur entre les copies de la liste, relevé le 03/12/2026 et laissé tel quel par décision du membre ; à trancher : l'ajouter aux autres copies, ou le retirer |
-| Skills `relire-une-pr` (qui relance la revue « en cas de doute », donc sur le modèle du relecteur) et `travailler-en-mode-booste` (la session qui écrit le code lance elle-même `/security-review`) : aucun ne dit sur quel modèle tourne la revue | laissé à plus tard par décision du membre : non touchés. Avec le module, le mode boosté fait tourner la revue sur le modèle qui a écrit le code, contre la section 3.3, tant que le skill n'y renvoie pas |
+| Skills `relire-une-pr` (qui relance la revue « en cas de doute », donc sur le modèle du relecteur) et `travailler-en-mode-booste` (la session qui écrit le code lance elle-même `/security-review`) : aucun ne dit sur quel modèle tourne la revue | laissé à plus tard par décision du membre : non touchés. Le mode boosté lance la revue « dans l'ordre de `preparer-la-pr` », qui porte maintenant le renvoi vers la section 3.3 ; il ne dit rien du modèle lui-même, et c'est la session qui a écrit le code qui lance la revue. Non vérifié en pratique |
 | Agent qui fixerait le modèle de la revue de sécurité, comme `lecteur` fixe Haiku | pas dans le kit : essai à faire (`modeles/docs/questions-ouvertes.md`, ligne du module) ; on ne sait pas si un agent peut fixer un modèle plus cher que celui de sa session |
 
 ## 9. Scénarios de vérification de la mise à jour
@@ -2016,7 +2016,7 @@ par le membre, écrit par une seconde. Écrit sur
 | Fichier | Ce qui a été fait |
 |---|---|
 | `modeles/docs/choix-des-modeles.md` | la règle, écrite ici seulement. Section 3.3, nouvelle : principe en deux moitiés, tableau par niveau de risque, modèle de repli, deux leviers (périmètre, une seule passe), ce qui est établi et d'où, ce qui n'est qu'un raisonnement. Section 3 : ligne « Revue de sécurité » à part ; « La revue de sécurité reste en Extra » sort de la ligne des relectures. Section 3.1 : la lancer dans une session ouverte sur le modèle du tableau, pas dans un sous-agent de la session qui a écrit le code. Section 4.4 : trois phrases de consigne. Section 6 : Fable contre Sonnet au prix de l'API, coûts constatés sur un poste le 02/12/2026. Section 8 : troisième question et étape 10 du second essai. En-tête, « En bref » et sources à jour |
-| `modeles/CLAUDE.md` | « Sécurité et données personnelles » : une puce sans condition de module (les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible) et une puce du module (modèle, effort et périmètre de la revue) ; la puce de la liste n'est pas modifiée |
+| `modeles/CLAUDE.md` | « Sécurité et données personnelles » : une puce sans condition de module (les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible ; les réglages sont `.claude/settings.json` et ses variantes locales, sans `CLAUDE.md` ni les skills) et une puce du module (modèle, effort et périmètre de la revue) ; la puce de la liste n'est pas modifiée |
 | `modeles/docs/securite.md` | la même phrase sous la liste, en tête du document ; un paragraphe du module à la fin de « Revue de sécurité de tout le code » |
 | `modeles/.github/pull_request_template.md` | la même phrase à la suite de la case `/security-review` (un point ajouté à la fin de la ligne qui la précède) |
 | `modeles/.claude/skills/preparer-la-pr/SKILL.md` | section 2, étape 3 : six lignes ajoutées, aucune modifiée ni retirée : la même phrase, puis le renvoi du module, qui porte sa condition (« si `docs/choix-des-modeles.md` est dans le dépôt »), un skill étant copié sans retouche |
@@ -2034,7 +2034,8 @@ Décisions du membre :
 | Dépôt sans le module | garde la règle de base du guide, inchangée : le modèle, l'effort et le périmètre de la revue sont sous la forme « Avec le module … » |
 | Hooks, CI et réglages de Claude Code en zone sensible | règle de sécurité, écrite sans condition de module, par une phrase à côté de chaque copie de la liste ; dans un skill, une phrase ajoutée, jamais une ligne modifiée |
 | Zones sensibles que le tableau ne nomme pas | la première ligne du tableau vaut pour toute la liste de `CLAUDE.md`, par renvoi, sans la recopier |
-| Fable a écrit le code, ou n'a plus de quota | Opus 5.5 en Élevé s'il n'a pas écrit le code ; sinon la revue attend et le membre décide ; marqué « déduit » |
+| Fable a écrit le code, ou n'a plus de quota | un modèle de repli, marqué « déduit » : `modeles/docs/choix-des-modeles.md`, section 3.3 |
+| Ce que sont « les réglages de Claude Code » | `.claude/settings.json` et ses variantes locales ; ni `CLAUDE.md` ni les skills (décidé après la relecture) |
 | Mesuré ou déduit | chaque fait porte sa source ; les montants entrent comme « constaté sur un poste » |
 | Agent qui fixe le modèle de la revue | pas dans cette PR : essai à faire |
 
@@ -2044,18 +2045,43 @@ Contradiction levée dans le module : le guide dit de lancer la revue de sécuri
 session ouverte sur le modèle du tableau ; sans lui, « relecture indépendante »
 veut dire un autre contexte, pas un autre modèle, et rien ne change.
 
+Après une question du membre, qui ne comprenait pas « le modèle suit ce que le
+code protège », le titre de la section 3.3 et la puce de « En bref » disent
+« plus le code est exposé, plus le modèle est capable » (commit à part) ;
+l'ancienne formulation reste là où elle renvoie à la section 3.3.
+
+Relecture indépendante du 03/12/2026, à l'aveugle et en lecture seule, par un
+autre modèle que celui qui a écrit la branche (session ouverte sur Sonnet 5.5,
+effort Élevé, grille de dix points fixée avant) : aucune remarque à corriger
+avant fusion, cinq « à corriger de préférence », huit suggestions. Corrections
+validées par le membre, dans un commit à part :
+
+| Remarque | Correction |
+|---|---|
+| « Deux leviers pèsent plus que le choix du modèle » : contredit par les prix (un tiers du périmètre contre quatre fois le prix) | « compensent en grande partie », avec le calcul, dit comme une estimation (section 3.3) |
+| Sonnet et la fidélité au comportement réel, rangé sous « ce qui est établi » | passé sous « ce qui n'est qu'un raisonnement », avec le fait qui joue contre la règle : dans l'essai, le contrôle écrit par Fable manquait 9 cas |
+| Cas sans modèle : le garde-fou refuse la revue ; Sonnet a écrit le reste du code | la revue attend, et le membre décide, marqué « déduit » (sections 3.3 et 4.4) |
+| « Les réglages de Claude Code » n'était défini nulle part | défini dans `modeles/CLAUDE.md` (tableau des décisions ci-dessus) |
+| Deux effets annoncés trop fort dans la section 8 : la CI en avancée express, le mode boosté | les deux lignes de la section 8 disent ce que les skills garantissent, et ce qui reste à trancher |
+| Rédaction : citation inexacte du guide, « de ce document » ambigu dans le skill, réglages comparés par le second essai non nommés, repli recopié ici, règle rangée parmi les faits, ligne du tableau des rôles sans la raison de Sonnet sur le reste du code | corrigées ; dans le skill, seules des lignes ajoutées par cette branche changent |
+
+Non repris de la relecture : deux phrases jugées lourdes, dont le principe, qui
+reprend les mots du membre. Non vérifié par aucune des sessions : le fait sur le
+garde-fou de cybersécurité, relu par la seule session du plan ; aucun seuil ne
+dit quand Fable « n'a plus de quota ».
+
 Laissé à plus tard :
 
 - skills `relire-une-pr` et `travailler-en-mode-booste` : un renvoi vers la
   section 3.3 pour le modèle de la revue qu'ils lancent (section 8) ;
 - ligne 11 de la grille du skill `avancer-en-express` : la sixième copie de la
-  liste, sans la phrase (section 8) ;
+  liste, sans la phrase, et avec elle la CI en avancée express (section 8) ;
 - « secrets », dans la seule copie de `docs/securite.md` (section 8) ;
 - un agent qui fixe le modèle de la revue de sécurité : essai à faire ;
 - l'étape 10 du second essai, qui dira si la règle se garde ;
 - `/simplify`, relecture structurelle et `/security-review` : non lancés, c'est
-  une PR de documents ; relecture par un autre modèle que celui qui l'a écrite,
-  puis relecture humaine et PR, après accord du membre.
+  une PR de documents, qui ne touche ni hook, ni CI, ni réglage de Claude Code ;
+  relecture humaine et PR, après accord du membre.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
