@@ -89,6 +89,10 @@ class CollectError(Exception):
     """La collecte ne peut pas commencer : message à afficher tel quel."""
 
 
+class GitUnavailable(CollectError):
+    """Git est absent ou ne répond pas : inutile d'essayer une autre commande."""
+
+
 def git(repo: Path, *args: str) -> bytes:
     """Sortie d'une commande Git dans `repo`, en octets ; `CollectError` sinon."""
     try:
@@ -99,9 +103,9 @@ def git(repo: Path, *args: str) -> bytes:
             timeout=GIT_TIMEOUT,
         )
     except subprocess.TimeoutExpired as error:
-        raise CollectError("Git ne répond pas") from error
+        raise GitUnavailable("Git ne répond pas") from error
     except OSError as error:
-        raise CollectError("Git introuvable") from error
+        raise GitUnavailable("Git introuvable") from error
     if result.returncode != 0:
         message = result.stderr.decode("utf-8", "replace").strip().splitlines()
         raise CollectError(message[0] if message else f"git {args[0]} a échoué")
@@ -114,9 +118,9 @@ def main_ref(repo: Path) -> str:
     for ref in ("origin/main", "main"):
         try:
             git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-        except CollectError as error:
-            if str(error) in ("Git ne répond pas", "Git introuvable"):
-                raise
+        except GitUnavailable:
+            raise
+        except CollectError:
             continue
         return ref
     raise CollectError("ni origin/main ni main")
