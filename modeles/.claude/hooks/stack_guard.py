@@ -336,9 +336,8 @@ def archive_driver_name() -> str:
 
 
 def archive_driver_warning_text(name: str) -> str:
-    """L'avertissement du pilote, pour ce nom de pilote."""
-    if name == ARCHIVE_DRIVER_NAME:
-        return ARCHIVE_DRIVER_WARNING
+    """L'avertissement du pilote, pour ce nom de pilote (pour le nom du kit,
+    `ARCHIVE_DRIVER_WARNING` tel quel)."""
     return ARCHIVE_DRIVER_WARNING.replace(
         f"merge.{ARCHIVE_DRIVER_NAME}.", f"merge.{name}."
     )
