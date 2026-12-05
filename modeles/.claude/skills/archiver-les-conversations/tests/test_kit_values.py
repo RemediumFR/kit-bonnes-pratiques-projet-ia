@@ -2,13 +2,13 @@
 
 Sans fichier, les valeurs du kit ; un fichier invalide fait refuser chaque
 script sans rien écrire. Le lecteur juge le fichier comme celui des hooks
-(`.claude/hooks/hook_support.py`), dont il recopie les règles.
+(`.claude/hooks/hook_support.py`) : les règles sont dans `kit_rules.py`, dont
+chaque dossier a une copie, identique octet pour octet.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import inspect
 from pathlib import Path
 from types import ModuleType
 
@@ -24,6 +24,8 @@ from stack_check import Repository, StackCheckError
 
 EXAMPLE = Path(__file__).resolve().parents[3] / "kit.exemple.toml"
 HOOK_SUPPORT = Path(__file__).resolve().parents[3] / "hooks" / "hook_support.py"
+RULES = Path(__file__).resolve().parents[1] / "kit_rules.py"
+HOOK_RULES = HOOK_SUPPORT.parent / "kit_rules.py"
 
 VALID = """\
 [kit]
@@ -81,7 +83,9 @@ def kit_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def hook_support() -> ModuleType:
     """Le lecteur des hooks, chargé par son chemin : ce test vérifie que les
-    deux lecteurs jugent pareil. Sans les hooks dans ce dépôt, test sauté."""
+    deux lecteurs jugent pareil. Sans les hooks dans ce dépôt, test sauté.
+    Son import de `kit_rules` trouve la copie du skill, déjà importée : les
+    deux copies sont identiques (`test_rules_file_is_the_same_in_both_folders`)."""
     if not HOOK_SUPPORT.is_file():
         pytest.skip("pas de .claude/hooks/hook_support.py dans ce dépôt")
     spec = importlib.util.spec_from_file_location(
@@ -203,39 +207,14 @@ def test_both_readers_refuse_the_same_files(case: str) -> None:
         assert error in str(refused.value)
 
 
-def test_rules_are_copied_word_for_word_from_the_hooks() -> None:
-    """Les règles du fichier sont recopiées de hook_support.py, sans écart."""
-    hooks = hook_support()
-    for name in (
-        "_check_document",
-        "_check_kit",
-        "_is_import_date",
-        "_check_project",
-        "_check_thresholds",
-        "_check_ci",
-        "_check_controls",
-        "_check_information",
-        "_unknown_keys",
-        "_is_relative_folder",
-        "_is_text_list",
-        "_is_count",
-        "shown_text",
-    ):
-        assert inspect.getsource(getattr(kv, name)) == inspect.getsource(
-            getattr(hooks, name)
-        ), name
-    for name in (
-        "PREFIX_PATTERN",
-        "COMMIT_PATTERN",
-        "NULL_COMMIT",
-        "IMPORT_DATE_PATTERN",
-        "BOM",
-        "BOM_ERROR",
-        "SEMGREP_RULE_PATTERN",
-        "CONTROLS",
-        "KNOWN_SECTIONS",
-    ):
-        assert getattr(kv, name) == getattr(hooks, name), name
+def test_rules_file_is_the_same_in_both_folders() -> None:
+    """Les règles de kit.toml sont dans `kit_rules.py`, en deux copies (hooks et
+    skill) qui doivent rester identiques, octet pour octet : constantes, limite
+    de taille, décodage et vérifications compris. Modifier l'une, c'est
+    recopier l'autre. Sans les hooks dans ce dépôt, test sauté."""
+    if not HOOK_RULES.is_file():
+        pytest.skip("pas de .claude/hooks/kit_rules.py dans ce dépôt")
+    assert HOOK_RULES.read_bytes() == RULES.read_bytes()
 
 
 def test_unreadable_file_is_refused(tmp_path: Path) -> None:

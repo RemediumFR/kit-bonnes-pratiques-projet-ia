@@ -22,8 +22,8 @@ travaux depuis un dépôt d'accueil y chiffre les conversations qui visent ce
 dépôt, et les dépose hors de tout dépôt, dans
 ~/.claude/accueil-couts/<dossier>.csv (<dossier> : le nom que Claude Code donne
 au dossier de conversations de ce dépôt). Au comptage complet, ces lignes sont
-vérifiées puis ajoutées sous la mention « (accueil) » à la place de la branche.
-Sans ce fichier, rien ne change.
+vérifiées puis ajoutées sous la mention « (accueil) » à la place de la branche
+(accueil_costs.py). Sans ce fichier, rien ne change.
 
 Le coût est hypothétique : l'abonnement Claude Team est un forfait, il n'est pas
 facturé au jeton. Aucun contenu de conversation n'est recopié, seulement des
@@ -42,7 +42,6 @@ Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import os
 import re
@@ -57,23 +56,23 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
-from conversation_folders import (
-    claude_folder_name,
-    default_source_dirs,
-    worktree_roots,
-)
+import accueil_costs
+import conversation_folders
+import usage_files
+from conversation_folders import default_source_dirs
 from kit_values import kit_name, load_kit_values
-from merge_archives import check_archive_target, declared_driver
+from merge_archives import NOTHING_WRITTEN, check_archive_target, declared_driver
 from redaction import load_masked_words
 from stack_check import StackCheckError
 from usage_files import (
-    FROM_ACCUEIL,
+    COST_STEP,
+    MILLION,
     OUTSIDE_REPOSITORY,
     PRICE_COLUMNS,
     RATES_FILE,
-    TOKEN_COLUMNS,
+    SESSION_ID,
+    SPEEDS,
     TOKEN_TYPES,
-    USAGE_COLUMNS,
     CountError,
     merge_usage,
     parse_day,
@@ -93,7 +92,6 @@ RATE_COLUMNS = [
     "releve_le",
     "source",
 ]
-SPEEDS = {"standard", "fast"}
 
 # Dossiers de conversations hors du dépôt, que le membre fait compter en plus :
 # sa liste personnelle, sur son poste et hors du dépôt, comme la liste des mots à
@@ -108,43 +106,23 @@ PERSONAL_SOURCES_FILE_NAME = "projet-dossiers-de-conversations.txt"
 # dossier prend le préfixe du dépôt (`count_marker`), comme dans le hook.
 COUNT_MARKER = Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
 
-# Coûts déposés par le dépôt d'accueil, hors de tout dépôt (voir l'en-tête).
-ACCUEIL_COSTS_DIR = Path(".claude") / "accueil-couts"
-# Un nom de modèle : lettres, chiffres et ponctuation d'un identifiant, jamais
-# un texte ni un chemin.
-MODEL_NAME = re.compile(r"[A-Za-z0-9._:\[\]-]{1,100}")
-# Valeurs d'une ligne des coûts de l'accueil : seulement ce que la suite du
-# comptage sait lire (chiffres ASCII, date AAAA-MM-JJ exacte, nombres bornés).
-# `str.isdigit` accepte « ² », `date.fromisoformat` accepte « 20261201 » et
-# `Decimal` accepte « 1E+99999 » : le résumé ou la recopie casseraient ensuite.
-ACCUEIL_INTEGER = re.compile(r"[0-9]{1,15}")
-ACCUEIL_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-ACCUEIL_DECIMAL = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,12})?")
-# Fin des refus avant écriture (même phrase que merge_archives.py).
-NOTHING_WRITTEN = "Rien n'a été écrit."
+# Lus ici sous leur nom par l'outil de comptage du dépôt d'accueil (modèle
+# `accueil/` du kit, qui importe ce module) et par les tests : les coûts du
+# dépôt d'accueil (accueil_costs.py, voir l'en-tête), la mention qui remplace
+# leur branche, et de quoi nommer le projet d'un dossier.
+accueil_costs_file = accueil_costs.accueil_costs_file
+read_accueil_costs = accueil_costs.read_accueil_costs
+FROM_ACCUEIL = usage_files.FROM_ACCUEIL
+claude_folder_name = conversation_folders.claude_folder_name
+worktree_roots = conversation_folders.worktree_roots
+
 
 # Messages produits par Claude Code lui-même, sans appel au modèle (0 jeton).
 IGNORED_MODELS = {"<synthetic>"}
 
-MILLION = Decimal(1_000_000)
-# Coût enregistré au millionième de dollar : les prix sont donnés par million de
-# jetons, un arrondi au centime effacerait les petites conversations.
-COST_STEP = Decimal("0.000001")
-# Écart toléré entre le coût d'une ligne de l'accueil et le calcul jetons ×
-# prix de la même ligne : un pas d'enregistrement. build_rows, que l'accueil
-# reprend, arrondit au plus près, soit un demi-pas d'écart au plus ; un pas
-# entier admet aussi un autre mode d'arrondi, jamais un autre prix ni d'autres
-# jetons d'un ordre de grandeur visible (un millionième de dollar).
-ACCUEIL_COST_TOLERANCE = COST_STEP
-
 # Un prénom : des lettres, éventuellement séparées par une espace, une apostrophe
 # ou un tiret (« Jean-Luc », « D'Arcy »). Rien qui puisse former un chemin.
 MEMBER_NAME = re.compile(r"[^\W\d_]+(?:[ '’-][^\W\d_]+)*")
-
-# Identifiant de conversation accepté pour un dossier hors dépôt : même forme que
-# celle qu'accepte le hook (`.claude/hooks/hook_support.py`, SESSION_ID), qui ne
-# peut pas être importé d'ici. Les identifiants de Claude Code (UUID) y entrent.
-SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 @dataclass(frozen=True)
@@ -526,95 +504,6 @@ def count_marker() -> Path:
         / kit_name(COUNT_MARKER.parent.name)
         / COUNT_MARKER.name
     )
-
-
-def accueil_costs_file(start: Path) -> Path:
-    """Fichier des coûts de l'accueil pour le dépôt qui contient `start` : nommé
-    d'après le dossier de conversations du dépôt principal."""
-    roots = worktree_roots(start)
-    if not roots:
-        raise RuntimeError(f"{start} n'est pas dans un dépôt Git.")
-    return Path.home() / ACCUEIL_COSTS_DIR / f"{claude_folder_name(roots[0])}.csv"
-
-
-def _accueil_refusal(line: int, reason: str) -> CountError:
-    """Refus d'un fichier de l'accueil : le numéro de ligne et la raison, jamais
-    le contenu ni le chemin du fichier."""
-    return CountError(f"Coûts de l'accueil, ligne {line} : {reason}. {NOTHING_WRITTEN}")
-
-
-def _check_accueil_row(
-    row: dict[str, str], line: int, rates: list[Rate], rates_file: Path
-) -> None:
-    if not SESSION_ID.fullmatch(row["session"]):
-        raise _accueil_refusal(line, "identifiant de conversation douteux")
-    if not MODEL_NAME.fullmatch(row["modele"]) or row["vitesse"] not in SPEEDS:
-        raise _accueil_refusal(line, "modèle ou vitesse illisible")
-    decimals = (*PRICE_COLUMNS, "cout_usd")
-    if not ACCUEIL_DAY.fullmatch(row["jour"]) or not all(
-        ACCUEIL_DECIMAL.fullmatch(row[column]) for column in decimals
-    ):
-        raise _accueil_refusal(line, "jour ou nombre illisible")
-    try:
-        parse_day(row["jour"], "")
-    except CountError:
-        raise _accueil_refusal(line, "jour ou nombre illisible") from None
-    for column in ("palier_au_dela_de", "requetes", *TOKEN_COLUMNS):
-        if not ACCUEIL_INTEGER.fullmatch(row[column]):
-            raise _accueil_refusal(line, "nombre entier illisible")
-    if not any(
-        rate.model == row["modele"] and rate.speed == row["vitesse"] for rate in rates
-    ):
-        # L'accueil chiffre avec la table du kit : une table du dépôt plus
-        # ancienne n'a pas encore un modèle récent.
-        raise _accueil_refusal(
-            line,
-            "modèle absent de la table des tarifs du dépôt : mettre à jour "
-            f"{rates_file} d'après celle du kit",
-        )
-    expected = (
-        sum(
-            (
-                Decimal(row[f"jetons_{label}"]) * Decimal(row[f"prix_{label}"])
-                for label in TOKEN_TYPES.values()
-            ),
-            Decimal(0),
-        )
-        / MILLION
-    )
-    if abs(Decimal(row["cout_usd"]) - expected) > ACCUEIL_COST_TOLERANCE:
-        raise _accueil_refusal(line, "coût différent du calcul jetons × prix")
-
-
-def read_accueil_costs(
-    path: Path,
-    rates: list[Rate],
-    rates_file: Path = Path("docs") / "consommation-ia" / RATES_FILE,
-) -> list[dict[str, str]]:
-    """Lignes des coûts de l'accueil, vérifiées, sous la mention « (accueil) »
-    à la place de la branche. Fichier absent : aucune ligne. Fichier mal formé,
-    modèle absent de la table des tarifs (`rates`) ou coût qui ne suit pas ses
-    jetons et ses prix : `CountError`, avant toute écriture."""
-    try:
-        with path.open(encoding="utf-8", newline="") as handle:
-            reader = csv.reader(handle)
-            header = next(reader, None)
-            if header != USAGE_COLUMNS:
-                raise _accueil_refusal(1, "colonnes inattendues")
-            rows: list[dict[str, str]] = []
-            for line, values in enumerate(reader, start=2):
-                if len(values) != len(USAGE_COLUMNS):
-                    raise _accueil_refusal(line, "nombre de colonnes faux")
-                row = dict(zip(USAGE_COLUMNS, values, strict=True))
-                _check_accueil_row(row, line, rates, rates_file)
-                rows.append({**row, "branche": FROM_ACCUEIL})
-    except FileNotFoundError:
-        return []
-    except (OSError, UnicodeDecodeError, csv.Error) as error:
-        raise CountError(
-            f"Coûts de l'accueil illisibles ({type(error).__name__}). {NOTHING_WRITTEN}"
-        ) from None
-    return rows
 
 
 def personal_source_dirs(path: Path) -> tuple[list[Path], list[Path]]:

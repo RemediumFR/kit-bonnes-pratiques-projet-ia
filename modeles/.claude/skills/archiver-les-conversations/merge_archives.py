@@ -82,13 +82,20 @@ DRIVER_COMMAND = (
     ".claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
 )
 
+
+def setup_commands(name: str) -> tuple[str, str]:
+    """Les deux commandes du réglage du pilote `name` (`SETUP_COMMANDS` pour le
+    nom du kit)."""
+    return (
+        f'git config merge.{name}.name "{DRIVER_LABEL}"',
+        f'git config merge.{name}.driver "{DRIVER_COMMAND}"',
+    )
+
+
 # Réglage à faire une fois par poste, après accord du membre : il vaut pour le
 # dépôt et toutes ses copies de travail.
 DRIVER_LABEL = "archives : garder la version la plus complète"
-SETUP_COMMANDS = (
-    f'git config merge.{DRIVER_NAME}.name "{DRIVER_LABEL}"',
-    f'git config merge.{DRIVER_NAME}.driver "{DRIVER_COMMAND}"',
-)
+SETUP_COMMANDS = setup_commands(DRIVER_NAME)
 
 # Un fichier de chaque sorte écrite par le skill, relatif à la racine du dépôt :
 # le contrôle avant écriture demande à Git quel pilote de fusion `.gitattributes`
@@ -183,15 +190,6 @@ def merge_file(ours: Path, theirs: Path, path: str) -> None:
 def driver_name() -> str:
     """Nom du pilote, avec le préfixe du dépôt (kit.toml)."""
     return kit_name(DRIVER_NAME)
-
-
-def setup_commands(name: str) -> tuple[str, str]:
-    """Les deux commandes du réglage du pilote `name` (`SETUP_COMMANDS` pour le
-    nom du kit)."""
-    return (
-        f'git config merge.{name}.name "{DRIVER_LABEL}"',
-        f'git config merge.{name}.driver "{DRIVER_COMMAND}"',
-    )
 
 
 def archive_driver_problem(repo: Repository) -> str | None:

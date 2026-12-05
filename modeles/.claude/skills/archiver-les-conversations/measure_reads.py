@@ -737,10 +737,6 @@ def expected_skills(
     )
 
 
-# Valeurs du kit (dossier « backend ») ; le rapport passe par `expected_skills`
-# avec les dossiers de kit.toml.
-EXPECTED_SKILLS = expected_skills()
-
 # Documents que `preparer-une-modification` faisait lire à chaque fois.
 PLAN_DOCUMENTS = (
     "docs/listes-de-controle.md",
