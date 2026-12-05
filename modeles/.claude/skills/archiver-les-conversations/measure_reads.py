@@ -753,17 +753,8 @@ PLAN_DOCUMENTS = (
 
 def skill_opened(conversation: Conversation, skill: str) -> bool:
     """Le skill a été ouvert : par l'outil Skill, ou en lisant son SKILL.md
-    sans le modifier ensuite."""
-    skill_file = f".claude/skills/{skill}/SKILL.md"
-    return any(
-        (event.kind == "skill" and event.target == skill)
-        or (
-            event.kind in READ_KINDS
-            and event.target == skill_file
-            and not event.for_edit
-        )
-        for event in conversation.events
-    )
+    sans le modifier ensuite (définition écrite une fois, dans `opening_answer`)."""
+    return opening_answer(conversation, skill) is not None
 
 
 def report_skills(

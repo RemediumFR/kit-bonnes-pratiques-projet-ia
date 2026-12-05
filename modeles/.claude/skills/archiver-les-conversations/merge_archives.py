@@ -273,12 +273,6 @@ def declared_driver(directory: Path) -> str | None:
     return value if DRIVER_PATTERN.fullmatch(value) else "(illisible)"
 
 
-def declares_driver(directory: Path) -> bool:
-    """Vrai si le dépôt qui contient `directory` déclare un pilote de fusion
-    pour les fichiers de ce dossier (`declared_driver`)."""
-    return declared_driver(directory) is not None
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) != 4:

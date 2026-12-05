@@ -362,11 +362,11 @@ def test_option_is_refused_for_any_declared_merge_attribute(
         Path(".gitattributes"),
         "docs/consommation-ia/*.csv merge=autre-archives\n",
     )
-    assert ma.declares_driver(repo / TOKENS)
+    assert ma.declared_driver(repo / TOKENS) is not None
     assert ma.declared_driver(repo / TOKENS) == "autre-archives"
     git(repo, "rm", "--quiet", ".gitattributes")
     git(repo, "commit", "--quiet", "-m", "retire")
-    assert not ma.declares_driver(repo / TOKENS)
+    assert ma.declared_driver(repo / TOKENS) is None
 
 
 def test_option_outside_git_writes(tmp_path: Path, isolated_git: None) -> None:
@@ -374,7 +374,7 @@ def test_option_outside_git_writes(tmp_path: Path, isolated_git: None) -> None:
     sources = tmp_path / "conversations"
     write_conversation(sources)
     write_rates(docs)
-    assert not ma.declares_driver(docs)
+    assert ma.declared_driver(docs) is None
     code = ct.main(
         [
             "--member",
