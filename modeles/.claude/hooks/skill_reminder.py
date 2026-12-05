@@ -80,10 +80,10 @@ EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 SKILL_TOOL = "Skill"
 READ_TOOL = "Read"
 
-# Dossiers de code Python où s'appliquent les règles (valeur du kit). Un dépôt
-# donne les siens dans `projet.dossiers_code` de `.claude/kit.toml`, lu à chaque
-# appel (`code_folders`) ; un dossier peut être un chemin (« services/api »).
-CODE_FOLDERS = frozenset({"backend"})
+# Dossiers de code Python où s'appliquent les règles : `backend` (valeur du
+# kit, `KIT_CODE_FOLDERS`). Un dépôt donne les siens dans `projet.dossiers_code`
+# de `.claude/kit.toml`, lu à chaque appel (`code_folders`) ; un dossier peut
+# être un chemin (« services/api »).
 
 # Nom d'un skill du dépôt, tel que l'écrit l'outil Skill ou le dossier du skill.
 SKILL_NAME = re.compile(r"[a-z0-9-]{1,64}")
@@ -112,13 +112,9 @@ class State:
 
 def code_folders() -> tuple[tuple[str, ...], ...]:
     """Dossiers du code, découpés en parties et en minuscules : ceux de
-    kit.toml s'il est valide, sinon `CODE_FOLDERS`."""
-    settings = load_kit_settings()
-    names = (
-        settings.code_folders
-        if settings.found and not settings.errors
-        else CODE_FOLDERS
-    )
+    kit.toml s'il est valide, sinon ceux du kit (`load_kit_settings` les rend
+    pour un fichier absent ou invalide)."""
+    names = load_kit_settings().code_folders
     return tuple(
         tuple(part.lower() for part in PurePosixPath(name.replace("\\", "/")).parts)
         for name in sorted(names)

@@ -67,8 +67,8 @@ repos:
       # lecture), et chaque PR des nouveautés aussi citée dans « Où en est le
       # projet », où elle reste une fois sa nouveauté lue et retirée.
       # Script : .claude/hooks/welcome.py, bibliothèque standard seulement.
-      # Module « garde-fous de Claude Code » : sans lui, garder welcome.py et
-      # hook_support.py pour ce contrôle, ou retirer ce bloc.
+      # Module « garde-fous de Claude Code » : sans lui, garder welcome.py,
+      # hook_support.py et kit_rules.py pour ce contrôle, ou retirer ce bloc.
       # Décision : docs/outils.md, « Nouveautés de bienvenue.md au démarrage ».
       - id: bienvenue-dans-sa-limite
         name: docs/bienvenue.md dans sa limite

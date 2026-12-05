@@ -72,7 +72,6 @@ from hook_support import (
     write_state,
 )
 
-DEFAULT_THRESHOLD = 200_000
 # Noms du kit ; le préfixe du dépôt (`.claude/kit.toml`) s'y applique à l'usage
 # (hook_support.kit_name).
 THRESHOLD_VARIABLE = "PROJET_CONTEXT_THRESHOLD"
@@ -109,9 +108,6 @@ CONTEXT_ADVICE = (
 # emplacement dans le skill, qui ne peut pas être importé d'ici ; un test de
 # chaque côté fixe ce chemin).
 COUNT_MARKER = Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
-# Le comptage se fait à chaque PR, et au moins une fois par semaine (valeur du
-# kit ; `seuils.comptage_jours` de kit.toml la change).
-COUNT_MAX_AGE = timedelta(days=7)
 # Le repère tient en une cinquantaine d'octets : au-delà de cette taille, ce
 # n'est pas lui, et il n'est pas lu plus loin (revue de sécurité).
 MAX_MARKER_BYTES = 512
@@ -132,13 +128,10 @@ class State:
 def read_threshold(environ: Mapping[str, str]) -> int:
     """Seuil en jetons ; 0 coupe l'avertissement. La variable personnelle
     l'emporte ; absente ou illisible : `seuils.contexte_jetons` de kit.toml,
-    sinon le défaut du kit."""
+    sinon le défaut du kit (`KIT_CONTEXT_TOKENS`, que `load_kit_settings` rend
+    aussi pour un fichier absent ou invalide)."""
     settings = load_kit_settings()
-    default = (
-        settings.context_tokens
-        if settings.found and not settings.errors
-        else DEFAULT_THRESHOLD
-    )
+    default = settings.context_tokens
     raw = environ.get(kit_name(THRESHOLD_VARIABLE, settings), "").strip()
     if not raw:
         return default
@@ -301,11 +294,9 @@ def check_count(state: State, marker: Path | None, now: datetime) -> str | None:
 
 def count_max_age() -> timedelta:
     """Âge au-delà duquel le comptage est rappelé : `seuils.comptage_jours` de
-    kit.toml, sinon `COUNT_MAX_AGE`."""
-    settings = load_kit_settings()
-    if settings.count_days == COUNT_MAX_AGE.days:
-        return COUNT_MAX_AGE
-    return timedelta(days=settings.count_days)
+    kit.toml, sinon la valeur du kit (`KIT_COUNT_DAYS`, 7 jours : le comptage
+    se fait à chaque PR, et au moins une fois par semaine)."""
+    return timedelta(days=load_kit_settings().count_days)
 
 
 def due_count_reminder(marker: Path, now: datetime) -> str | None:
