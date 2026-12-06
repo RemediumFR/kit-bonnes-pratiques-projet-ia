@@ -6,7 +6,7 @@ puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que l
 projet d'origine a appris après le 17/11/2026, a sa propre section (11) ; la mise
 à jour 5, qui absorbe son lot 4C jamais écrit, aussi (12).
 
-Dernière mise à jour : 03/12/2026.
+Dernière mise à jour : 06/12/2026.
 
 ## 1. Source
 
@@ -478,7 +478,7 @@ ou retirer après les premiers usages.
 | Point | État au 03/12/2026 |
 |---|---|
 | Modèle, effort et périmètre d'une revue de sécurité selon ce que le code protège (`modeles/docs/choix-des-modeles.md`, section 3.3 ; module « choix du modèle et de l'effort ») ; façon de la lancer (section 3.1) ; trois phrases de consigne (section 4.4) | jamais appliqué : règle déduite, aucune mesure ne compare les modèles sur la recherche de failles, et le modèle qui l'a proposée se juge lui-même (le document le dit). La limite du périmètre par la consigne n'a pas été essayée avec `/security-review`. À juger par l'étape 10 du second essai (section 8 du document) |
-| Les hooks, la CI et les réglages de Claude Code sont une zone sensible, sans condition de module (décision du membre : c'est une règle de sécurité, pas de choix du modèle) : une phrase à côté de cinq des six copies de la liste (`modeles/CLAUDE.md`, `modeles/docs/securite.md`, modèle de PR, skill `preparer-la-pr`, `BONNES-PRATIQUES.md`) | jamais éprouvé dans un projet. Effet : une PR qui touche un hook, la CI ou un réglage de Claude Code passe par `/security-review`. Les réglages sont `.claude/settings.json` et ses variantes locales, sans `CLAUDE.md` ni les skills (`modeles/CLAUDE.md` le dit, les autres copies y renvoient). Sixième copie laissée telle quelle : la ligne 11 de la grille du skill `avancer-en-express` est une ligne de tableau d'un skill, qu'une phrase ne complète pas sans la modifier (un `DEPOT.md` peut la citer). Conséquence en avancée express : les hooks et `.claude/settings.json` reviennent déjà à l'humain (ligne 16 de la grille), mais la ligne 11 ne cite pas la CI ; un choix dans un fichier de CI que le plan ne fixe pas reste « Seul » (ligne 6) tant que le lecteur ne suit pas le renvoi de la ligne 11 vers `CLAUDE.md`. À trancher avec cette sixième copie |
+| Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est une zone sensible, réglages de Claude Code compris, sans condition de module (décision du membre : c'est une règle de sécurité, pas de choix du modèle) : une phrase à côté de cinq des six copies de la liste (`modeles/CLAUDE.md`, `modeles/docs/securite.md`, modèle de PR, skill `preparer-la-pr`, `BONNES-PRATIQUES.md`) | jamais éprouvé dans un projet. Effet : une PR qui touche un tel code (un hook, un script d'un skill, un outil de l'accueil, la CI) ou un réglage de Claude Code passe par `/security-review` ; la liste n'est écrite que dans le tableau de la section 3.3 de `modeles/docs/choix-des-modeles.md`. Les réglages sont `.claude/settings.json` et ses variantes locales, sans `CLAUDE.md` ni les skills (`modeles/CLAUDE.md` le dit, les autres copies y renvoient). Sixième copie laissée telle quelle : la ligne 11 de la grille du skill `avancer-en-express` est une ligne de tableau d'un skill, qu'une phrase ne complète pas sans la modifier (un `DEPOT.md` peut la citer). Conséquence en avancée express : les hooks et `.claude/settings.json` reviennent déjà à l'humain (ligne 16 de la grille), mais la ligne 11 ne cite pas la CI ; un choix dans un fichier de CI que le plan ne fixe pas reste « Seul » (ligne 6) tant que le lecteur ne suit pas le renvoi de la ligne 11 vers `CLAUDE.md`. À trancher avec cette sixième copie |
 | « secrets », présent dans la seule copie de `modeles/docs/securite.md` | écart antérieur entre les copies de la liste, relevé le 03/12/2026 et laissé tel quel par décision du membre ; à trancher : l'ajouter aux autres copies, ou le retirer |
 | Skills `relire-une-pr` (qui relance la revue « en cas de doute », donc sur le modèle du relecteur) et `travailler-en-mode-booste` (la session qui écrit le code lance elle-même `/security-review`) : aucun ne dit sur quel modèle tourne la revue | laissé à plus tard par décision du membre : non touchés. Le mode boosté lance la revue « dans l'ordre de `preparer-la-pr` », qui porte maintenant le renvoi vers la section 3.3 ; il ne dit rien du modèle lui-même, et c'est la session qui a écrit le code qui lance la revue. Non vérifié en pratique |
 | Agent qui fixerait le modèle de la revue de sécurité, comme `lecteur` fixe Haiku | pas dans le kit : essai à faire (`modeles/docs/questions-ouvertes.md`, ligne du module) ; on ne sait pas si un agent peut fixer un modèle plus cher que celui de sa session |
@@ -2069,6 +2069,15 @@ Non repris de la relecture : deux phrases jugées lourdes, dont le principe, qui
 reprend les mots du membre. Non vérifié par aucune des sessions : le fait sur le
 garde-fou de cybersécurité, relu par la seule session du plan ; aucun seuil ne
 dit quand Fable « n'a plus de quota ».
+
+Après la relecture structurelle de la pile (06/12/2026), décision du membre :
+la ligne du tableau qui nommait « hooks, CI, réglages de Claude Code »
+s'écrit par son critère, tout code lancé sur un poste ou en CI sur une entrée
+venue d'un dépôt, pour que les scripts des skills et les outils de l'accueil y
+entrent. La liste reste dans ce seul tableau ; `modeles/CLAUDE.md`,
+`docs/securite.md`, le modèle de PR, le skill `preparer-la-pr`,
+`BONNES-PRATIQUES.md` et `README.md` disent le critère. Effet : ces scripts et
+outils passent aussi par `/security-review`.
 
 Laissé à plus tard :
 

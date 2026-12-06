@@ -11,8 +11,9 @@ liste qui impose `/security-review` dans `CLAUDE.md`), et **tout de suite** en c
 d'incident (secret exposé, accès suspect, fuite de données). À mettre à jour à chaque
 mesure décidée ou mise en place, risque identifié, incident ouvert ou clos.
 
-Les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible
-(`CLAUDE.md`, « Sécurité et données personnelles » ; à l'essai).
+Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est aussi
+une zone sensible, réglages de Claude Code compris (`CLAUDE.md`, « Sécurité et
+données personnelles » ; à l'essai).
 
 Frontière avec `docs/conformite.md` : quand la loi impose une mesure de sécurité,
 l'obligation est décrite là-bas et sa mise en œuvre technique ici, chacune renvoyant

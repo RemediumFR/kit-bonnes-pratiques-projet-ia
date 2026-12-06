@@ -60,8 +60,9 @@ sont en général petites et ne remettent pas la structure en cause.
 3. `/security-review` si la PR touche une zone sensible : connexion, droits,
    saisies, requêtes en base, fichiers, services extérieurs, montants, données
    personnelles. En dernier, sur le code qui sera relu par l'humain.
-   Les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible
-   (`CLAUDE.md`, « Sécurité et données personnelles »).
+   Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est
+   aussi une zone sensible, réglages de Claude Code compris (`CLAUDE.md`,
+   « Sécurité et données personnelles »).
    Avec le module « choix du modèle et de l'effort » (si
    `docs/choix-des-modeles.md` est dans le dépôt) : la revue se lance sur le
    modèle, à l'effort et sur le périmètre que fixe sa section 3.3, pas d'office

@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 03/12/2026.
+Dernière mise à jour : 06/12/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -43,9 +43,9 @@ un `DEPOT.md` à côté de chaque skill, copié sans retouche, et les paramètre
 dépôt dans `.claude/kit.toml`, lus par les hooks, les scripts et la CI
 (`INVENTAIRE.md`, section 8). Le 03/12/2026, une règle née d'un échange entre un
 membre et Claude Code, sans essai : le modèle d'une revue de sécurité suit ce
-que le code protège (module « choix du modèle et de l'effort »), et les hooks,
-la CI et les réglages de Claude Code deviennent une zone sensible
-(`INVENTAIRE.md`, section 8).
+que le code protège (module « choix du modèle et de l'effort »), et le code
+lancé sur un poste ou en CI sur une entrée venue d'un dépôt devient une zone
+sensible, réglages de Claude Code compris (`INVENTAIRE.md`, section 8).
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude

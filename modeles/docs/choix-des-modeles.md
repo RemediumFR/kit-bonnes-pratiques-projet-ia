@@ -194,15 +194,16 @@ conversation sur Fable 5.2, pas d'un essai.
 | Ce que le code protège | Revue de sécurité |
 |---|---|
 | Code exposé à l'extérieur : connexion, droits, données personnelles, montants | Fable 5.2, Élevé |
-| Outils qui s'exécutent sur un poste ou en CI avec une entrée venue du dépôt : hooks, CI, réglages de Claude Code | Fable 5.2, Élevé, sur ces seuls fichiers |
+| Tout code lancé sur un poste ou en CI sur une entrée venue d'un dépôt : hooks, scripts des skills, outils de l'accueil, CI, réglages de Claude Code | Fable 5.2, Élevé, sur ces seuls fichiers |
 | Le reste du code | Sonnet 5.5, Élevé |
 | Documents, tests | aucune |
 
 La première ligne vaut pour toutes les zones sensibles de la liste de `CLAUDE.md`
 (« Sécurité et données personnelles », la liste qui impose `/security-review`) :
 le tableau n'en cite que quatre, sans recopier la liste. La deuxième vaut pour
-les hooks, la CI et les réglages de Claude Code, que la même rubrique range
-aussi en zone sensible. Le reste du code n'impose pas de revue : sa ligne vaut
+le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt, réglages
+de Claude Code compris, que la même rubrique range aussi en zone sensible ;
+elle seule en donne la liste. Le reste du code n'impose pas de revue : sa ligne vaut
 quand une revue le couvre quand même (revue de tout le code, `docs/securite.md`).
 
 Le modèle qui a écrit le code est exclu de sa revue (section 3). Quand Fable a

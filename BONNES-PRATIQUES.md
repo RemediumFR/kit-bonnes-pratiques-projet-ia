@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 03/12/2026.
+Dernière mise à jour : 06/12/2026.
 
 ## À savoir avant de lire
 
@@ -530,7 +530,8 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   4. `/security-review` **en dernier**, si la PR touche une zone sensible (connexion,
      droits, saisies, requêtes en base, fichiers, services extérieurs, montants,
      données personnelles). À l'essai, ajout du kit :
-     les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible ;
+     le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est
+     aussi une zone sensible, réglages de Claude Code compris ;
   5. corrections de sécurité, chacune prouvée par un test qui échoue avant elle.
      Jamais de `/simplify` après : il pourrait retirer une protection.
 - **Dire où l'on en est avant de lancer une revue** : la dernière étape faite ou
