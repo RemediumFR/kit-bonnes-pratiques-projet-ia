@@ -113,8 +113,9 @@ dans `testpaths` : comparer alors le nombre de tests collectés
 (`pytest --co -q`) au total des deux commandes.
 
 Fichiers du tronc commun, quels que soient les modules gardés :
-`.claude/hooks/kit_status.py` et `.claude/hooks/hook_support.py`. La CI
-(`ci-socle.yml`) les lance pour contrôler `.claude/kit.toml` et y lire ses règles
+`.claude/hooks/kit_status.py`, `.claude/hooks/hook_support.py` et
+`.claude/hooks/kit_rules.py`. La CI (`ci-socle.yml`) les lance pour contrôler
+`.claude/kit.toml` et y lire ses règles
 Semgrep, même sans le module « garde-fous de Claude Code ».
 
 ## Contribuer

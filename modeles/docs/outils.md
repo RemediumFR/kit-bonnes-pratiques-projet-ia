@@ -356,7 +356,8 @@ Module « garde-fous de Claude Code » ; ses règles visent le module backend.
   - autre fichier Python de `backend/` : `preparer-une-modification`.
 
   Dossiers surveillés : `projet.dossiers_code` de `.claude/kit.toml`, `backend`
-  sans lui (`CODE_FOLDERS` dans le script), les mêmes que ceux qu'attend
+  sans lui (valeur du kit, `KIT_CODE_FOLDERS` de `kit_rules.py`), les mêmes
+  que ceux qu'attend
   `measure_reads.py` (« Paramètres du dépôt (kit.toml) »). Un rappel par skill et par conversation, aucun si le
   skill a déjà été ouvert (outil `Skill` ou lecture de son `SKILL.md`, notées par
   le hook). Un sous-agent a ses propres rappels (champ `agent_id`). Les règles
@@ -609,8 +610,8 @@ Module « garde-fous de Claude Code ».
 
 Lecture au démarrage : modules « garde-fous de Claude Code » et « PR empilées »
 (le résumé est ajouté par `stack_guard.py`). Le contrôle au commit sert sans eux :
-garder alors `.claude/hooks/welcome.py` et `hook_support.py`, seuls fichiers dont
-il a besoin (bibliothèque standard), ou retirer son bloc de
+garder alors `.claude/hooks/welcome.py`, `hook_support.py` et `kit_rules.py`,
+seuls fichiers dont il a besoin (bibliothèque standard), ou retirer son bloc de
 `.pre-commit-config.yaml`.
 
 - **Contexte** : dans le projet d'origine, `docs/bienvenue.md` décrivait l'état du
@@ -1453,7 +1454,8 @@ n'exige aucun hook.
   fusion, d'une commande illisible) et l'affichage du démarrage lui-même. Un garde
   de sécurité ne se coupe pas par un fichier du dépôt.
 - **Lecture** : `hook_support.py` lit le fichier avec `tomllib`, depuis
-  l'emplacement du hook ; `tomllib` ne se charge que si le fichier existe. Une
+  l'emplacement du hook, selon les règles de `kit_rules.py` ; `tomllib` ne se
+  charge que si le fichier existe. Une
   clé ou une rubrique inconnue est une erreur, hors des quatre rubriques
   d'information : une faute de frappe ne coupe ni ne règle rien en silence.
   **Une erreur invalide tout le fichier** : un contrôle coupé sans ligne de risque
@@ -1475,14 +1477,18 @@ n'exige aucun hook.
   `seuils.contexte_jetons`, `seuils.comptage_jours`, `ci.regles_semgrep`).
 - **CI** : `ci-socle.yml` lance `--check`, puis lit ses règles Semgrep par
   `--valeur ci.regles_semgrep`. Le job Semgrep exige donc
-  `.claude/hooks/kit_status.py` et `hook_support.py`, deux fichiers du tronc
-  commun (`README.md`, « Lancer les tests des outils de Claude Code ») : un dépôt
+  `.claude/hooks/kit_status.py`, `hook_support.py` et `kit_rules.py`, trois
+  fichiers du tronc commun (`README.md`, « Lancer les tests des outils de Claude
+  Code ») : un dépôt
   qui retire le module « garde-fous de Claude Code » les garde.
   `ci-backend.yml` et `ci-frontend.yml` ne lisent pas `kit.toml`.
-- **Scripts du skill d'archivage** : un lecteur jumeau, `kit_values.py`, dans le
-  dossier du skill, qui ne lit que `schema`, `prefixe` et `dossiers_code`, avec
-  les mêmes règles (un test compare les deux lecteurs). Les scripts n'importent
-  pas `hook_support.py` : un skill ne dépend pas du dossier des hooks.
+- **Scripts du skill d'archivage** : un second lecteur, `kit_values.py`, dans le
+  dossier du skill, qui ne lit que `schema`, `prefixe` et `dossiers_code`. Les
+  règles sont les mêmes : `kit_rules.py` existe en deux copies identiques, dans
+  `.claude/hooks/` et dans le dossier du skill, et un test vérifie qu'elles le
+  restent, octet pour octet (modifier l'une, c'est recopier l'autre). Les
+  scripts n'importent pas `hook_support.py` : un skill ne dépend pas du dossier
+  des hooks.
 - **Tests** : la variable `KIT_TOML` désigne un autre fichier. Les `conftest.py`
   des hooks et du skill d'archivage la règlent sur un chemin absent : les tests
   éprouvent toujours les valeurs du kit, même dans un dépôt qui a son `kit.toml`.
