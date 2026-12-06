@@ -50,21 +50,36 @@ def launch(repere: str, conversation: str, depot: str) -> str:
 
 
 def kit_sources() -> dict[str, bytes]:
-    """Modules du comptage et tarifs du vrai kit, par chemin dans le kit."""
-    names = [f"{compter.KIT_SKILL}/{name}" for name in compter.KIT_MODULES]
-    names.append(compter.KIT_RATES)
+    """Modules du comptage (fichiers `.py` du skill, sans ses tests) et tarifs
+    du vrai kit, par chemin dans le kit."""
     root = TOOLS.parents[1]
     if (root / compter.KIT_SKILL).is_dir():
-        return {name: (root / name).read_bytes() for name in names}
-    try:
-        managed = compter.lister_skills.managed_folders(
-            compter.lister_skills.DEFAULT_SETTINGS
-        )
-        kit = compter.kit_folder(managed)
-        ref = compter.main_ref(kit)
-        return {name: compter.git(kit, "show", f"{ref}:{name}") for name in names}
-    except (OSError, ValueError, compter.CollectError):
-        pytest.skip("kit absent de ce poste")
+        modules = {
+            path.name: path.read_bytes()
+            for path in sorted((root / compter.KIT_SKILL).glob("*.py"))
+        }
+        rates = (root / compter.KIT_RATES).read_bytes()
+    else:
+        try:
+            managed = compter.lister_skills.managed_folders(
+                compter.lister_skills.DEFAULT_SETTINGS
+            )
+            kit = compter.kit_folder(managed)
+            ref = compter.lister_skills.main_ref(kit)
+            modules = compter.kit_modules(kit, ref)
+            rates = compter.lister_skills.git(kit, "show", f"{ref}:{compter.KIT_RATES}")
+        except (
+            OSError,
+            ValueError,
+            compter.CollectError,
+            compter.lister_skills.SkillsError,
+        ):
+            pytest.skip("kit absent de ce poste")
+        if "accueil_costs.py" not in modules:
+            pytest.skip("kit lu sur origin/main sans les coûts de l'accueil")
+    sources = {f"{compter.KIT_SKILL}/{name}": data for name, data in modules.items()}
+    sources[compter.KIT_RATES] = rates
+    return sources
 
 
 def git(repo: Path, *args: str) -> str:
@@ -306,17 +321,37 @@ def test_kit_found_by_its_skills_folder_and_read_on_main(poste: Poste) -> None:
     assert f"(main au {sha})" in poste.collect()[0]
 
 
-def test_kit_values_is_extracted_with_the_counting_modules(
+def test_every_module_of_the_skill_is_extracted_without_a_list(
     poste: Poste, tmp_path: Path
 ) -> None:
-    """`count_tokens.py` importe `kit_values.py` : sans lui, l'outil s'arrête."""
-    assert "kit_values.py" in compter.KIT_MODULES
+    """Tous les modules du skill sont extraits, même un module ajouté au kit ;
+    ni ses tests ni un sous-dossier ne le sont."""
+    skill = poste.kit / compter.KIT_SKILL
+    (skill / "module_neuf.py").write_text("VALEUR = 1\n", encoding="utf-8")
+    (skill / "tests").mkdir(exist_ok=True)
+    (skill / "tests" / "test_neuf.py").write_text("x = 1\n", encoding="utf-8")
+    git(poste.kit, "add", "-A")
+    git(poste.kit, "commit", "-q", "-m", "ajoute un module")
     tools, _, _ = compter.load_kit(poste.kit, tmp_path / "extrait")
     assert callable(tools.accueil_costs_file)
-    git(poste.kit, "rm", "-q", f"{compter.KIT_SKILL}/kit_values.py")
-    git(poste.kit, "commit", "-q", "-m", "retire kit_values")
-    with pytest.raises(compter.CollectError, match=r"^kit illisible \("):
-        compter.load_kit(poste.kit, tmp_path / "sans-kit-values")
+    extracted = tmp_path / "extrait" / compter.EXTRACT_DIR
+    assert (extracted / "module_neuf.py").is_file()
+    assert not (extracted / "tests").exists()
+    assert not (extracted / "test_neuf.py").exists()
+
+
+def test_kit_missing_an_imported_module_is_refused(
+    poste: Poste, tmp_path: Path
+) -> None:
+    """`kit_values.py` importe `kit_rules.py` : sans lui, l'outil s'arrête sur
+    une ligne d'erreur, avant toute écriture."""
+    git(poste.kit, "rm", "-q", f"{compter.KIT_SKILL}/kit_rules.py")
+    git(poste.kit, "commit", "-q", "-m", "retire kit_rules")
+    with pytest.raises(
+        compter.CollectError,
+        match=r"^modules du kit inutilisables \(No module named 'kit_rules'\)",
+    ):
+        compter.load_kit(poste.kit, tmp_path / "sans-kit-rules")
 
 
 def test_missing_kit_is_reported_without_writing(
@@ -414,6 +449,33 @@ def test_two_collects_write_the_same_deposit(poste: Poste) -> None:
     first = poste.costs_file(depot).read_bytes()
     poste.collect()
     assert poste.costs_file(depot).read_bytes() == first
+
+
+def test_failed_accueil_count_leaves_the_deposits_as_they_were(poste: Poste) -> None:
+    """Le comptage de l'accueil échoue (modèle absent de la table des tarifs) :
+    rien n'est déposé, et le fichier de passage d'une collecte précédente
+    reste tel quel, au lieu d'être remplacé par un fichier vide."""
+    depot = poste.add_depot("depot-essai")
+    accueil_conversations(poste)
+    poste.launches(launch("L001", SEULE, "depot-essai"))
+    poste.collect()
+    target = poste.costs_file(depot)
+    before = target.read_bytes()
+    unknown = poste.conversations_of(poste.accueil) / "a4444444-inconnu.jsonl"
+    conversation(unknown, "Préparer une demande.")
+    unknown.write_text(
+        unknown.read_text(encoding="utf-8").replace(
+            "claude-opus-5-5", "modele-sans-tarif"
+        ),
+        encoding="utf-8",
+    )
+
+    lines = poste.collect()
+
+    assert any(line.startswith("- accueil : comptage impossible (") for line in lines)
+    assert "Coûts de l'accueil non déposés : comptage de l'accueil impossible." in lines
+    assert not any("déposée(s)" in line for line in lines)
+    assert target.read_bytes() == before
 
 
 @pytest.mark.parametrize(

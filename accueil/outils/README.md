@@ -83,10 +83,11 @@ le touche.
   conversation n'est recopié.
 - Le calcul et les tarifs sont ceux du kit, sans copie : le kit est le dépôt
   géré qui a un dossier `modeles/.claude/skills`. Les modules du skill
-  `archiver-les-conversations` et `tarifs.csv` y sont lus par Git sur
-  `origin/main` (ou `main`), puis importés. Si le kit renomme une de leurs
-  fonctions ou ajoute un module, l'outil s'arrête avec une erreur : l'adapter
-  alors (liste `KIT_MODULES`).
+  `archiver-les-conversations` (tous ses fichiers `.py`, sans ses tests) et
+  `tarifs.csv` y sont lus par Git sur `origin/main` (ou `main`), puis
+  importés : un module ajouté au kit est pris sans rien changer ici. Si le kit
+  renomme une de leurs fonctions, ou s'il est trop ancien pour les coûts de
+  l'accueil, l'outil s'arrête avec une erreur : l'adapter alors.
 - Erreurs : `settings.json` illisible, kit introuvable ou illisible : une ligne
   « Comptage impossible : … Rien n'a été écrit. », code 1. Dossier absent : une
   ligne, les autres dépôts sont comptés. Registre des lancements absent, vide ou

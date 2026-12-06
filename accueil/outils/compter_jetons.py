@@ -15,8 +15,9 @@ nombres, des identifiants de conversation et des noms de branche.
 
 Le calcul est celui du kit, sans copie : le kit se reconnaît, parmi les dépôts
 gérés, à son dossier `modeles/.claude/skills`. Les modules du skill
-`archiver-les-conversations` et la table des tarifs y sont lus par Git sur
-`origin/main` (ou `main`), extraits dans un dossier temporaire, puis importés.
+`archiver-les-conversations` (tous ses fichiers `.py`, sans ses tests) et la
+table des tarifs y sont lus par Git sur `origin/main` (ou `main`), extraits
+dans un dossier temporaire, puis importés.
 Seule l'écriture diffère : on appelle les fonctions de lecture et de calcul de
 `count_tokens.py`, pas sa commande.
 
@@ -41,10 +42,11 @@ from __future__ import annotations
 import argparse
 import csv
 import importlib
+import io
 import json
 import re
-import subprocess
 import sys
+import tarfile
 import tempfile
 from collections import defaultdict
 from decimal import Decimal
@@ -58,18 +60,6 @@ import lister_skills
 
 ACCUEIL = TOOLS.parent
 KIT_SKILL = "modeles/.claude/skills/archiver-les-conversations"
-# Modules du comptage, avec tout ce qu'ils importent : un module ajouté dans le
-# kit et absent de cette liste arrête l'outil (« No module named … »).
-KIT_MODULES = [
-    "count_tokens.py",
-    "usage_files.py",
-    "usage_report.py",
-    "conversation_folders.py",
-    "merge_archives.py",
-    "redaction.py",
-    "stack_check.py",
-    "kit_values.py",
-]
 KIT_RATES = "modeles/docs/consommation-ia/tarifs.csv"
 # Extraits sous ce chemin, dans le dossier temporaire : `kit_values.py` y
 # cherche `.claude/kit.toml` deux dossiers plus haut, donc dans ce dossier
@@ -82,48 +72,10 @@ LAUNCHES_FILE = "lancements.csv"
 LAUNCH_COLUMNS = ("conversation_accueil", "depot")
 MARK = re.compile(r"ACCUEIL-LANCEMENT (L\d{3,})\b")
 TOKEN_LABELS = ("entree", "ecriture_cache_5min", "ecriture_cache_1h", "lecture_cache")
-FROM_ACCUEIL = "(accueil)"
 
 
 class CollectError(Exception):
     """La collecte ne peut pas commencer : message à afficher tel quel."""
-
-
-class GitUnavailable(CollectError):
-    """Git est absent ou ne répond pas : inutile d'essayer une autre commande."""
-
-
-def git(repo: Path, *args: str) -> bytes:
-    """Sortie d'une commande Git dans `repo`, en octets ; `CollectError` sinon."""
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(repo), *args],
-            capture_output=True,
-            check=False,
-            timeout=GIT_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired as error:
-        raise GitUnavailable("Git ne répond pas") from error
-    except OSError as error:
-        raise GitUnavailable("Git introuvable") from error
-    if result.returncode != 0:
-        message = result.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise CollectError(message[0] if message else f"git {args[0]} a échoué")
-    return result.stdout
-
-
-def main_ref(repo: Path) -> str:
-    """`origin/main` s'il existe, sinon `main` : le dossier du kit montre la
-    branche en cours, qui peut être en retard."""
-    for ref in ("origin/main", "main"):
-        try:
-            git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-        except GitUnavailable:
-            raise
-        except CollectError:
-            continue
-        return ref
-    raise CollectError("ni origin/main ni main")
 
 
 def kit_folder(folders: list[Path]) -> Path:
@@ -137,6 +89,33 @@ def kit_folder(folders: list[Path]) -> Path:
     )
 
 
+def kit_modules(kit: Path, ref: str) -> dict[str, bytes]:
+    """Modules du skill du kit sur `ref` : ses fichiers `.py` du premier
+    niveau (ni tests ni sous-dossier), lus en une seule commande Git. Tout
+    module que le comptage importe en fait partie, sans liste à tenir."""
+    archive = lister_skills.git(
+        kit, "archive", "--format=tar", f"{ref}:{KIT_SKILL}", timeout=GIT_TIMEOUT
+    )
+    modules: dict[str, bytes] = {}
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for member in tar.getmembers():
+            if (
+                member.isfile()
+                and "/" not in member.name
+                and member.name.endswith(".py")
+            ):
+                handle = tar.extractfile(member)
+                if handle is not None:
+                    modules[member.name] = handle.read()
+    return modules
+
+
+def extraction_folder(path: str) -> bool:
+    """Vrai pour un dossier d'extraction des modules du kit, de ce comptage ou
+    d'un précédent (même processus)."""
+    return Path(path).parts[-len(EXTRACT_DIR.parts) :] == EXTRACT_DIR.parts
+
+
 def load_kit(kit: Path, target: Path) -> tuple[ModuleType, Path, str]:
     """Extrait du kit (`origin/main`, sinon `main`) les modules du comptage et
     les tarifs. Rend le module `count_tokens`, le fichier des tarifs et la
@@ -144,26 +123,41 @@ def load_kit(kit: Path, target: Path) -> tuple[ModuleType, Path, str]:
     folder = target / EXTRACT_DIR
     folder.mkdir(parents=True)
     try:
-        ref = main_ref(kit)
-        for name in KIT_MODULES:
-            (folder / name).write_bytes(git(kit, "show", f"{ref}:{KIT_SKILL}/{name}"))
+        ref = lister_skills.main_ref(kit, timeout=GIT_TIMEOUT)
+        modules = kit_modules(kit, ref)
+        # Écrits un par un, sous un nom sans dossier : jamais `extractall`.
+        for name, data in modules.items():
+            (folder / name).write_bytes(data)
         rates = target / "tarifs.csv"
-        rates.write_bytes(git(kit, "show", f"{ref}:{KIT_RATES}"))
-        commit = git(kit, "rev-parse", "--short", ref).decode().strip()
-    except CollectError as error:
+        rates.write_bytes(
+            lister_skills.git(kit, "show", f"{ref}:{KIT_RATES}", timeout=GIT_TIMEOUT)
+        )
+        short = lister_skills.git(kit, "rev-parse", "--short", ref, timeout=GIT_TIMEOUT)
+        commit = short.decode().strip()
+    except (lister_skills.SkillsError, tarfile.TarError) as error:
         raise CollectError(f"kit illisible ({error})") from error
     # Modules d'un comptage précédent (même processus) : relus depuis ce kit.
-    for name in KIT_MODULES:
+    # Ceux d'une extraction précédente partent aussi, même absents de ce kit,
+    # pour qu'un module manquant se voie à l'import.
+    for name, module in list(sys.modules.items()):
+        path = getattr(module, "__file__", None)
+        if path and extraction_folder(str(Path(path).parent)):
+            del sys.modules[name]
+    for name in modules:
         sys.modules.pop(name.removesuffix(".py"), None)
     sys.path.insert(0, str(folder))
     try:
         tools = importlib.import_module("count_tokens")
-        # Recherche des dossiers de conversations d'un dépôt : même module du kit.
-        tools.folders = importlib.import_module("conversation_folders")  # type: ignore[attr-defined]
+        # Le dépôt des coûts de l'accueil a besoin de ce module : un kit plus
+        # ancien est refusé ici, avant toute écriture, et non en cours de dépôt.
+        importlib.import_module("accueil_costs")
     except (ImportError, AttributeError) as error:
         raise CollectError(f"modules du kit inutilisables ({error})") from error
     finally:
-        sys.path.remove(str(folder))
+        # Des modules du kit ajoutent eux-mêmes leur dossier au chemin
+        # d'import (merge_archives.py, que Git lance par `python -I`) : tout
+        # dossier d'extraction en sort, pas seulement celui ajouté ici.
+        sys.path[:] = [entry for entry in sys.path if not extraction_folder(entry)]
     return tools, rates, f"{ref} au {commit}"
 
 
@@ -174,11 +168,11 @@ def project_of(folder: Path, kit_tools: ModuleType) -> tuple[str, list[Path]]:
     le projet porte le nom du dossier principal.
     """
     try:
-        roots = kit_tools.folders.worktree_roots(folder)
+        roots = kit_tools.worktree_roots(folder)
         sources = kit_tools.default_source_dirs(folder)
     except RuntimeError:
         # Pas un dépôt Git : seulement le dossier de conversations à son nom.
-        name = kit_tools.folders.claude_folder_name(folder)
+        name = kit_tools.claude_folder_name(folder)
         home = Path.home() / ".claude" / "projects"
         found = sorted(home.iterdir()) if home.is_dir() else []
         return folder.name, [p for p in found if p.name.lower() == name]
@@ -321,7 +315,7 @@ def deposit_accueil_costs(
             )
             continue
         rows = [
-            {**row, "branche": FROM_ACCUEIL}
+            {**row, "branche": kit_tools.FROM_ACCUEIL}
             for row in accueil_rows
             if row["session"] in sessions[name]
         ]
@@ -392,7 +386,9 @@ def collect(
                 accueil_name = name
             else:
                 depots.setdefault(name, folder)
-        accueil_rows: list[dict[str, str]] = []
+        # None tant que l'accueil n'a pas été compté : ses coûts ne sont alors
+        # pas déposés (un fichier vide remplacerait le dépôt précédent).
+        accueil_rows: list[dict[str, str]] | None = None
         for name, folders in projects.items():
             try:
                 rows = count_project(
@@ -417,7 +413,11 @@ def collect(
             f"{len(marks)} session(s) lancée(s) depuis l'accueil retrouvée(s)."
         )
         launches, problem = launches_by_conversation(journal / LAUNCHES_FILE)
-        if problem:
+        if accueil_rows is None:
+            lines.append(
+                "Coûts de l'accueil non déposés : comptage de l'accueil impossible."
+            )
+        elif problem:
             lines.append(f"Coûts de l'accueil non déposés : {problem}.")
         else:
             lines.append("Coûts de l'accueil déposés pour le comptage des dépôts :")

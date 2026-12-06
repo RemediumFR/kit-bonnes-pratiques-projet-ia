@@ -85,13 +85,16 @@ def managed_folders(settings: Path) -> list[Path]:
     return [folder for folder in folders if folder is not None]
 
 
-def git(repo: Path, *args: str) -> str:
+def git(repo: Path, *args: str, timeout: float = GIT_TIMEOUT) -> bytes:
+    """Sortie d'une commande Git dans `repo`, en octets ; `SkillsError` sinon
+    (`GitUnavailable` si Git est absent ou ne répond pas dans `timeout`
+    secondes). Sert aussi à `compter_jetons.py`, avec un délai plus long."""
     try:
         result = subprocess.run(
             ["git", "-C", str(repo), *args],
             capture_output=True,
             check=False,
-            timeout=GIT_TIMEOUT,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired as error:
         raise GitUnavailable("Git ne répond pas") from error
@@ -100,13 +103,22 @@ def git(repo: Path, *args: str) -> str:
     if result.returncode != 0:
         message = result.stderr.decode("utf-8", "replace").strip().splitlines()
         raise SkillsError(message[0] if message else f"git {args[0]} a échoué")
-    return result.stdout.decode("utf-8", "replace")
+    return result.stdout
 
 
-def main_ref(repo: Path) -> str:
+def main_ref(repo: Path, timeout: float = GIT_TIMEOUT) -> str:
+    """`origin/main` s'il existe, sinon `main` : le dossier du kit montre la
+    branche en cours, qui peut être en retard."""
     for ref in ("origin/main", "main"):
         try:
-            git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+            git(
+                repo,
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                f"{ref}^{{commit}}",
+                timeout=timeout,
+            )
         except GitUnavailable:
             raise
         except SkillsError:
@@ -135,8 +147,11 @@ def kit_line(folder: Path) -> str:
     """Ligne du kit : skills modèles lus sur `main`, par Git."""
     try:
         ref = main_ref(folder)
-        sha = git(folder, "rev-parse", "--short", ref).strip()
-        listing = git(folder, "ls-tree", "-r", "-z", "--name-only", ref, KIT_SKILLS)
+        sha = git(folder, "rev-parse", "--short", ref).decode("utf-8", "replace")
+        sha = sha.strip()
+        listing = git(
+            folder, "ls-tree", "-r", "-z", "--name-only", ref, KIT_SKILLS
+        ).decode("utf-8", "replace")
     except SkillsError as error:
         return f"- {folder.name} : skills modèles illisibles ({error})."
     depth = KIT_SKILLS.count("/") + 3
