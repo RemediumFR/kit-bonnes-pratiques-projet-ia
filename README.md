@@ -55,7 +55,7 @@ section 8 ; `modeles/docs/bienvenue.md` et `modeles/docs/outils.md`).
 
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
-| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) ; à l'essai, paramètres et consignes du dépôt : `.claude/kit.exemple.toml`, `.claude/hooks/kit_status.py` et `.claude/hooks/hook_support.py` (lus par `ci-socle.yml`, à garder sans le module « garde-fous »), test de forme des `DEPOT.md`, `.claude/hooks/tests/test_depot_md.py` | à jour (lot 5A ; les lots 5B et 5C le complètent) |
+| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) ; à l'essai, paramètres et consignes du dépôt : `.claude/kit.exemple.toml`, `.claude/hooks/kit_status.py`, `.claude/hooks/hook_support.py` et `.claude/hooks/kit_rules.py` (lus par `ci-socle.yml`, à garder sans le module « garde-fous »), test de forme des `DEPOT.md`, `.claude/hooks/tests/test_depot_md.py` | à jour (lot 5A ; les lots 5B et 5C le complètent) |
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, une base de test par dossier, mêmes données Faker sur le poste et en CI, jeu de données fictif en squelette) ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (saisies sans erreur 500, verrous, réponses à choix, service extérieur, données de démonstration) et méthode de la revue de sécurité complète (`docs/securite.md`, `docs/listes-de-controle.md`) | à jour (lot 5D) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API avec pannes programmées et réponses retenues, aides communes et captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (client de l'API et session, chargement des écrans, pages et rangement, fenêtres, formulaires et actions) ; risques de l'interface dans `docs/securite.md` | à jour (lot 5E) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` ; règles du schéma exact (`docs/architecture.md`, « Schéma OpenAPI ») ; skill `lancer-la-demo` (démo sur le poste, en squelette) | à jour (lot 5D) ; seulement si les deux modules sont présents |
@@ -80,9 +80,11 @@ module, retirer `stack_guard.py`, son test et son entrée `SessionStart` de
 `.claude/settings.json`. Le résumé des nouveautés de `docs/bienvenue.md` au
 démarrage passe par `stack_guard.py` : il suit le même sort. Le contrôle au commit
 de `docs/bienvenue.md` (`.pre-commit-config.yaml`) appelle `welcome.py`, qui
-n'importe que `hook_support.py` : sans le module « garde-fous », garder ces deux
-fichiers, ou retirer ce bloc. Les règles de `skill_reminder.py` visent le module
-backend (dossiers de `CODE_FOLDERS`) : sans backend, retirer ce hook, son test,
+n'importe que `hook_support.py` et, par lui, `kit_rules.py` : sans le module
+« garde-fous », garder ces trois fichiers, ou retirer ce bloc. Les règles de
+`skill_reminder.py` visent le module backend (dossiers du code,
+`projet.dossiers_code` de `.claude/kit.toml`) : sans backend, retirer ce
+hook, son test,
 ses deux entrées `PostToolUse` de `.claude/settings.json`, la section « Rappel du
 skill attendu » de `docs/outils.md` et sa mention dans `CLAUDE.md` (« Structure
 du dépôt »). Sans le module
@@ -148,7 +150,8 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    hook `push_guard.py` reste utile seul. Avancée express seule : garder
    `avancer-en-express`, retirer le reste du mode boosté. Pour garder le contrôle
    au commit de `docs/bienvenue.md` sans le module « garde-fous », garder aussi
-   `.claude/hooks/welcome.py` et `hook_support.py` ; sinon, retirer le bloc local
+   `.claude/hooks/welcome.py`, `hook_support.py` et `kit_rules.py` ; sinon,
+   retirer le bloc local
    de `.pre-commit-config.yaml`. Sans le module « pause avant la limite d'usage » :
    retirer le skill `pause-avant-limite` et ses lignes de `CLAUDE.md`
    (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module « choix du
