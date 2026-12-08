@@ -222,7 +222,10 @@ export :
   en minuscules, sans accent et avec des tirets (« Hélène Dupré » masque aussi
   « helene-dupre »). Les accents comptent pour le reste : écrire aussi la variante
   sans accent (« Helene Dupre »). Le script affiche la liste lue et le nombre de
-  liens et de mots retirés.
+  liens et de mots retirés. Si cette liste manque alors qu'une autre
+  `~/.claude/*-mots-a-masquer.txt` existe (préfixe changé), l'export refuse sans
+  rien écrire : renommer la liste, ou créer à ce nom un fichier vide s'il n'y a
+  rien à masquer.
 
 Un mot à cacher découvert pendant la vérification s'ajoute à cette liste, puis on
 relance l'export : jamais de correction à la main dans le fichier exporté.

@@ -1406,7 +1406,10 @@ n'exige aucun hook.
   (procédures du modèle `accueil/` du kit). Il dit ce qui vient du kit et à quel
   commit, les valeurs du dépôt et les contrôles coupés, chacun avec son risque.
   **Sans lui, les valeurs du kit s'appliquent** : un dépôt installé à l'ancienne
-  se comporte comme avant. Exemple complet : `.claude/kit.exemple.toml`, que rien
+  se comporte comme avant. Seule exception, décidée après la revue de sécurité
+  du chantier : l'export des conversations refuse quand la liste des mots à
+  masquer du dépôt manque et qu'une autre liste `*-mots-a-masquer.txt` est dans
+  `~/.claude` (avec ou sans ce fichier). Exemple complet : `.claude/kit.exemple.toml`, que rien
   ne lit, sauf un test qui vérifie qu'il est valide une fois le commit et
   la date de l'import remplacés ; tel quel, `--check` le refuse (commit nul,
   date modèle), pour qu'une copie oubliée ne passe pas.
@@ -1421,8 +1424,8 @@ n'exige aucun hook.
 | | `prefixe` | texte | `projet` | `[a-z][a-z0-9-]{0,30}` |
 | | `dossiers_code` | liste de textes | `["backend"]` | chemins relatifs, sans `..`, sans espace au bord ni caractère de contrôle ; casse ignorée à la comparaison |
 | | `type`, `python`, `dossiers_tests` | texte, liste | — | information |
-| `[seuils]` | `contexte_jetons` | entier ≥ 1 | 200000 | la variable personnelle garde la priorité |
-| | `comptage_jours` | entier ≥ 1 | 7 | |
+| `[seuils]` | `contexte_jetons` | entier de 1 à 1 000 000 | 200000 | la variable personnelle garde la priorité ; au-delà de la plus grande fenêtre de contexte, l'avertissement ne viendrait jamais |
+| | `comptage_jours` | entier de 1 à 31 | 7 | au-delà d'un mois, le rappel n'en est plus un |
 | `[ci]` | `regles_semgrep` | liste de textes | `p/python`, `p/django`, `p/github-actions` | chaque règle : `p/[a-z0-9-]+` |
 | `[modules]`, `[outils]`, `[documents]`, `[squelettes]` | libres | listes de textes | — | information ; seuls les types sont vérifiés |
 | `[controles]` | `<nom>` | booléen | `true` | un nom de la liste ci-dessous |
@@ -1446,7 +1449,7 @@ n'exige aucun hook.
 | `rappel_comptage` | rappel du comptage des jetons | se tait |
 | `rappel_skill` | `skill_reminder.py` | se tait |
 | `suite_pr` | rappel après l'ouverture d'une PR, refus du second envoi | ne rappelle ni ne refuse |
-| `mode_booste` | phrases d'activation du mode boosté | reste sans effet |
+| `mode_booste` | phrases d'activation du mode boosté | reste sans effet ; une chaîne déjà validée est suspendue (envois et PR refusés) jusqu'à « mode boosté : stop », lu même mode coupé |
 | `format_reponse`, `rapport_session` | contrôles de fin de tour (`turn_guard.py`) | est sauté |
 | `pre_commit`, `ci`, `test_descriptions_des_skills`, `test_depot_md` | déclarés seulement | est affiché au démarrage ; aucun outil ne le lit |
 
@@ -1470,8 +1473,9 @@ n'exige aucun hook.
   `.claude/settings.json`, toujours code 0) dit une ligne par contrôle coupé, au
   membre et à Claude, avec son risque (texte du dépôt, présenté comme tel et non
   comme une consigne : une ligne, caractères imprimables, 300 caractères au
-  plus) ; un fichier invalide, avec son erreur et « les valeurs du kit
-  s'appliquent, aucun contrôle n'est coupé » ; sinon, rien.
+  plus) ; un fichier invalide, avec ses erreurs (dix au plus, puis leur nombre ;
+  texte du dépôt, présenté comme tel) et « les valeurs du kit s'appliquent,
+  aucun contrôle n'est coupé » ; sinon, rien.
 - **En ligne de commande** : `python .claude/hooks/kit_status.py --check` (contrôle
   du fichier) et `--valeur <clé>` (`projet.prefixe`, `projet.dossiers_code`,
   `seuils.contexte_jetons`, `seuils.comptage_jours`, `ci.regles_semgrep`).
@@ -1510,9 +1514,12 @@ n'exige aucun hook.
   - **la règle `ask` ne couvre pas une commande shell** qui écrirait le fichier
     (redirection, script) : seule la consigne de `CLAUDE.md` l'interdit. Risque
     accepté ; un changement de `kit.toml` se voit aussi dans la PR ;
-  - **changer `prefixe` dans un dépôt en service** fait perdre l'état des hooks et
-    ne retrouve plus les listes personnelles (mots à masquer, dossiers de
-    conversations) : il ne se règle qu'à l'import ;
+  - **changer `prefixe` dans un dépôt en service** fait perdre l'état des hooks
+    (mode boosté en cours, suite des PR) et ne retrouve plus les listes
+    personnelles (mots à masquer, dossiers de conversations) : il ne se règle
+    qu'à l'import. Pour les mots à masquer, l'export refuse alors si une autre
+    liste est dans `~/.claude` ; un fichier vide au nouveau nom dit « rien à
+    masquer » ;
   - **`.gitattributes` ne lit pas `kit.toml`** : le nom du pilote
     `<prefixe>-archives` s'y écrit à la main, et son repère reste ;
   - **un hook de plus au démarrage** : de 0,56 à 0,95 s mesuré sur un poste
