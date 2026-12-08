@@ -131,6 +131,14 @@ def test_repository_values_are_read(tmp_path: Path) -> None:
     assert settings.semgrep_rules == ("p/python",)
 
 
+def test_thresholds_are_accepted_up_to_their_upper_bound() -> None:
+    settings = parse(
+        MINIMAL + "[seuils]\ncontexte_jetons = 1000000\ncomptage_jours = 31\n"
+    )
+    assert settings.errors == ()
+    assert (settings.context_tokens, settings.count_days) == (1_000_000, 31)
+
+
 def test_prefix_renames_kit_names() -> None:
     settings = parse(
         MINIMAL.replace('nom = "essai"', 'nom = "essai"\nprefixe = "mon-depot"')
@@ -381,6 +389,18 @@ def test_unknown_control_name_in_code_is_a_programming_error() -> None:
             MINIMAL + "[ci]\nregles_semgrep = []\n",
             "liste de textes non vide",
             id="regles-semgrep-vides",
+        ),
+        # Seuil démesuré : l'avertissement ou le rappel ne viendrait jamais,
+        # comme coupé sans ligne de risque (revue de sécurité de la pile).
+        pytest.param(
+            MINIMAL + "[seuils]\ncontexte_jetons = 1000001\n",
+            "« contexte_jetons » : 1 000 000 au plus",
+            id="seuil-contexte-trop-grand",
+        ),
+        pytest.param(
+            MINIMAL + "[seuils]\ncomptage_jours = 32\n",
+            "« comptage_jours » : 31 au plus",
+            id="seuil-comptage-trop-grand",
         ),
         pytest.param(
             MINIMAL + "[modules]\nretenus = 3\n",

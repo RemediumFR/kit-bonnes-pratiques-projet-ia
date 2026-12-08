@@ -290,16 +290,46 @@ def test_mode_booste_cut_makes_the_phrases_ineffective(
     assert workspace.message("mode boosté : stop") is None
 
 
-def test_mode_booste_cut_ignores_an_earlier_activation(
+def test_mode_booste_cut_suspends_an_earlier_activation(
     cut: Cut, workspace: Workspace
 ) -> None:
+    # Couper le mode pendant une chaîne validée ne la fait pas juger en mode
+    # normal, qui ne refuse pas un envoi hors du plan : elle est suspendue
+    # (revue de sécurité de la pile).
     workspace.activate()
     git(workspace.repo, "switch", "--quiet", "-c", "boost/essai/a")
     assert workspace.command("git push origin boost/essai/a")[0] != "ask"
     cut("mode_booste")
-    decision, why = workspace.command("git push origin boost/essai/a")
-    assert decision == "ask"
-    assert "n'est pas actif dans cette conversation" in why
+    for command in ("git push origin boost/essai/a", "git push origin feat/hors-plan"):
+        decision, why = workspace.command(command)
+        assert decision == "deny", command
+        assert "Mode boosté suspendu" in why
+        assert "mode_booste" in why
+
+
+def test_mode_booste_cut_still_refuses_a_ready_pr_of_a_suspended_chain(
+    cut: Cut, workspace: Workspace
+) -> None:
+    workspace.activate()
+    cut("mode_booste")
+    decision, why = workspace.command("gh pr edit 7 --remove-label en-preparation")
+    assert decision == "deny"
+    assert "Mode boosté suspendu" in why
+
+
+def test_mode_booste_cut_stop_ends_an_earlier_activation(
+    cut: Cut, workspace: Workspace
+) -> None:
+    workspace.activate()
+    assert list(workspace.state_dir.glob("*.json"))
+    cut("mode_booste")
+    shown = workspace.message("mode boosté : stop")
+    assert shown is not None and "Mode boosté arrêté" in shown
+    assert not list(workspace.state_dir.glob("*.json"))
+    # Plus d'état : l'envoi est jugé en mode normal, sans refus du plan.
+    assert workspace.command("git push origin feat/hors-plan") == (None, "")
+    # Toujours coupé : une nouvelle activation reste sans effet.
+    assert workspace.message("mode boosté : go essai") is None
 
 
 def test_the_push_guard_cannot_be_cut(cut: Cut, workspace: Workspace) -> None:

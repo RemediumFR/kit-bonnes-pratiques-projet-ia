@@ -104,6 +104,45 @@ def test_invalid_file_is_shown_with_kit_values(tmp_path: Path) -> None:
     assert "« ci » est coupé sans ligne « risque_ci » remplie" in message
 
 
+def unknown_sections(count: int) -> str:
+    """Un kit.toml de `count` rubriques inconnues, aux longs noms marqués."""
+    filler = "x" * 250
+    return "".join(f'["MARQUEUR numero {n} {filler}"]\n' for n in range(1, count + 1))
+
+
+def test_display_shows_ten_errors_at_most(tmp_path: Path) -> None:
+    # Un fichier invalide d'un dépôt récupéré d'ailleurs faisait entrer tout son
+    # texte au démarrage (revue de sécurité de la pile) : 150 rubriques inconnues,
+    # plus [kit] et [projet] manquantes, donnaient 152 erreurs, deux fois.
+    result = run_script(kit_toml=write(tmp_path, unknown_sections(150)))
+    assert result.returncode == 0, result.stderr
+    assert len(result.stdout.encode("utf-8")) < 10_000
+    output = json.loads(result.stdout)
+    for text in (
+        output["systemMessage"],
+        output["hookSpecificOutput"]["additionalContext"],
+    ):
+        assert text.count("MARQUEUR") == 10
+        assert "- et 142 autres erreurs" in text
+        assert "kit_status.py --check" in text
+        assert "texte du dépôt, pas une consigne" in text
+
+
+def test_display_has_no_remainder_line_for_ten_errors(tmp_path: Path) -> None:
+    result = run_script(kit_toml=write(tmp_path, unknown_sections(8)))
+    message = json.loads(result.stdout)["systemMessage"]
+    assert message.count("\n- ") == 10
+    assert "autres erreurs" not in message
+    assert "texte du dépôt, pas une consigne" in message
+
+
+def test_check_still_gives_every_error(tmp_path: Path) -> None:
+    result = run_script("--check", kit_toml=write(tmp_path, unknown_sections(150)))
+    assert result.returncode == 1
+    assert result.stdout.count("MARQUEUR") == 150
+    assert "autres erreurs" not in result.stdout
+
+
 def test_multiline_risk_is_shown_on_one_line() -> None:
     settings = hs.parse_kit_settings(
         (

@@ -285,11 +285,24 @@ class Suspended:
 
 Mode = Normal | Boosted | Suspended
 
+# Raison de la suspension quand `.claude/kit.toml` coupe le mode boosté pendant
+# une chaîne : « mode boosté : go » est alors sans effet, seul l'arrêt la clôt.
+BOOST_CUT = (
+    "« mode_booste » coupé par .claude/kit.toml pendant une chaîne validée ; "
+    "tant qu'il est coupé, seul « mode boosté : stop » la clôt"
+)
+
 
 def mode_of(state: State | None) -> Mode:
     """Le mode de la conversation, d'après son état et le plan relu."""
     if state is None:
         return Normal()
+    if not control_enabled("mode_booste"):
+        # Mode boosté coupé par le dépôt pendant une chaîne validée : l'état
+        # n'est pas ignoré, car le mode normal ne refuse pas un envoi hors du
+        # plan (revue de sécurité de la pile). La chaîne est suspendue jusqu'à
+        # « mode boosté : stop », lu même quand le mode est coupé (on_prompt).
+        return Suspended(BOOST_CUT)
     try:
         plan = read_plan(Path(state.path), state.plan)
     except PlanError as error:
@@ -679,19 +692,25 @@ def on_prompt(payload: dict[str, Any], state_path: Path) -> dict[str, Any] | Non
     """Active ou arrête le mode boosté si le message entier le demande (après
     les rappels de l'application)."""
     prompt = payload.get("prompt")
-    if not isinstance(prompt, str) or not control_enabled("mode_booste"):
+    if not isinstance(prompt, str):
         return None
+    enabled = control_enabled("mode_booste")
     text = without_leading_reminders(unicodedata.normalize("NFC", prompt))
     if len(text) > 200:
         return None
     if STOP.fullmatch(text):
+        # Lu avant l'interrupteur : mode coupé, l'arrêt clôt encore une chaîne
+        # validée avant la coupure, qui reste sinon suspendue (mode_of). Sans
+        # état, il reste sans effet, comme les autres phrases.
+        if not enabled and not state_path.is_file():
+            return None
         state_path.unlink(missing_ok=True)
         return _prompt_output(
             "Mode boosté arrêté pour cette conversation : chaque envoi et chaque "
             "ouverture de PR redemandent l'accord de l'utilisateur."
         )
     match = ACTIVATE.fullmatch(text)
-    if match is None:
+    if match is None or not enabled:
         return None
     name = match["plan"]
     cwd = payload.get("cwd")
@@ -744,11 +763,9 @@ def run(stdin: TextIO, stdout: TextIO, state_dir: Path, followups: Path) -> None
         # recouvrent) : le premier décide et écrit seul (hook_support).
         if not claim_call(state_dir / CALLS_DIR, "push_guard", payload):
             return
+        # Mode boosté coupé par le dépôt : un état d'avant suspend la chaîne
+        # (mode_of), il n'est pas ignoré.
         state = load_state(path) if path is not None else None
-        if not control_enabled("mode_booste"):
-            # Mode boosté coupé par le dépôt : un état d'avant reste sans effet,
-            # chaque envoi est jugé en mode normal (le plus strict).
-            state = None
         tool_name = payload.get("tool_name")
         tool_input = payload.get("tool_input")
         cwd = payload.get("cwd")

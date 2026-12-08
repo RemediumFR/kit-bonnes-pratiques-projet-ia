@@ -32,17 +32,18 @@ python = "3.12"
 # Préfixe des noms propres au dépôt : dossiers d'état des hooks
 # (`~/.cache/<prefixe>-push-guard`…), variables (`<PREFIXE>_STOP_CHECKS`),
 # pilote de fusion des archives, listes personnelles. À choisir à l'import :
-# le changer ensuite fait perdre l'état des hooks et la liste des mots à masquer.
+# le changer ensuite fait perdre l'état des hooks, et l'export des conversations
+# refuse tant que la liste des mots à masquer n'a pas le nouveau nom.
 prefixe = "projet"
 # Dossiers du code Python serveur (rappel du skill attendu, mesure des lectures).
 dossiers_code = ["backend"]
 dossiers_tests = ["backend/tests"]
 
 [seuils]
-# Palier de l'avertissement de contexte, en jetons ; la variable personnelle
-# `<PREFIXE>_CONTEXT_THRESHOLD` garde la priorité.
+# Palier de l'avertissement de contexte, en jetons, de 1 à 1 000 000 ; la
+# variable personnelle `<PREFIXE>_CONTEXT_THRESHOLD` garde la priorité.
 contexte_jetons = 200000
-# Âge, en jours, au-delà duquel le comptage des jetons est rappelé.
+# Âge, en jours, au-delà duquel le comptage des jetons est rappelé, de 1 à 31.
 comptage_jours = 7
 
 [ci]
