@@ -1872,8 +1872,9 @@ l'accueil, avec les réponses du membre données pendant une avancée autonome ;
 deux relectures indépendantes faites dans d'autres sessions, chacune suivie
 de ses corrections (deux tableaux ci-dessous). Décision du membre, tenue
 dans toutes les branches : un dépôt sans `.claude/kit.toml` se comporte comme
-avant, et aucun fichier de tests existant ne change, sauf les deux
-`conftest.py`. Repères : 147 lignes dans 64 fichiers de `modeles/` avant, 98
+avant, sauf l'export des conversations quand la liste des mots à masquer est
+perdue (exception décidée après la revue de sécurité, plus bas), et aucun
+fichier de tests existant ne change, sauf les deux `conftest.py`. Repères : 147 lignes dans 64 fichiers de `modeles/` avant, 98
 lignes dans 40 fichiers après ; 12 lignes dans 6 fichiers de `accueil/`, avant
 comme après.
 
@@ -1903,6 +1904,7 @@ pendant la réalisation) :
 | Couplage de `verification_version`, texte du rappel figé, règle `ask` et commande shell | gardés pour l'essai, écrits comme limites dans `modeles/docs/outils.md` |
 | Nouveaux tests | dans des fichiers à part, aucun fichier de tests existant modifié |
 | Skill propre à un dépôt sans ligne de tête | jamais refusé : contrôle limité aux skills du kit |
+| Liste des mots à masquer du dépôt absente, autre liste sur le poste | l'export refuse, avec ou sans `kit.toml` : seule exception à « sans `kit.toml`, comme avant » (après la revue de sécurité) |
 
 Corrections de la relecture indépendante, une par branche, chacune dans un
 commit à part sur la branche qui avait introduit le défaut ; chaque refus
@@ -1938,6 +1940,20 @@ sauf le cas d'échec corrigé dans `feat/accueil-procedures`, qui a son test :
 | `feat/consignes-du-depot` | `docs/outils.md` et `modeles/README.md` : `kit_rules.py` avec `hook_support.py` |
 | `docs/inventaire-consignes-du-depot` | `README.md` et cette entrée |
 
+Revue de sécurité de la pile (08/12/2026), après ces corrections : faite en
+lecture seule par une session, ses hypothèses éprouvées sur des copies par une
+seconde session, sur un autre modèle ; huit hypothèses, toutes confirmées.
+Corrections validées, chacune dans un commit de la branche qui avait introduit
+le code, avec un test qui échoue sans elle ; aucune autre sortie ne change :
+
+| Branche | Ce qui a changé |
+|---|---|
+| `feat/kit-toml-hooks` | `mode_booste` coupé pendant une chaîne validée : chaîne suspendue (envoi, PR, PR prête refusés), au lieu d'un jugement en mode normal, qui ne refuse pas un envoi hors du plan ; « mode boosté : stop » lu même mode coupé, s'il y a une chaîne à clore ; au démarrage, dix erreurs d'un `kit.toml` invalide au plus, puis leur nombre, présentées comme texte du dépôt (`--check` reste complet) ; bornes hautes des seuils (1 000 000 et 31) ; un test de la pile change d'attendu, pour le mode coupé |
+| `feat/kit-toml-scripts` | l'export refuse, sans rien écrire, quand la liste des mots à masquer du dépôt manque et qu'une autre est dans `~/.claude` (préfixe changé, ou dépôt mis à jour sans le régler) ; un fichier vide au bon nom dit « rien à masquer » ; copie de `kit_rules.py` ; `conftest.py` : dossier personnel vide par défaut, un test existant lisant celui du poste |
+| `feat/accueil-procedures` | `lister_skills.py` n'affiche que les noms au format d'un skill et compte les autres ; `compter_jetons.py` n'extrait que les noms d'un module Python |
+| `feat/consignes-du-depot` | `docs/outils.md` et le skill d'archivage à jour de ces corrections |
+| `docs/inventaire-consignes-du-depot` | cette entrée |
+
 Limites relevées, laissées telles quelles : `merge_archives.declared_driver`
 ne sonde qu'un fichier d'exemple du dossier (`exemple.csv`), donc une règle de
 `.gitattributes` qui ne nomme que le fichier d'un membre n'est pas vue ; une
@@ -1947,8 +1963,19 @@ ligne « Risque : » vide suivie d'une ligne de texte est lue comme un risque
 Laissé à plus tard :
 
 - relecture humaine des cinq branches, puis PR, après accord du membre ;
-- `/security-review` de la pile, après `/simplify` et la relecture
-  structurelle, faites, et les corrections de cette dernière ;
+- revue de sécurité de la pile : faite, corrections ci-dessus ; deux
+  remarques restent des décisions à prendre (verdict de la revue de sécurité
+  du 08/12/2026, gardé dans le journal du dépôt d'accueil du poste) :
+  - **contrôle coupé en cours de session** : une commande qui écrit
+    `kit.toml` coupe un contrôle dès le hook suivant, et `kit_status.py` ne le
+    dit qu'au prochain démarrage ; piste : un signalement par
+    `conversation_guard.py` d'une coupure apparue depuis le démarrage ;
+  - **règles Semgrep remplacées par la PR qu'elles analysent** :
+    `ci.regles_semgrep` se change dans la même PR que le code, sans ligne de
+    risque ni affichage ; piste : une ligne au démarrage et dans `--check`
+    quand une règle du kit est retirée ;
+  - et, accepté par la spécification, l'état des hooks (mode boosté en cours,
+    suite des PR) perdu quand le préfixe change ;
 - première mesure du rapport `skills` étendu sur de vraies conversations, puis
   décision sur un rappel de `DEPOT.md` par un hook ;
 - texte du rappel du comptage qui suive `comptage_jours` ; découplage éventuel
