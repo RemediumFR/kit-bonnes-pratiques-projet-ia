@@ -250,3 +250,50 @@ def test_git_absent_ou_bloque(kit, monkeypatch, error, message):
     line = lister.report(settings)[1]
     assert line == f"- kit : skills modèles illisibles ({message})."
     assert calls == [lister.GIT_TIMEOUT]
+
+
+# Un nom de dossier de skill vient du dépôt et entre dans le contexte de chaque
+# conversation de l'accueil : seuls les noms au format d'un skill sont affichés,
+# les autres sont comptés (revue de sécurité de la pile).
+PHRASE = "MARQUEUR phrase libre de plus de soixante-quatre caracteres qui n est pas un nom de skill"
+
+
+def test_un_nom_hors_format_n_est_pas_affiche(tmp_path: Path) -> None:
+    depot = tmp_path / "gere"
+    add_skill(depot, PHRASE)
+    line = lines(tmp_path, [depot])[1]
+    assert "MARQUEUR" not in line
+    assert line == "- gere : aucun skill ; 1 nom hors format, non affiché."
+
+
+def test_un_nom_hors_format_est_compte_a_cote_des_autres(tmp_path: Path) -> None:
+    depot = tmp_path / "gere"
+    add_skill(depot, "preparer-la-pr")
+    add_skill(depot, PHRASE)
+    add_skill(depot, "Majuscule")
+    line = lines(tmp_path, [depot])[1]
+    pattern = depot / ".claude" / "skills" / "<nom>" / "SKILL.md"
+    assert line == (
+        f"- gere : 1 skill, {pattern} : preparer-la-pr ; "
+        "2 noms hors format, non affichés."
+    )
+
+
+def test_noms_au_format_affiches_tels_quels(tmp_path: Path) -> None:
+    depot = tmp_path / "gere"
+    long_name = "a" + "-b" * 31 + "c"  # 64 caractères, la longueur maximale
+    add_skill(depot, long_name)
+    add_skill(depot, "0-chiffre")
+    line = lines(tmp_path, [depot])[1]
+    assert line.endswith(f": 0-chiffre, {long_name}.")
+    assert "hors format" not in line
+
+
+def test_kit_filtre_aussi_ses_noms_hors_format(kit: tuple[Path, Path, str]) -> None:
+    root, repo, _ = kit
+    add_skill(repo, "Nom_Hors_Format", root=KIT_SKILLS)
+    second = commit(repo)
+    line = lines(root, [repo])[1]
+    assert "Nom_Hors_Format" not in line
+    assert line.startswith(f"- kit : 1 skill modèle sur main ({second[:7]}), ")
+    assert line.endswith(": preparer-la-pr ; 1 nom hors format, non affiché.")

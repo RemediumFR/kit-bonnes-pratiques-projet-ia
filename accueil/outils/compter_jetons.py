@@ -72,6 +72,10 @@ LAUNCHES_FILE = "lancements.csv"
 LAUNCH_COLUMNS = ("conversation_accueil", "depot")
 MARK = re.compile(r"ACCUEIL-LANCEMENT (L\d{3,})\b")
 TOKEN_LABELS = ("entree", "ecriture_cache_5min", "ecriture_cache_1h", "lecture_cache")
+# Nom d'un module du kit extrait : un module Python importable, sans dossier.
+# Un nom avec « \ » ou « .. » s'écrirait hors du dossier d'extraction sous
+# Windows (revue de sécurité de la pile).
+MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\.py")
 
 
 class CollectError(Exception):
@@ -99,11 +103,9 @@ def kit_modules(kit: Path, ref: str) -> dict[str, bytes]:
     modules: dict[str, bytes] = {}
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         for member in tar.getmembers():
-            if (
-                member.isfile()
-                and "/" not in member.name
-                and member.name.endswith(".py")
-            ):
+            # `MODULE_NAME` contient l'ancien filtre (ni « / », finit par
+            # « .py ») et refuse aussi « \ », « .. » et tout nom non importable.
+            if member.isfile() and MODULE_NAME.fullmatch(member.name):
                 handle = tar.extractfile(member)
                 if handle is not None:
                     modules[member.name] = handle.read()

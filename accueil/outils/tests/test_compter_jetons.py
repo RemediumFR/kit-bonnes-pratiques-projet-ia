@@ -519,3 +519,31 @@ def test_no_conversation_tied_to_a_single_depot(poste: Poste) -> None:
     poste.launches()
     lines = poste.collect()
     assert "- aucune conversation rattachée à un seul dépôt." in lines
+
+
+def test_kit_modules_garde_les_seuls_noms_de_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    r"""Un nom avec `\` s'écrirait hors du dossier d'extraction sous Windows :
+    seuls les noms d'un module Python importable sont gardés (revue de sécurité
+    de la pile). Archive fabriquée, rien n'est écrit sur le disque."""
+    import io
+    import tarfile
+
+    archive = io.BytesIO()
+    names = (
+        "count_tokens.py",
+        r"..\..\..\..\evasion.py",
+        "nom-avec-tiret.py",
+        "sous/dossier.py",
+        "LISEZMOI.md",
+    )
+    with tarfile.open(fileobj=archive, mode="w") as tar:
+        for name in names:
+            info = tarfile.TarInfo(name)
+            info.size = 1
+            tar.addfile(info, io.BytesIO(b"\n"))
+    monkeypatch.setattr(
+        compter.lister_skills, "git", lambda *args, **kwargs: archive.getvalue()
+    )
+    assert compter.kit_modules(Path("kit"), "main") == {"count_tokens.py": b"\n"}

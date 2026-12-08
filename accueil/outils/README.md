@@ -55,6 +55,10 @@ le touche.
 - Une ligne par dépôt : nombre de skills, modèle de chemin, noms. Rien du
   contenu des skills. « aucun skill » pour un dépôt qui n'en a pas, « dossier
   absent » pour un dossier introuvable.
+- Seuls les noms au format d'un skill (`[a-z0-9][a-z0-9-]{0,63}`) sont
+  affichés, pour les dépôts comme pour le kit : un nom de dossier vient du dépôt
+  et entre dans le contexte de chaque conversation. Les autres sont comptés
+  (« 1 nom hors format, non affiché »).
 - Les skills sont ceux du dossier tel qu'il est, sur sa branche en cours : une
   copie de travail peut en montrer moins que le dépôt principal.
 - Deux marques : `(DEPOT.md)` après un skill qui a des consignes propres au
@@ -85,7 +89,9 @@ le touche.
   géré qui a un dossier `modeles/.claude/skills`. Les modules du skill
   `archiver-les-conversations` (tous ses fichiers `.py`, sans ses tests) et
   `tarifs.csv` y sont lus par Git sur `origin/main` (ou `main`), puis
-  importés : un module ajouté au kit est pris sans rien changer ici. Si le kit
+  importés : un module ajouté au kit est pris sans rien changer ici. Seuls les
+  fichiers au nom d'un module Python (`[A-Za-z_][A-Za-z0-9_]*.py`) sont
+  extraits : un autre nom pourrait s'écrire hors du dossier d'extraction. Si le kit
   renomme une de leurs fonctions, ou s'il est trop ancien pour les coûts de
   l'accueil, l'outil s'arrête avec une erreur : l'adapter alors.
 - Erreurs : `settings.json` illisible, kit introuvable ou illisible : une ligne

@@ -9,7 +9,8 @@ démarrage : toute erreur devient une ligne de texte, et Git a un délai maximal
 Les dépôts gérés sont les dossiers des règles `Read(<dossier>/**)` de
 `.claude/settings.json`. Pour chacun, une ligne : le nombre de skills
 (`.claude/skills/<nom>/SKILL.md`), le modèle de leur chemin et leurs noms ; rien
-de leur contenu. Les skills sont ceux du dossier tel qu'il est, sur sa branche en
+de leur contenu. Seuls les noms au format d'un skill sont affichés ; les autres
+sont comptés (« 1 nom hors format, non affiché »). Les skills sont ceux du dossier tel qu'il est, sur sa branche en
 cours. Deux marques : `(DEPOT.md)` après un skill qui a des consignes propres au
 dépôt, `(.claude/kit.toml présent)` pour un dépôt qui a ses paramètres.
 
@@ -45,6 +46,22 @@ NO_FOLDER = (
     ".claude/settings.json."
 )
 TOML_MARK = " (.claude/kit.toml présent)"
+# Nom d'un skill : un nom de dossier vient du dépôt et entre dans le contexte de
+# chaque conversation de l'accueil. Seuls les noms à ce format sont affichés ;
+# les autres sont comptés, jamais recopiés (revue de sécurité de la pile).
+SKILL_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+
+
+def shown_names(names: list[str]) -> tuple[list[str], str]:
+    """Les noms au format d'un skill, et la fin de ligne qui compte les autres
+    (vide s'il n'y en a pas)."""
+    kept = [name for name in names if SKILL_NAME.fullmatch(name)]
+    hidden = len(names) - len(kept)
+    if hidden == 0:
+        return kept, ""
+    if hidden == 1:
+        return kept, " ; 1 nom hors format, non affiché"
+    return kept, f" ; {hidden} noms hors format, non affichés"
 
 
 class SkillsError(Exception):
@@ -131,16 +148,21 @@ def local_line(folder: Path) -> str:
     """Ligne d'un dépôt : skills lus dans son dossier."""
     skills = folder / ".claude" / "skills"
     mark = TOML_MARK if (folder / ".claude" / "kit.toml").is_file() else ""
-    names = [
-        item.name + (" (DEPOT.md)" if (item / "DEPOT.md").is_file() else "")
+    found = [
+        item.name
         for item in (sorted(skills.iterdir()) if skills.is_dir() else [])
         if (item / "SKILL.md").is_file()
     ]
+    kept, hidden = shown_names(found)
+    names = [
+        name + (" (DEPOT.md)" if (skills / name / "DEPOT.md").is_file() else "")
+        for name in kept
+    ]
     if not names:
-        return f"- {folder.name} : aucun skill{mark}."
+        return f"- {folder.name} : aucun skill{mark}{hidden}."
     count = "1 skill" if len(names) == 1 else f"{len(names)} skills"
     pattern = skills / "<nom>" / "SKILL.md"
-    return f"- {folder.name} : {count}{mark}, {pattern} : {', '.join(names)}."
+    return f"- {folder.name} : {count}{mark}, {pattern} : {', '.join(names)}{hidden}."
 
 
 def kit_line(folder: Path) -> str:
@@ -155,17 +177,20 @@ def kit_line(folder: Path) -> str:
     except SkillsError as error:
         return f"- {folder.name} : skills modèles illisibles ({error})."
     depth = KIT_SKILLS.count("/") + 3
-    names = sorted(
-        parts[-2]
-        for parts in (name.split("/") for name in listing.split("\0"))
-        if len(parts) == depth and parts[-1] == "SKILL.md"
+    names, hidden = shown_names(
+        sorted(
+            parts[-2]
+            for parts in (name.split("/") for name in listing.split("\0"))
+            if len(parts) == depth and parts[-1] == "SKILL.md"
+        )
     )
     if not names:
-        return f"- {folder.name} : aucun skill modèle sur {ref} ({sha})."
+        return f"- {folder.name} : aucun skill modèle sur {ref} ({sha}){hidden}."
     count = "1 skill modèle" if len(names) == 1 else f"{len(names)} skills modèles"
     command = f'git -C "{folder}" show {ref}:{KIT_SKILLS}/<nom>/SKILL.md'
     return (
-        f"- {folder.name} : {count} sur {ref} ({sha}), {command} : {', '.join(names)}."
+        f"- {folder.name} : {count} sur {ref} ({sha}), {command} : "
+        f"{', '.join(names)}{hidden}."
     )
 
 
