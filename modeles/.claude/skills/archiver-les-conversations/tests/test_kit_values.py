@@ -9,6 +9,9 @@ chaque dossier a une copie, identique octet pour octet.
 from __future__ import annotations
 
 import importlib.util
+import os
+import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -19,7 +22,7 @@ import measure_reads as mr
 import merge_archives as ma
 import pytest
 import redaction
-from conftest import commit_file, git
+from conftest import MEMBER, commit_file, git, write_jsonl
 from stack_check import Repository, StackCheckError
 
 EXAMPLE = Path(__file__).resolve().parents[3] / "kit.exemple.toml"
@@ -70,6 +73,8 @@ INVALID = {
     "dossier-caractere-de-controle": VALID.replace(
         'nom = "essai"', 'nom = "essai"\ndossiers_code = ["a\\u0000b"]'
     ),
+    "seuil-contexte-trop-grand": VALID + "[seuils]\ncontexte_jetons = 1000001\n",
+    "seuil-comptage-trop-grand": VALID + "[seuils]\ncomptage_jours = 32\n",
 }
 
 
@@ -187,6 +192,8 @@ def test_refusal_does_not_send_to_the_hooks() -> None:
         ("date-toml-native", "doit être un texte entre guillemets"),
         ("dossier-espace-au-bord", "sans espace au bord"),
         ("dossier-caractere-de-controle", "ni caractère de contrôle"),
+        ("seuil-contexte-trop-grand", "« contexte_jetons » : 1 000 000 au plus"),
+        ("seuil-comptage-trop-grand", "« comptage_jours » : 31 au plus"),
     ],
 )
 def test_refusal_names_the_cause(case: str, error: str) -> None:
@@ -343,3 +350,163 @@ def test_measure_refuses_an_invalid_kit_toml(
     sources.mkdir()
     assert mr.main(["--source", str(sources)]) == 1
     assert "fichier vide" in capsys.readouterr().err
+
+
+# --- Liste des mots à masquer perdue -------------------------------------------------------
+# Revue de sécurité de la pile : quand le préfixe change, ou qu'un dépôt prend
+# la pile sans régler `projet.prefixe`, l'export ne trouvait plus la liste du
+# membre et archivait tout sans masquer. Il refuse désormais quand la liste du
+# dépôt manque et qu'une autre liste est sur le poste, avec ou sans kit.toml
+# (seule exception à « sans kit.toml, comme avant »). Un fichier vide au bon
+# nom dit « rien à masquer ».
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+CONVERSATION = "c0ffee00-0000-0000-0000-000000000000"
+
+
+def write_conversation(folder: Path, text: str) -> Path:
+    """Une conversation fabriquée de deux messages, dans son propre dossier."""
+    folder.mkdir()
+    timestamp = "2026-11-09T10:00:00.000Z"
+    return write_jsonl(
+        folder / f"{CONVERSATION}.jsonl",
+        [
+            {"type": "custom-title", "customTitle": "Essai du masquage"},
+            {"type": "user", "timestamp": timestamp, "message": {"content": text}},
+        ],
+    )
+
+
+def personal_list(name: str, text: str) -> Path:
+    """Une liste de mots à masquer dans le dossier personnel (factice) du test."""
+    path = Path.home() / ".claude" / name
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def export(sources: Path, dest: Path) -> int:
+    return ec.main(["--member", MEMBER, "--dest", str(dest), "--source", str(sources)])
+
+
+@pytest.mark.usefixtures("empty_home")
+def test_other_mask_files_are_found_only_when_the_list_is_missing() -> None:
+    other = personal_list("autre-depot-mots-a-masquer.txt", "Villefictive\n")
+    personal_list("notes.txt", "rien\n")
+    missing = Path.home() / ".claude" / "projet-mots-a-masquer.txt"
+    assert redaction.other_mask_files(missing) == [other]
+    missing.write_text("", encoding="utf-8")
+    assert redaction.other_mask_files(missing) == []
+
+
+@pytest.mark.usefixtures("empty_home")
+def test_export_refuses_when_the_prefix_lost_the_mask_list(
+    kit_toml: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    personal_list("projet-mots-a-masquer.txt", "Villefictive\n")
+    kit_toml.write_text(PREFIXED, encoding="utf-8")
+    sources = tmp_path / "conversations"
+    write_conversation(sources, "J'habite Villefictive.")
+    dest = tmp_path / "archives"
+    assert export(sources, dest) == 1
+    captured = capsys.readouterr()
+    assert "mon-depot-mots-a-masquer.txt n'existe pas" in captured.err
+    assert "1 autre(s) liste(s)" in captured.err
+    assert "fichier vide" in captured.err
+    assert captured.err.rstrip().endswith("Rien n'a été écrit.")
+    # Le nom de l'autre liste porte le préfixe d'un autre dépôt : il n'est pas
+    # recopié dans la sortie, qui peut finir dans une conversation archivée.
+    assert "projet-mots-a-masquer" not in captured.err + captured.out
+    assert not dest.exists()
+
+
+@pytest.mark.usefixtures("empty_home")
+def test_export_refuses_too_without_kit_toml(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    personal_list("autre-depot-mots-a-masquer.txt", "Villefictive\n")
+    sources = tmp_path / "conversations"
+    write_conversation(sources, "J'habite Villefictive.")
+    dest = tmp_path / "archives"
+    assert export(sources, dest) == 1
+    assert "projet-mots-a-masquer.txt n'existe pas" in capsys.readouterr().err
+    assert not dest.exists()
+
+
+@pytest.mark.usefixtures("empty_home")
+def test_export_accepts_an_empty_list_with_the_right_name(
+    kit_toml: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    personal_list("projet-mots-a-masquer.txt", "Villefictive\n")
+    personal_list("mon-depot-mots-a-masquer.txt", "")
+    kit_toml.write_text(PREFIXED, encoding="utf-8")
+    sources = tmp_path / "conversations"
+    write_conversation(sources, "J'habite Villefictive.")
+    dest = tmp_path / "archives"
+    assert export(sources, dest) == 0
+    (written,) = dest.iterdir()
+    assert "Villefictive" in written.read_text(encoding="utf-8")
+    assert "Aucune liste de mots à masquer" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("empty_home")
+def test_export_masks_with_the_right_list_beside_another(
+    kit_toml: Path, tmp_path: Path
+) -> None:
+    personal_list("projet-mots-a-masquer.txt", "Autrenom\n")
+    personal_list("mon-depot-mots-a-masquer.txt", "Villefictive\n")
+    kit_toml.write_text(PREFIXED, encoding="utf-8")
+    sources = tmp_path / "conversations"
+    write_conversation(sources, "J'habite Villefictive, pas Autrenom.")
+    dest = tmp_path / "archives"
+    assert export(sources, dest) == 0
+    (written,) = dest.iterdir()
+    text = written.read_text(encoding="utf-8")
+    assert "J'habite [retiré], pas Autrenom." in text
+
+
+def test_export_script_refuses_end_to_end(tmp_path: Path) -> None:
+    """Le script lancé comme le skill le lance (`python <script>`, son dossier
+    en tête du chemin d'import), dossier personnel factice : refus, code 1, et
+    rien d'écrit."""
+    home = tmp_path / "maison"
+    (home / ".claude").mkdir(parents=True)
+    (home / ".claude" / "projet-mots-a-masquer.txt").write_text(
+        "Villefictive\n", encoding="utf-8"
+    )
+    kit = tmp_path / "kit-essai.toml"
+    kit.write_text(PREFIXED, encoding="utf-8")
+    sources = tmp_path / "conversations"
+    write_conversation(sources, "J'habite Villefictive.")
+    dest = tmp_path / "archives"
+    environment = {
+        **os.environ,
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "KIT_TOML": str(kit),
+        "PYTHONUTF8": "1",
+    }
+    # Interpréteur des tests et script versionné, sans shell (règle ruff S603).
+    result = subprocess.run(  # noqa: S603
+        [
+            sys.executable,
+            str(SCRIPTS / "export_conversations.py"),
+            "--member",
+            MEMBER,
+            "--dest",
+            str(dest),
+            "--source",
+            str(sources),
+        ],
+        env=environment,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Liste des mots à masquer introuvable" in result.stderr
+    assert "Rien n'a été écrit." in result.stderr
+    assert not dest.exists()

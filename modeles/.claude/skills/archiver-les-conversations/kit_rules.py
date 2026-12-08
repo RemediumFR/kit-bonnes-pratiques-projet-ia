@@ -45,6 +45,13 @@ KIT_CONTEXT_TOKENS = 200_000
 KIT_COUNT_DAYS = 7
 KIT_SEMGREP_RULES = ("p/python", "p/django", "p/github-actions")
 
+# Borne haute de chaque seuil : au-delà, l'avertissement ou le rappel ne vient
+# plus jamais, ce qui couperait un contrôle sans sa ligne de risque (revue de
+# sécurité de la pile ; pour le couper, son interrupteur, avec son risque).
+# 1 000 000 : la plus grande fenêtre de contexte de Claude Code, que le palier
+# ne peut pas dépasser. 31 : un mois, pour un comptage demandé chaque semaine.
+THRESHOLD_MAXIMUMS = {"contexte_jetons": 1_000_000, "comptage_jours": 31}
+
 PREFIX_PATTERN = re.compile(r"[a-z][a-z0-9-]{0,30}")
 COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 NULL_COMMIT = "0" * 40
@@ -66,7 +73,7 @@ CONTROLS = (
     "rappel_comptage",  # conversation_guard.py, rappel du comptage des jetons
     "rappel_skill",  # skill_reminder.py : se tait
     "suite_pr",  # pr_followup_guard.py et refus du second envoi (push_guard.py)
-    "mode_booste",  # phrases d'activation du mode boosté : sans effet
+    "mode_booste",  # phrases d'activation : sans effet ; chaîne validée suspendue
     "format_reponse",  # turn_guard.py, modèle de réponse
     "rapport_session",  # turn_guard.py, rapport d'une session lancée
     "pre_commit",
@@ -207,10 +214,15 @@ def _check_project(table: dict[str, Any]) -> list[str]:
 
 
 def _check_thresholds(table: dict[str, Any]) -> list[str]:
-    errors = _unknown_keys(table, ("contexte_jetons", "comptage_jours"), "seuils")
-    for key in ("contexte_jetons", "comptage_jours"):
-        if key in table and not _is_count(table[key]):
+    errors = _unknown_keys(table, tuple(THRESHOLD_MAXIMUMS), "seuils")
+    for key, maximum in THRESHOLD_MAXIMUMS.items():
+        if key not in table:
+            continue
+        if not _is_count(table[key]):
             errors.append(f"[seuils] : « {key} » doit être un entier d'au moins 1")
+        elif table[key] > maximum:
+            limit = f"{maximum:,}".replace(",", " ")  # « 1 000 000 »
+            errors.append(f"[seuils] : « {key} » : {limit} au plus")
     return errors
 
 

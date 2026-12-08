@@ -106,6 +106,27 @@ class FakeGitHub:
 
 
 @pytest.fixture(autouse=True)
+def personal_folder_of_the_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dossier personnel vide par défaut : les scripts y lisent des listes
+    propres au poste (mots à masquer, dossiers de conversations, coûts de
+    l'accueil), et l'export refuse quand une liste de mots à masquer d'un autre
+    dépôt y est sans celle de ce dépôt (revue de sécurité de la pile). Un test
+    ne doit dépendre ni des listes du membre, ni les lire. La configuration Git
+    du membre reste lue (identité des commits des tests qui ne l'isolent pas) ;
+    `empty_home` et les autres dossiers personnels des tests remplacent
+    celui-ci."""
+    git_config = Path.home() / ".gitconfig"
+    if "GIT_CONFIG_GLOBAL" not in os.environ and git_config.is_file():
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(git_config))
+    home = tmp_path / "dossier-personnel-du-test"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+
+@pytest.fixture(autouse=True)
 def fake_gh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
     """Faux `gh` en tête du chemin de recherche : aucune PR ouverte par défaut."""
     folder = tmp_path / "faux-gh"

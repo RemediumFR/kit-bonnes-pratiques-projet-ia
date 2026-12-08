@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kit_rules import KIT_PREFIX
 from kit_values import kit_name
 
 if TYPE_CHECKING:
@@ -47,6 +48,25 @@ MASK_REPLACEMENT = "[retiré]"
 def mask_file() -> Path:
     """Emplacement de la liste des mots à masquer, sur le poste du membre."""
     return Path.home() / ".claude" / kit_name(MASK_FILE_NAME)
+
+
+def other_mask_files(path: Path) -> list[Path]:
+    """Les autres listes de mots à masquer du poste (`*-mots-a-masquer.txt`,
+    même dossier), quand la liste `path` du dépôt manque ; vide sinon.
+
+    Une liste au nom d'un autre préfixe montre que le membre en tient une : si
+    celle du dépôt manque (préfixe changé, dépôt mis à jour sans régler
+    `projet.prefixe`), l'export doit refuser plutôt qu'archiver sans masquer
+    (revue de sécurité de la pile). Un fichier vide au bon nom dit « rien à
+    masquer »."""
+    if path.is_file():
+        return []
+    suffix = MASK_FILE_NAME.removeprefix(KIT_PREFIX)  # « -mots-a-masquer.txt »
+    return sorted(
+        other
+        for other in path.parent.glob(f"*{suffix}")
+        if other.is_file() and other != path
+    )
 
 
 def load_masked_words(path: Path) -> list[str]:
