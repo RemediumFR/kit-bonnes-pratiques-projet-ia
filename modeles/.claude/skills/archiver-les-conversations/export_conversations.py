@@ -49,6 +49,7 @@ from redaction import (
     file_name_form,
     load_masked_words,
     mask_file,
+    other_mask_files,
     redact,
 )
 from stack_check import StackCheckError
@@ -79,6 +80,19 @@ MASKED_NAME_REFUSAL = (
     "fin (`_partie-N`, `_sous-agent-…`), avec `git mv`, dans un commit séparé, "
     "puis relancer l'export (skill archiver-les-conversations, section 3). Rien "
     "n'a été écrit."
+)
+
+# Refus quand la liste des mots à masquer du dépôt manque alors qu'une autre
+# est sur le poste (`other_mask_files`) : l'export archiverait tout sans
+# masquer (revue de sécurité de la pile). Seul le nombre des autres listes est
+# donné : leur nom porte le préfixe d'un autre dépôt, et cette sortie peut
+# finir dans une conversation archivée.
+LOST_MASK_FILE_REFUSAL = (
+    "Liste des mots à masquer introuvable : {path} n'existe pas, alors que "
+    "{count} autre(s) liste(s) « *-mots-a-masquer.txt » sont dans {folder}. Le "
+    "préfixe du dépôt a peut-être changé (« projet.prefixe » de "
+    ".claude/kit.toml). Renommer la liste de ce dépôt à ce nom, ou créer à ce "
+    "nom un fichier vide s'il n'y a rien à masquer. Rien n'a été écrit."
 )
 STALE_MASKED_FLAG = (
     " (contient un mot de la liste à masquer : le montrer au membre, puis le "
@@ -742,6 +756,20 @@ def main(argv: list[str] | None = None) -> int:
         print(error, file=sys.stderr)
         return 1
 
+    # Avant toute écriture, y compris celle du dossier d'arrivée : une liste de
+    # mots à masquer perdue est refusée, avec ou sans .claude/kit.toml (seule
+    # exception à « sans kit.toml, comme avant » ; `LOST_MASK_FILE_REFUSAL`).
+    words_path = mask_file()
+    others = other_mask_files(words_path)
+    if others:
+        print(
+            LOST_MASK_FILE_REFUSAL.format(
+                path=words_path, count=len(others), folder=words_path.parent
+            ),
+            file=sys.stderr,
+        )
+        return 1
+
     # Affichés à chaque export : un dossier manquant se voit aussitôt.
     print("Dossiers de conversations lus :")
     for source in sources:
@@ -775,7 +803,6 @@ def main(argv: list[str] | None = None) -> int:
                 "dossiers : seule la copie la plus complète est exportée."
             )
 
-    words_path = mask_file()
     words = load_masked_words(words_path)
     if words:
         print(f"Mots à masquer lus dans {words_path} : {len(words)}")

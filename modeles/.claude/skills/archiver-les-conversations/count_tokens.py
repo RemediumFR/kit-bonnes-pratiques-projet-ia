@@ -14,7 +14,16 @@ jeton en vigueur ce jour-là (docs/consommation-ia/tarifs.csv) et le coût qui e
 découle. La branche est celle où la requête a eu lieu : une branche correspond à
 une PR. Les dossiers de conversations que le membre a listés hors du dépôt
 (~/.claude/projet-dossiers-de-conversations.txt) sont comptés aussi, sous la
-mention « (hors dépôt) » à la place de la branche.
+mention « (hors dépôt) » à la place de la branche. Le préfixe `projet` de ces
+noms est celui du dépôt (`projet.prefixe` de `.claude/kit.toml`, kit_values.py).
+
+Coûts du dépôt d'accueil (à l'essai) : un membre qui prépare ou lance ses
+travaux depuis un dépôt d'accueil y chiffre les conversations qui visent ce
+dépôt, et les dépose hors de tout dépôt, dans
+~/.claude/accueil-couts/<dossier>.csv (<dossier> : le nom que Claude Code donne
+au dossier de conversations de ce dépôt). Au comptage complet, ces lignes sont
+vérifiées puis ajoutées sous la mention « (accueil) » à la place de la branche
+(accueil_costs.py). Sans ce fichier, rien ne change.
 
 Le coût est hypothétique : l'abonnement Claude Team est un forfait, il n'est pas
 facturé au jeton. Aucun contenu de conversation n'est recopié, seulement des
@@ -24,6 +33,8 @@ Usage (depuis la racine du dépôt ou d'une copie de travail) :
     python .claude/skills/archiver-les-conversations/count_tokens.py --member Camille
     python .claude/skills/archiver-les-conversations/count_tokens.py --summary
     python .claude/skills/archiver-les-conversations/count_tokens.py --by-branch
+    python .claude/skills/archiver-les-conversations/count_tokens.py --member Camille \
+        --dir <dossier hors d'un dépôt d'équipe> --no-merge-driver
 
 Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 """
@@ -45,14 +56,22 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+import accueil_costs
+import conversation_folders
+import usage_files
 from conversation_folders import default_source_dirs
-from merge_archives import check_archive_target
+from kit_values import kit_name, load_kit_values
+from merge_archives import NOTHING_WRITTEN, check_archive_target, declared_driver
 from redaction import load_masked_words
 from stack_check import StackCheckError
 from usage_files import (
+    COST_STEP,
+    MILLION,
     OUTSIDE_REPOSITORY,
     PRICE_COLUMNS,
     RATES_FILE,
+    SESSION_ID,
+    SPEEDS,
     TOKEN_TYPES,
     CountError,
     merge_usage,
@@ -73,39 +92,37 @@ RATE_COLUMNS = [
     "releve_le",
     "source",
 ]
-SPEEDS = {"standard", "fast"}
 
 # Dossiers de conversations hors du dépôt, que le membre fait compter en plus :
 # sa liste personnelle, sur son poste et hors du dépôt, comme la liste des mots à
 # masquer de l'export. Un dossier par ligne ; un nom sans chemin désigne un
-# dossier de ~/.claude/projects.
-PERSONAL_SOURCES_FILE_NAME = (
-    "projet-dossiers-de-conversations.txt"  # <à adapter : nom du projet>
-)
+# dossier de ~/.claude/projects. Nom du kit, renommé à l'usage avec le préfixe
+# du dépôt (`.claude/kit.toml`).
+PERSONAL_SOURCES_FILE_NAME = "projet-dossiers-de-conversations.txt"
 
 # Repère du dernier comptage complet, hors du dépôt : le rappel du hook
 # conversation_guard.py le lit (même emplacement dans `.claude/hooks/`, qui ne
-# peut pas importer ce module ; un test de chaque côté fixe ce chemin).
-COUNT_MARKER = (
-    Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
-)  # <à adapter : nom du projet>
+# peut pas importer ce module ; un test de chaque côté fixe ce chemin). Le
+# dossier prend le préfixe du dépôt (`count_marker`), comme dans le hook.
+COUNT_MARKER = Path(".cache") / "projet-comptage-jetons" / "dernier-comptage.json"
+
+# Lus ici sous leur nom par l'outil de comptage du dépôt d'accueil (modèle
+# `accueil/` du kit, qui importe ce module) et par les tests : les coûts du
+# dépôt d'accueil (accueil_costs.py, voir l'en-tête), la mention qui remplace
+# leur branche, et de quoi nommer le projet d'un dossier.
+accueil_costs_file = accueil_costs.accueil_costs_file
+read_accueil_costs = accueil_costs.read_accueil_costs
+FROM_ACCUEIL = usage_files.FROM_ACCUEIL
+claude_folder_name = conversation_folders.claude_folder_name
+worktree_roots = conversation_folders.worktree_roots
+
 
 # Messages produits par Claude Code lui-même, sans appel au modèle (0 jeton).
 IGNORED_MODELS = {"<synthetic>"}
 
-MILLION = Decimal(1_000_000)
-# Coût enregistré au millionième de dollar : les prix sont donnés par million de
-# jetons, un arrondi au centime effacerait les petites conversations.
-COST_STEP = Decimal("0.000001")
-
 # Un prénom : des lettres, éventuellement séparées par une espace, une apostrophe
 # ou un tiret (« Jean-Luc », « D'Arcy »). Rien qui puisse former un chemin.
 MEMBER_NAME = re.compile(r"[^\W\d_]+(?:[ '’-][^\W\d_]+)*")
-
-# Identifiant de conversation accepté pour un dossier hors dépôt : même forme que
-# celle qu'accepte le hook (`.claude/hooks/hook_support.py`, SESSION_ID), qui ne
-# peut pas être importé d'ici. Les identifiants de Claude Code (UUID) y entrent.
-SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 @dataclass(frozen=True)
@@ -476,7 +493,17 @@ def build_rows(requests: Iterable[Request], rates: list[Rate]) -> list[dict[str,
 def personal_sources_file() -> Path:
     """Emplacement de la liste personnelle des dossiers de conversations hors
     dépôt, sur le poste du membre."""
-    return Path.home() / ".claude" / PERSONAL_SOURCES_FILE_NAME
+    return Path.home() / ".claude" / kit_name(PERSONAL_SOURCES_FILE_NAME)
+
+
+def count_marker() -> Path:
+    """Repère du dernier comptage complet, avec le préfixe du dépôt."""
+    return (
+        Path.home()
+        / COUNT_MARKER.parent.parent
+        / kit_name(COUNT_MARKER.parent.name)
+        / COUNT_MARKER.name
+    )
 
 
 def personal_source_dirs(path: Path) -> tuple[list[Path], list[Path]]:
@@ -522,6 +549,9 @@ def write_count_marker(path: Path) -> None:
 
 def count_member(args: argparse.Namespace) -> None:
     """Compte les jetons du poste et met à jour le fichier du membre."""
+    # kit.toml invalide : refus avant tout (KitValuesError, une RuntimeError,
+    # dont le message finit par « Rien n'a été écrit »).
+    load_kit_values()
     target = args.dir / member_file_name(args.member)
     rates = load_rates(args.dir / RATES_FILE)
     # Dossiers hors dépôt (liste personnelle), lus en plus de ceux du dépôt.
@@ -545,9 +575,29 @@ def count_member(args: argparse.Namespace) -> None:
             raise CountError(f"Dossier de conversations introuvable : {source}")
     # Avant d'écrire : la branche déclare le pilote de fusion et le poste l'a
     # réglé, pour que les PR du dessus intègrent ce comptage sans conflit
-    # (merge_archives.py).
-    check_archive_target(args.dir)
+    # (merge_archives.py). `--no-merge-driver` saute ce contrôle pour une
+    # destination qui ne sera jamais fusionnée (dépôt d'accueil, dépôt sans
+    # pilote), mais jamais dans une destination qui déclare le pilote.
+    if not args.no_merge_driver:
+        check_archive_target(args.dir)
+    elif (driver := declared_driver(args.dir)) is not None:
+        raise CountError(
+            "--no-merge-driver refusé : cette destination déclare un pilote de "
+            f"fusion (merge={driver}) ; lancer le comptage sans cette option. "
+            + NOTHING_WRITTEN
+        )
     existing = read_usage(target) if target.exists() else []
+    # Comptage complet : les coûts déposés par le dépôt d'accueil, lus et
+    # vérifiés avant toute écriture.
+    accueil = (
+        []
+        if args.source
+        else read_accueil_costs(
+            accueil_costs_file(Path(__file__).resolve().parent),
+            rates,
+            args.dir / RATES_FILE,
+        )
+    )
 
     # Fichiers listés une seule fois : ceux qu'on affiche sont ceux qu'on lit.
     files = [(s, p) for s in sources for p in sorted(s.rglob("*.jsonl"))]
@@ -561,13 +611,13 @@ def count_member(args: argparse.Namespace) -> None:
         print(f"Dossier de la liste personnelle introuvable, ignoré : {folder}")
     report = read_requests(files, outside)
     fresh = build_rows(report.requests, rates)
-    rows, kept, protected = merge_usage(existing, fresh)
+    rows, kept, protected = merge_usage(existing, [*fresh, *accueil])
     write_rows(target, rows)
     if not args.source:
         # Comptage complet : le rappel du hook repart de cette date. Un repère
         # impossible à écrire ne fait pas échouer le comptage, déjà enregistré.
         try:
-            write_count_marker(Path.home() / COUNT_MARKER)
+            write_count_marker(count_marker())
         except OSError as error:
             print(f"Repère du dernier comptage non écrit (rappel inchangé) : {error}")
 
@@ -584,6 +634,13 @@ def count_member(args: argparse.Namespace) -> None:
         print(
             f"{report.assumed_one_hour} requête(s) sans détail du cache, "
             "comptée(s) au tarif du cache d'une heure."
+        )
+    if accueil:
+        sessions = {row["session"] for row in accueil}
+        accueil_cost = sum((Decimal(row["cout_usd"]) for row in accueil), Decimal(0))
+        print(
+            f"Coûts de l'accueil recopiés : {len(sessions)} conversation(s), "
+            f"{accueil_cost:.2f} $"
         )
     if kept:
         print(f"{len(kept)} conversation(s) absente(s) du poste, lignes gardées.")
@@ -618,6 +675,14 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         action="append",
         help="dossier des conversations (par défaut : ceux de ce dépôt)",
+    )
+    parser.add_argument(
+        "--no-merge-driver",
+        action="store_true",
+        help=(
+            "écrire sans le contrôle du pilote de fusion des archives : "
+            "destination jamais fusionnée ; refusé si elle déclare le pilote"
+        ),
     )
     args = parser.parse_args(argv)
     try:

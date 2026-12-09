@@ -6,9 +6,10 @@ table des tarifs (`tarifs.csv`). Ce module en fixe les colonnes, vérifie chaque
 ligne dès la lecture et écrit un fichier d'un coup. Les colonnes propres à la
 table des tarifs restent dans count_tokens.py, avec sa lecture.
 
-Il sert à count_tokens.py, qui compte et écrit, et à usage_report.py, qui
-affiche les totaux. Il n'importe ni l'un ni l'autre ; count_tokens.py importe
-usage_report.py pour lancer ses affichages, jamais l'inverse.
+Il sert à count_tokens.py, qui compte et écrit, à usage_report.py, qui
+affiche les totaux, et à accueil_costs.py, qui vérifie les coûts du dépôt
+d'accueil. Il n'importe aucun d'eux ; count_tokens.py importe usage_report.py
+pour lancer ses affichages et accueil_costs.py pour ces coûts, jamais l'inverse.
 
 Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 """
@@ -16,6 +17,7 @@ Voir le skill `archiver-les-conversations` (SKILL.md, même dossier).
 from __future__ import annotations
 
 import csv
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date
@@ -56,6 +58,25 @@ LEGACY_USAGE_COLUMNS = [c for c in USAGE_COLUMNS if c != "branche"]
 # n'a pas à entrer dans le dépôt. Les espaces et les parenthèses garantissent
 # qu'aucune branche Git ne porte ce nom.
 OUTSIDE_REPOSITORY = "(hors dépôt)"
+
+# Écrit à la place de la branche pour les coûts des conversations du dépôt
+# d'accueil qui ont préparé ou lancé un travail dans ce dépôt (count_tokens.py,
+# à l'essai) : quoi que dise le fichier recopié, jamais une branche de ce dépôt.
+FROM_ACCUEIL = "(accueil)"
+
+# Vitesses de la colonne `vitesse`, dans les comptages et la table des tarifs.
+SPEEDS = {"standard", "fast"}
+
+# Les prix sont donnés par million de jetons.
+MILLION = Decimal(1_000_000)
+# Coût enregistré au millionième de dollar : les prix sont donnés par million de
+# jetons, un arrondi au centime effacerait les petites conversations.
+COST_STEP = Decimal("0.000001")
+
+# Identifiant de conversation accepté pour un dossier hors dépôt : même forme que
+# celle qu'accepte le hook (`.claude/hooks/hook_support.py`, SESSION_ID), qui ne
+# peut pas être importé d'ici. Les identifiants de Claude Code (UUID) y entrent.
+SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 class CountError(Exception):

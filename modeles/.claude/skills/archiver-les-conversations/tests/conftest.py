@@ -25,6 +25,15 @@ from pathlib import Path
 
 import pytest
 
+# Les tests éprouvent toujours les valeurs du kit, même dans un dépôt qui a son
+# `.claude/kit.toml` : la variable `KIT_TOML` désigne ici un fichier absent,
+# avant tout import d'un script, et les scripts lancés par les tests en héritent.
+# Un test qui éprouve kit.toml règle la variable sur son propre fichier.
+ABSENT_KIT_TOML = (
+    Path(__file__).resolve().parent / "kit-toml-absent-pour-les-tests.toml"
+)
+os.environ["KIT_TOML"] = str(ABSENT_KIT_TOML)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Prénom fictif du membre dont on exporte les conversations.
@@ -94,6 +103,27 @@ class FakeGitHub:
         if not self.arguments_file.exists():
             return []
         return self.arguments_file.read_text(encoding="utf-8").splitlines()
+
+
+@pytest.fixture(autouse=True)
+def personal_folder_of_the_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dossier personnel vide par défaut : les scripts y lisent des listes
+    propres au poste (mots à masquer, dossiers de conversations, coûts de
+    l'accueil), et l'export refuse quand une liste de mots à masquer d'un autre
+    dépôt y est sans celle de ce dépôt (revue de sécurité de la pile). Un test
+    ne doit dépendre ni des listes du membre, ni les lire. La configuration Git
+    du membre reste lue (identité des commits des tests qui ne l'isolent pas) ;
+    `empty_home` et les autres dossiers personnels des tests remplacent
+    celui-ci."""
+    git_config = Path.home() / ".gitconfig"
+    if "GIT_CONFIG_GLOBAL" not in os.environ and git_config.is_file():
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(git_config))
+    home = tmp_path / "dossier-personnel-du-test"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
 
 
 @pytest.fixture(autouse=True)

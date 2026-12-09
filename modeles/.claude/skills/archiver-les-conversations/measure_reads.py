@@ -10,7 +10,11 @@ réponses qui le suivent dans la conversation). Trois rapports :
 - `contexte` : la taille du chargement de départ, ce qui est relu ensuite, les
   documents lus pour s'informer ou pour être modifiés, la façon de les lire ;
 - `skills` : le skill attendu a-t-il été ouvert quand la conversation modifiait
-  un modèle, une migration, des tests ou du code backend ?
+  un modèle, une migration, des tests ou du code backend ? Et le `DEPOT.md` de
+  chaque skill ouvert (consignes propres au dépôt, à l'essai) a-t-il été lu ?
+
+Les dossiers du code backend sont ceux de `projet.dossiers_code` dans
+`.claude/kit.toml` (kit_values.py), `backend` sans ce fichier.
 
 Méthode de l'audit qui s'en sert : `docs/consommation-ia/modele-audit.md`, qui dit
 aussi quand refaire la mesure (`--since`, pour ne lire que les conversations
@@ -35,10 +39,11 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from conversation_folders import default_source_dirs, worktree_roots
+from kit_values import KIT_CODE_FOLDERS, load_kit_values
 from usage_files import OUTSIDE_REPOSITORY
 
 # Outils qui modifient un fichier.
@@ -46,7 +51,7 @@ EDIT_TOOLS = frozenset({"Edit", "Write", "NotebookEdit", "MultiEdit"})
 # Une commande qui lit un document : un de ces mots, et un chemin de document.
 READ_VERBS = re.compile(r"\b(cat|sed|head|tail|git show|Get-Content|awk|less|type)\b")
 DOC_PATH = re.compile(
-    r"(CLAUDE\.md|docs/[\w./-]+?\.md|\.claude/skills/[\w-]+/SKILL\.md)"
+    r"(CLAUDE\.md|docs/[\w./-]+?\.md|\.claude/skills/[\w-]+/(?:SKILL|DEPOT)\.md)"
 )
 # Estimation grossière, la même que celle de l'audit (modele-audit.md).
 BYTES_PER_TOKEN = 4
@@ -64,8 +69,14 @@ EventKind = Literal[
     "grep",  # recherche (Grep, Glob)
 ]
 
-# Catégories des documents (docs/, CLAUDE.md, skills lus comme fichiers).
-DOCUMENTS = frozenset({"docs", "CLAUDE.md", "skill (lu comme fichier)"})
+# Consignes propres au dépôt d'un skill (`.claude/skills/<nom>/DEPOT.md`).
+DEPOT_CATEGORY = "consignes du dépôt (DEPOT.md)"
+DEPOT_FILE = "DEPOT.md"
+# Catégories des documents (docs/, CLAUDE.md, skills lus comme fichiers, leurs
+# consignes du dépôt).
+DOCUMENTS = frozenset({"docs", "CLAUDE.md", "skill (lu comme fichier)", DEPOT_CATEGORY})
+# Dossier des skills du dépôt : ce skill est l'un d'eux.
+SKILLS_DIR = Path(__file__).resolve().parents[1]
 # Lectures de fichier : par l'outil Read, ou par une commande (sed, git show…).
 READ_KINDS: frozenset[EventKind] = frozenset({"read", "read_cmd"})
 # Même mention que dans les comptages de jetons (usage_files.py).
@@ -181,6 +192,8 @@ def category(relative: str) -> str:
         return "docs"
     if relative.startswith(".claude/skills/") and relative.endswith("SKILL.md"):
         return "skill (lu comme fichier)"
+    if relative.startswith(".claude/skills/") and relative.endswith(f"/{DEPOT_FILE}"):
+        return DEPOT_CATEGORY
     if relative.startswith(".claude/"):
         return ".claude (hooks, scripts…)"
     if relative.startswith("legacy/"):
@@ -655,37 +668,74 @@ class ExpectedSkill:
     skills: tuple[str, ...]
 
 
-def _backend(path: str) -> bool:
-    # <à adapter : dossiers du code serveur (backend, second service…)>
-    return path.startswith(("backend/",))
+def _backend(
+    path: str,
+    code_folders: Sequence[str] = KIT_CODE_FOLDERS,
+    ignore_case: bool = False,
+) -> bool:
+    """Fichier sous un dossier du code serveur (`projet.dossiers_code`).
+
+    Chaque dossier est ramené à sa forme simple, comme le fait le rappel de
+    skill (`.claude/hooks/skill_reminder.py`) : « ./backend », « backend//api »
+    ou « backend\\api » désignent le même dossier que « backend », « backend/api ».
+    `ignore_case` : casse ignorée, comme le rappel de skill ; seulement pour les
+    dossiers lus dans kit.toml, pour qu'un dépôt sans lui mesure comme avant.
+    """
+    simple = (
+        PurePosixPath(folder.replace("\\", "/")).as_posix() for folder in code_folders
+    )
+    prefixes = tuple(f"{folder}/" for folder in simple)
+    if ignore_case:
+        return path.lower().startswith(tuple(p.lower() for p in prefixes))
+    return path.startswith(prefixes)
 
 
-EXPECTED_SKILLS = (
-    ExpectedSkill(
-        "modifie frontend/src (.ts, .tsx)",
-        lambda path: (
-            path.startswith("frontend/src/")
-            and path.endswith((".ts", ".tsx"))
-            and ".test." not in path
+def expected_skills(
+    code_folders: Sequence[str] = KIT_CODE_FOLDERS,
+    ignore_case: bool = False,
+) -> tuple[ExpectedSkill, ...]:
+    """Skills attendus selon les fichiers modifiés ; `code_folders` : dossiers
+    du code serveur (`projet.dossiers_code` de kit.toml), comparés sans tenir
+    compte de la casse si `ignore_case`."""
+
+    def backend(path: str) -> bool:
+        return _backend(path, code_folders, ignore_case)
+
+    return (
+        ExpectedSkill(
+            "modifie frontend/src (.ts, .tsx)",
+            lambda path: (
+                path.startswith("frontend/src/")
+                and path.endswith((".ts", ".tsx"))
+                and ".test." not in path
+            ),
+            (
+                "ecrire-du-typescript",
+                "concevoir-un-ecran",
+                "verifier-dans-l-application",
+            ),
         ),
-        ("ecrire-du-typescript", "concevoir-un-ecran", "verifier-dans-l-application"),
-    ),
-    ExpectedSkill(
-        "modifie un modèle ou une migration",
-        lambda path: _backend(path) and ("/models" in path or "/migrations/" in path),
-        ("modeliser-les-donnees",),
-    ),
-    ExpectedSkill(
-        "modifie des tests pytest",
-        lambda path: _backend(path) and "/tests/" in path,
-        ("ecrire-des-tests",),
-    ),
-    ExpectedSkill(
-        "modifie du code backend (hors tests)",
-        lambda path: _backend(path) and path.endswith(".py") and "/tests/" not in path,
-        ("preparer-une-modification",),
-    ),
-)
+        ExpectedSkill(
+            "modifie un modèle ou une migration",
+            lambda path: (
+                backend(path) and ("/models" in path or "/migrations/" in path)
+            ),
+            ("modeliser-les-donnees",),
+        ),
+        ExpectedSkill(
+            "modifie des tests pytest",
+            lambda path: backend(path) and "/tests/" in path,
+            ("ecrire-des-tests",),
+        ),
+        ExpectedSkill(
+            "modifie du code backend (hors tests)",
+            lambda path: (
+                backend(path) and path.endswith(".py") and "/tests/" not in path
+            ),
+            ("preparer-une-modification",),
+        ),
+    )
+
 
 # Documents que `preparer-une-modification` faisait lire à chaque fois.
 PLAN_DOCUMENTS = (
@@ -699,23 +749,24 @@ PLAN_DOCUMENTS = (
 
 def skill_opened(conversation: Conversation, skill: str) -> bool:
     """Le skill a été ouvert : par l'outil Skill, ou en lisant son SKILL.md
-    sans le modifier ensuite."""
-    skill_file = f".claude/skills/{skill}/SKILL.md"
-    return any(
-        (event.kind == "skill" and event.target == skill)
-        or (
-            event.kind in READ_KINDS
-            and event.target == skill_file
-            and not event.for_edit
-        )
-        for event in conversation.events
-    )
+    sans le modifier ensuite (définition écrite une fois, dans `opening_answer`)."""
+    return opening_answer(conversation, skill) is not None
 
 
-def report_skills(conversations: list[Conversation]) -> list[str]:
-    """Rapport `skills` : skill attendu ouvert, documents lus avant de modifier."""
+def report_skills(
+    conversations: list[Conversation],
+    code_folders: Sequence[str] = KIT_CODE_FOLDERS,
+    depot_skills: Sequence[str] | None = None,
+    ignore_case: bool = False,
+) -> list[str]:
+    """Rapport `skills` : skill attendu ouvert, documents lus avant de modifier,
+    DEPOT.md lu après l'ouverture de son skill.
+
+    `code_folders` : dossiers du code serveur ; `depot_skills` : skills qui ont
+    un DEPOT.md, ceux du dossier des skills du dépôt par défaut.
+    """
     lines = ["== Skill attendu ouvert (outil Skill ou lecture du SKILL.md)"]
-    for expected in EXPECTED_SKILLS:
+    for expected in expected_skills(code_folders, ignore_case):
         concerned = [
             c for c in conversations if any(map(expected.matches, c.edited_files))
         ]
@@ -759,7 +810,93 @@ def report_skills(conversations: list[Conversation]) -> list[str]:
         "== Skills lus en 5 morceaux ou plus dans une conversation (nombre de conversations)",
         *(f"- {target} : {count}" for target, count in many.most_common(8)),
     ]
+    present = skills_with_depot() if depot_skills is None else sorted(depot_skills)
+    return [*lines, "", *report_depots(conversations, present)]
+
+
+def skills_with_depot(skills_dir: Path | None = None) -> list[str]:
+    """Skills du dépôt qui ont un DEPOT.md aujourd'hui (dossier absent : aucun)."""
+    folder = SKILLS_DIR if skills_dir is None else skills_dir
+    if not folder.is_dir():
+        return []
+    return sorted(path.parent.name for path in folder.glob(f"*/{DEPOT_FILE}"))
+
+
+def opening_answer(conversation: Conversation, skill: str) -> int | None:
+    """Numéro de la réponse qui a ouvert le skill la première fois (même
+    définition que `skill_opened`), ou None."""
+    skill_file = f".claude/skills/{skill}/SKILL.md"
+    answers = [
+        event.answer_index
+        for event in conversation.events
+        if (event.kind == "skill" and event.target == skill)
+        or (
+            event.kind in READ_KINDS
+            and event.target == skill_file
+            and not event.for_edit
+        )
+    ]
+    return min(answers) if answers else None
+
+
+def depot_reads(conversation: Conversation, skill: str) -> list[int]:
+    """Numéros des réponses qui ont lu le DEPOT.md du skill pour s'informer
+    (lu pour être modifié : non compté)."""
+    depot_file = f".claude/skills/{skill}/{DEPOT_FILE}"
+    return [
+        event.answer_index
+        for event in conversation.events
+        if event.kind in READ_KINDS
+        and event.target == depot_file
+        and not event.for_edit
+    ]
+
+
+def report_depots(
+    conversations: list[Conversation], depot_skills: Sequence[str]
+) -> list[str]:
+    """Section « DEPOT.md lu après l'ouverture de son skill ».
+
+    Comparaison sur le numéro de réponse, pas sur l'ordre des lectures : une
+    seule commande qui lit les deux fichiers range DEPOT.md avant SKILL.md
+    (ordre alphabétique). « Lu ensuite » : dans la réponse qui ouvre le skill
+    ou après ; « aussitôt » : dans cette réponse ou la suivante.
+    """
+    header = (
+        "== DEPOT.md lu après l'ouverture de son skill "
+        f"(DEPOT.md présents aujourd'hui : {len(depot_skills)})"
+    )
+    lines = [header]
+    if not depot_skills:
+        return [*lines, "Aucun DEPOT.md dans ce dépôt."]
+    for skill in depot_skills:
+        opened = read_after = read_at_once = 0
+        for conversation in conversations:
+            start = opening_answer(conversation, skill)
+            if start is None:
+                continue
+            opened += 1
+            later = [
+                answer for answer in depot_reads(conversation, skill) if answer >= start
+            ]
+            read_after += bool(later)
+            read_at_once += any(answer <= start + 1 for answer in later)
+        lines.append(
+            f"- {skill} : ouvert dans {opened} conversations ; DEPOT.md lu "
+            f"ensuite : {read_after} ; dont aussitôt : {read_at_once}"
+        )
+    lines.append(
+        "Limite : les DEPOT.md sont ceux du dossier au moment de la mesure ; une "
+        "conversation plus ancienne qu'eux compte comme un oubli (--since)."
+    )
     return lines
+
+
+def _skills_with_kit_values(conversations: list[Conversation]) -> list[str]:
+    """Rapport `skills` avec les dossiers du code de kit.toml, comparés sans
+    tenir compte de la casse ; sans kit.toml, ceux du kit, comme avant."""
+    values = load_kit_values()
+    return report_skills(conversations, values.code_folders, ignore_case=values.found)
 
 
 # Rapports, par nom : chacun reçoit les conversations principales et celles
@@ -767,7 +904,7 @@ def report_skills(conversations: list[Conversation]) -> list[str]:
 REPORTS: dict[str, Callable[[list[Conversation], list[Conversation]], list[str]]] = {
     "lectures": report_reads,
     "contexte": lambda conversations, _subagents: report_context(conversations),
-    "skills": lambda conversations, _subagents: report_skills(conversations),
+    "skills": lambda conversations, _subagents: _skills_with_kit_values(conversations),
 }
 
 
@@ -858,6 +995,9 @@ def main(argv: list[str] | None = None) -> int:
     reports = list(REPORTS) if args.report == "tout" else [args.report]
     here = Path(__file__).resolve().parent
     try:
+        # kit.toml invalide : refus avant toute lecture (KitValuesError, une
+        # RuntimeError).
+        load_kit_values()
         sources: list[Path] = args.source or default_source_dirs(here)
         roots = [root.as_posix() for root in worktree_roots(here)]
         for source in sources:
@@ -865,7 +1005,8 @@ def main(argv: list[str] | None = None) -> int:
                 raise OSError(f"Dossier de conversations introuvable : {source}")
         lines = run(sources, reports, args.since, roots)
     except (RuntimeError, OSError) as error:
-        # RuntimeError : dépôt Git introuvable (default_source_dirs).
+        # RuntimeError : dépôt Git introuvable (default_source_dirs), ou
+        # kit.toml invalide (kit_values.py).
         print(error, file=sys.stderr)
         return 1
     # Sous Windows, la console n'est pas toujours en UTF-8 : les accents des
