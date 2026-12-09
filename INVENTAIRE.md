@@ -451,6 +451,24 @@ Ajout des suites de la revue du 29/11/2026, à l'essai sous la nouvelle règle
 |---|---|
 | Garde-fous du kit lui-même (`.claude/settings.json` à la racine, `.gitignore` des réglages personnels) : hook `Stop` qui lance `modeles/.claude/hooks/turn_guard.py`, règles `deny` (Bash et PowerShell) qui freinent les formes courantes de `gh pr merge` et de l'envoi vers `main` | hook essayé à la main avec la commande du réglage (refus d'un tour sans modèle, tour conforme accepté, interrupteur) ; règles `deny` pas encore essayées, et sans garantie : une autre écriture de la commande passe (`bash -c`, `git -C`, `gh api`), et `main` n'est pas protégée sur GitHub. Effet après la fusion pour les sessions dont l'application crée la copie de travail. À garder, corriger ou retirer après les premiers usages |
 
+Consignes du dépôt et paramètres par dépôt, entrés à l'essai le 02/12/2026 sous
+la règle du 29/11/2026 (`CLAUDE.md` du kit), après un essai dans un dépôt qui
+utilise le kit (une bibliothèque sans dépôt distant, créée depuis un dépôt
+d'accueil le même jour). Section 10, entrée du même nom. Chaque ligne est à
+garder, corriger ou retirer après les premiers usages.
+
+| Point | État au 02/12/2026 |
+|---|---|
+| Ligne de tête des 20 skills du kit : lire le `DEPOT.md` de leur dossier, qui complète ou remplace des points du skill et prime sur lui ; rubrique « Consignes du dépôt » de `modeles/CLAUDE.md` ; « Consignes du dépôt appliquées » dans le plan, la description et le modèle de PR | éprouvé dans le dépôt d'essai (quatre `DEPOT.md`, dont des remplacements et un désaccord placé exprès). Non isolé : ce qui fait lire `DEPOT.md`, la ligne de tête ou `CLAUDE.md` ; à mesurer par le rapport `skills` de `measure_reads.py` |
+| Valeurs du dépôt : les 27 repères des skills deviennent « valeur du dépôt « clé », dans `DEPOT.md` » (26 clés), données par des puces « Valeur « clé » : … » des « Ajouts » | jamais éprouvé tel quel : le dépôt d'essai n'avait pas de skill à valeurs. Risque : un skill en squelette (`lancer-la-demo`, 8 valeurs) devient peu lisible sans son `DEPOT.md` ; une clé renommée dans le kit casse les `DEPOT.md` des dépôts (le test le dit à la mise à jour) |
+| Test de forme des `DEPOT.md` (`modeles/.claude/hooks/tests/test_depot_md.py`) : rubriques, remplacements (citation présente dans le skill, consigne, risque), et, avec `.claude/kit.toml`, chaque valeur attendue | repris du dépôt d'essai et étendu. La ligne de tête n'est contrôlée que sur les skills du kit, nommés dans le test (`KIT_SKILLS`, tenue égale au dossier des skills par un test qui ne tourne que dans le kit) : un skill propre au dépôt n'est jamais refusé. Limite : le test ne voit pas une contradiction écrite dans les « Ajouts » ; la règle de `CLAUDE.md` la couvre |
+| `.claude/kit.toml` : commit du kit, valeurs du dépôt (préfixe des noms, dossiers du code, seuils, règles Semgrep), contrôles coupés chacun avec son risque ; lu par `hook_support.py` (hooks), `kit_values.py` (scripts du skill d'archivage), avec les règles de `kit_rules.py`, en deux copies identiques que vérifie un test, et par `ci-socle.yml` ; nouveau hook de démarrage `kit_status.py` (`--check`, `--valeur`) ; règle `ask` sur `Edit(./.claude/kit.toml)` ; exemple `kit.exemple.toml` | jamais éprouvé dans un projet : seul `--check` a tourné sur le fichier du dépôt d'essai (valide une fois `schema = 1` ajouté). Sans fichier, valeurs du kit. Fichiers du tronc commun, quels que soient les modules : `.claude/hooks/kit_status.py`, `hook_support.py` et `kit_rules.py`, dont `ci-socle.yml` dépend désormais. Limites écrites dans `modeles/docs/outils.md`, « Paramètres du dépôt (kit.toml) » : couper `verification_version` fait aussi taire le résumé de `bienvenue.md` et l'avertissement du pilote ; le rappel du comptage dit toujours « une fois par semaine » ; la règle `ask` ne couvre pas une commande shell ; changer le préfixe d'un dépôt en service perd l'état des hooks |
+| `count_tokens.py --no-merge-driver` (destination sans pilote de fusion, refusée si la destination déclare un pilote, quel qu'il soit, nommé dans le refus) et coûts des conversations du dépôt d'accueil recopiés sous « (accueil) » (`~/.claude/accueil-couts/<dossier>.csv`), chaque ligne vérifiée : nombres en chiffres ASCII et bornés, date AAAA-MM-JJ, modèle présent dans la table des tarifs, coût égal aux jetons × prix de la ligne à un millionième de dollar près | jamais éprouvés dans un projet : tests et un essai à la main dans un dépôt temporaire. Sans le fichier de l'accueil, la sortie ne change pas |
+| `measure_reads.py`, rapport `skills` : `DEPOT.md` lu après l'ouverture de son skill (lu ensuite, lu aussitôt) | testé sur des conversations fabriquées ; jamais lancé sur de vraies conversations |
+| Modèle `accueil/` : procédures « créer », « équiper » et « mettre à jour » un dépôt ; règles de lecture avant un plan, registre des lancements et ligne repère ; outils `lister_skills.py` (hook de démarrage) et `compter_jetons.py` (comptage du poste, dépôt des coûts de l'accueil) et leurs 49 tests ; `journal/` | outils et règles éprouvés sur le premier poste qui a un accueil (plusieurs sessions lancées, dont celles de ce chantier). Procédures écrites d'après la création du dépôt d'essai, jamais suivies telles quelles pour un vrai dépôt ; les premiers pas de « créer » (dossier, `git init`, copie par `git archive` sans conversion des fins de ligne, premier commit) ont été rejoués dans un dossier temporaire. Limites : une conversation en cours d'écriture peut empêcher le comptage d'un projet ; les tests du comptage sont sautés hors du kit tant que le kit lu sur `origin/main` n'a pas `accueil_costs.py` |
+| Collecte pytest : commandes exactes des deux dossiers de tests dans `preparer-la-pr` (section 3) et `modeles/README.md` ; étape `testpaths` dans la procédure « créer » de l'accueil | constat de l'essai : un `pytest` nu à la racine d'un dépôt ne collecte pas les tests des hooks. Pas de `pytest.ini` dans les modèles : il l'emporterait sur le `pyproject.toml` d'un dépôt (documentation de pytest, non essayé) |
+| Tâche remise à plus tard : la liste de contrôle de l'étape, pas les questions ouvertes | règle du kit gardée ; l'écart venait du dépôt d'essai, qui déclare lui-même son remplacement, hors de ce chantier |
+
 ## 9. Scénarios de vérification de la mise à jour
 
 1. Rien ne se perd : chaque ligne de la section 3 est dans le kit, ou dans la section 4
@@ -1840,6 +1858,132 @@ sept de préférence, six suggestions ; toutes vérifiées puis corrigées par
 décision du membre du 30/11/2026, sauf le doublon des deux leçons avec le mode
 boosté, gardé (section 8). Résultats des vérifications dans la description de
 la PR.
+
+### Consignes du dépôt et paramètres par dépôt, à l'essai (02/12/2026)
+
+Hors des mises à jour : chantier préparé dans le dépôt d'accueil du poste d'un
+membre (plan de décisions et spécification validée, gardés hors du kit), après
+un essai dans un dépôt qui utilise le kit. Aucun état du projet d'origine n'est
+lu. Écrit sur `origin/main` (`15baa8d`), en cinq branches locales empilées, une
+par sujet : `feat/kit-toml-hooks`, `feat/kit-toml-scripts`,
+`feat/accueil-procedures`, `feat/consignes-du-depot`, puis celle-ci,
+`docs/inventaire-consignes-du-depot`. Réalisé par des sessions lancées depuis
+l'accueil, avec les réponses du membre données pendant une avancée autonome ;
+deux relectures indépendantes faites dans d'autres sessions, chacune suivie
+de ses corrections (deux tableaux ci-dessous). Décision du membre, tenue
+dans toutes les branches : un dépôt sans `.claude/kit.toml` se comporte comme
+avant, sauf l'export des conversations quand la liste des mots à masquer est
+perdue (exception décidée après la revue de sécurité, plus bas), et aucun
+fichier de tests existant ne change, sauf les deux `conftest.py`. Repères : 147 lignes dans 64 fichiers de `modeles/` avant, 98
+lignes dans 40 fichiers après ; 12 lignes dans 6 fichiers de `accueil/`, avant
+comme après.
+
+| Branche | Fichiers | Ce qui a été fait |
+|---|---|---|
+| `feat/kit-toml-hooks` | `modeles/.claude/hooks/` : `hook_support.py`, `kit_status.py` et `kit_rules.py` (nouveaux), les huit hooks à repère, `pr_followup_guard.py`, `project_guard.py`, `tests/conftest.py`, trois tests nouveaux ; `settings.json`, `kit.exemple.toml` (nouveau) ; `ci-socle.yml`, `ci-skills.yml` | lecture de `.claude/kit.toml` (schéma, une erreur invalide tout le fichier), noms par le préfixe, interrupteurs des contrôles, seuils, dossiers du code ; hook de démarrage qui affiche les contrôles coupés et leur risque ; CI qui contrôle le fichier et y lit ses règles Semgrep ; 12 repères des hooks et 2 de la CI retirés. Tests des hooks : 961 avant, 1048 après |
+| `feat/kit-toml-scripts` | dossier du skill `archiver-les-conversations` : `kit_values.py`, `kit_rules.py` et `accueil_costs.py` (nouveaux), `count_tokens.py`, `usage_files.py`, `measure_reads.py`, `merge_archives.py`, `redaction.py`, `tests/conftest.py`, trois tests nouveaux (`test_count_tokens_kit.py`, `test_measure_reads_depot.py`, `test_kit_values.py`) ; `modeles/.gitattributes` (commentaire) | lecteur jumeau de `kit.toml` ; `--no-merge-driver` ; coûts de l'accueil sous « (accueil) » ; section `DEPOT.md` du rapport `skills` ; 5 repères des scripts retirés. Tests du skill : 295 avant, 366 après |
+| `feat/accueil-procedures` | `accueil/` : `README.md`, `CLAUDE.md`, `.claude/settings.json`, `docs/depots.md`, `outils/README.md` ; nouveaux : `outils/lister_skills.py`, `outils/compter_jetons.py`, leurs tests, `journal/README.md`, `journal/lancements.csv`, `journal/demandes/.gitkeep`, `.gitignore` | procédures « créer », « équiper », « mettre à jour » ; règles de lecture avant un plan, registre et ligne repère ; outils repris du poste, généralisés, sans nom de dépôt ni du poste (28 tests sur le poste, 45 dans le kit) |
+| `feat/consignes-du-depot` | les 20 `SKILL.md`, `cloturer-session/references/modele-compte-rendu.md`, `modeles/.claude/hooks/tests/test_depot_md.py` (nouveau), `modeles/CLAUDE.md`, `modeles/.github/pull_request_template.md`, `modeles/docs/outils.md`, `modeles/README.md` | ligne de tête ; 27 repères des skills en valeurs du dépôt ; test de forme des `DEPOT.md`, dont la ligne de tête contrôlée sur les seuls skills du kit (commit de correction) ; rubrique « Consignes du dépôt » ; « Paramètres du dépôt (kit.toml) » ; commandes pytest exactes ; skill d'archivage à jour des options de la branche 2. Tests des hooks : 1093 passent, 2 sautés |
+| `docs/inventaire-consignes-du-depot` | `INVENTAIRE.md`, `README.md`, `CLAUDE.md` du kit | section 8 (ajouts à l'essai), cette entrée, recomptage des repères et tableau des repères ; règle du kit pour les valeurs des skills et la liste `KIT_SKILLS` |
+
+Décisions du membre (spécification, rubrique « Validation », et réponses
+pendant la réalisation) :
+
+| Question | Décision |
+|---|---|
+| Ordre des branches | outils d'abord ; skills et documents en branche 4, qui décrit des outils existants |
+| Garde des envois | non coupable par `kit.toml` |
+| Valeurs attendues d'un skill | dans les « Ajouts », puce « Valeur « clé » : … » ; pas de troisième rubrique |
+| Tronc commun | `kit_status.py`, `hook_support.py` et `kit_rules.py` ; variable `KIT_TOML` réglée par les `conftest.py` |
+| CI | `ci-socle.yml` seul lit `kit.toml` ; `ci-backend.yml` et `ci-frontend.yml` gardent leurs squelettes |
+| Options du comptage | `--no-merge-driver` seulement ; ni `--rates` ni `--repository` |
+| Coût de l'accueil | mention « (accueil) » pour ce premier essai |
+| pytest | commandes exactes dans `preparer-la-pr` et `modeles/README.md` ; étape `testpaths` dans les procédures |
+| Tâche remise à plus tard | liste de contrôle gardée |
+| Rappel de `DEPOT.md` par un hook | pas dans ce chantier |
+| Couplage de `verification_version`, texte du rappel figé, règle `ask` et commande shell | gardés pour l'essai, écrits comme limites dans `modeles/docs/outils.md` |
+| Nouveaux tests | dans des fichiers à part, aucun fichier de tests existant modifié |
+| Skill propre à un dépôt sans ligne de tête | jamais refusé : contrôle limité aux skills du kit |
+| Liste des mots à masquer du dépôt absente, autre liste sur le poste | l'export refuse, avec ou sans `kit.toml` : seule exception à « sans `kit.toml`, comme avant » (après la revue de sécurité) |
+
+Corrections de la relecture indépendante, une par branche, chacune dans un
+commit à part sur la branche qui avait introduit le défaut ; chaque refus
+ajouté a son test, qui échoue sans la correction :
+
+| Branche | Défauts corrigés |
+|---|---|
+| `feat/kit-toml-hooks` | `kit.toml` trop imbriqué (la pile de `tomllib` dépassée coupait les hooks en silence ou faisait refuser toute commande) ou entier trop long : fichier invalide, valeurs du kit ; fichier avec BOM nommé comme tel ; commit nul et date hors JJ/MM/AAAA refusés ; `schema = 1.0` refusé |
+| `feat/kit-toml-scripts` | mêmes règles dans `kit_values.py`, toujours jumeau des hooks ; son refus renvoie au schéma, plus à un hook absent d'un dépôt sans hooks ; lignes des coûts de l'accueil vérifiées (section 8) ; dossiers du code ramenés à leur forme simple par la mesure des lectures ; `--no-merge-driver` cite le pilote trouvé |
+| `feat/accueil-procedures` | `compter_jetons.py` ne dit « Rien n'a été écrit » que si c'est vrai, sinon liste les fichiers déjà écrits ; « Créer un dépôt » crée le dossier et lance `git init` avant la copie |
+| `feat/consignes-du-depot` | test de forme : un champ vide n'avale plus le libellé qui le suit ; tout titre autre qu'un bloc `###` refusé sous « Remplacements » ; une clé mal écrite dans un skill refusée ; commandes du pilote avec `<prefixe>` dans le skill d'archivage ; schéma de `docs/outils.md` à jour |
+| `docs/inventaire-consignes-du-depot` | plus aucun repère du registre d'un poste dans le kit ; cette entrée et la section 8 à jour |
+
+Corrections de la seconde relecture, sur les corrections, de même :
+
+| Branche | Défauts corrigés |
+|---|---|
+| `feat/kit-toml-hooks` | une date TOML native (`date_import` sans guillemets) nommée comme telle, au lieu de « manque » ; `kit.exemple.toml` refusé tel quel (commit nul, date modèle), pour qu'une copie oubliée ne passe pas, et valide une fois ces deux lignes remplies, ce que son test vérifie ; dossier du code avec espace au bord ou caractère de contrôle refusé |
+| `feat/kit-toml-scripts` | mêmes règles dans `kit_values.py`, dont le refus ne renvoie plus qu'aux erreurs du fichier ; un modèle des coûts de l'accueil absent de la table des tarifs du dépôt fait dire de mettre à jour cette table, avec son chemin ; casse ignorée pour les dossiers du code lus dans `kit.toml`, comme le rappel de skill (sans `kit.toml`, la comparaison d'avant) |
+| `feat/accueil-procedures` | `reperes.csv` écrit d'un coup, par un fichier temporaire |
+| `feat/consignes-du-depot` | test de forme : les lignes d'un bloc de code balisé ne sont ni des titres ni des remplacements ; schéma de `docs/outils.md` à jour |
+| `docs/inventaire-consignes-du-depot` | cette entrée et la section 8 à jour ; messages de commit de la pile sans repère d'un poste ni étiquette interne de relecture |
+
+Après `/simplify`, corrections de la relecture structurelle, chacune dans un
+commit de la branche qui avait introduit le code ; aucune sortie ne change,
+sauf le cas d'échec corrigé dans `feat/accueil-procedures`, qui a son test :
+
+| Branche | Ce qui a changé |
+|---|---|
+| `feat/kit-toml-hooks` | règles de `kit.toml` dans `kit_rules.py` (nouveau), dont le skill d'archivage a une copie identique ; `hook_support.py` ne garde que le lecteur des hooks ; seuil, délai du comptage et dossiers du code lus dans les paramètres, sans copie des valeurs du kit dans les hooks |
+| `feat/kit-toml-scripts` | `kit_values.py` sur la copie de `kit_rules.py` ; test d'égalité des octets des deux copies à la place de la comparaison du source ; recopie des coûts de l'accueil dans `accueil_costs.py` (nouveau), constantes partagées dans `usage_files.py` ; trois simplifications laissées par `/simplify` |
+| `feat/accueil-procedures` | coûts de l'accueil non déposés quand son comptage échoue, au lieu d'un fichier vide qui effaçait le dépôt précédent ; modules du kit extraits sans liste, en une commande Git ; un seul `git()`, dans `lister_skills.py` |
+| `feat/consignes-du-depot` | `docs/outils.md` et `modeles/README.md` : `kit_rules.py` avec `hook_support.py` |
+| `docs/inventaire-consignes-du-depot` | `README.md` et cette entrée |
+
+Revue de sécurité de la pile (08/12/2026), après ces corrections : faite en
+lecture seule par une session, ses hypothèses éprouvées sur des copies par une
+seconde session, sur un autre modèle ; huit hypothèses, toutes confirmées.
+Corrections validées, chacune dans un commit de la branche qui avait introduit
+le code, avec un test qui échoue sans elle ; aucune autre sortie ne change :
+
+| Branche | Ce qui a changé |
+|---|---|
+| `feat/kit-toml-hooks` | `mode_booste` coupé pendant une chaîne validée : chaîne suspendue (envoi, PR, PR prête refusés), au lieu d'un jugement en mode normal, qui ne refuse pas un envoi hors du plan ; « mode boosté : stop » lu même mode coupé, s'il y a une chaîne à clore ; au démarrage, dix erreurs d'un `kit.toml` invalide au plus, puis leur nombre, présentées comme texte du dépôt (`--check` reste complet) ; bornes hautes des seuils (1 000 000 et 31) ; un test de la pile change d'attendu, pour le mode coupé |
+| `feat/kit-toml-scripts` | l'export refuse, sans rien écrire, quand la liste des mots à masquer du dépôt manque et qu'une autre est dans `~/.claude` (préfixe changé, ou dépôt mis à jour sans le régler) ; un fichier vide au bon nom dit « rien à masquer » ; copie de `kit_rules.py` ; `conftest.py` : dossier personnel vide par défaut, un test existant lisant celui du poste |
+| `feat/accueil-procedures` | `lister_skills.py` n'affiche que les noms au format d'un skill et compte les autres ; `compter_jetons.py` n'extrait que les noms d'un module Python |
+| `feat/consignes-du-depot` | `docs/outils.md` et le skill d'archivage à jour de ces corrections |
+| `docs/inventaire-consignes-du-depot` | cette entrée |
+
+Limites relevées, laissées telles quelles : `merge_archives.declared_driver`
+ne sonde qu'un fichier d'exemple du dossier (`exemple.csv`), donc une règle de
+`.gitattributes` qui ne nomme que le fichier d'un membre n'est pas vue ; une
+ligne « Risque : » vide suivie d'une ligne de texte est lue comme un risque
+écrit sur deux lignes.
+
+Laissé à plus tard :
+
+- relecture humaine des cinq branches, puis PR, après accord du membre ;
+- revue de sécurité de la pile : faite, corrections ci-dessus ; deux
+  remarques restent des décisions à prendre (verdict de la revue de sécurité
+  du 08/12/2026, gardé dans le journal du dépôt d'accueil du poste) :
+  - **contrôle coupé en cours de session** : une commande qui écrit
+    `kit.toml` coupe un contrôle dès le hook suivant, et `kit_status.py` ne le
+    dit qu'au prochain démarrage ; piste : un signalement par
+    `conversation_guard.py` d'une coupure apparue depuis le démarrage ;
+  - **règles Semgrep remplacées par la PR qu'elles analysent** :
+    `ci.regles_semgrep` se change dans la même PR que le code, sans ligne de
+    risque ni affichage ; piste : une ligne au démarrage et dans `--check`
+    quand une règle du kit est retirée ;
+  - et, accepté par la spécification, l'état des hooks (mode boosté en cours,
+    suite des PR) perdu quand le préfixe change ;
+- première mesure du rapport `skills` étendu sur de vraies conversations, puis
+  décision sur un rappel de `DEPOT.md` par un hook ;
+- texte du rappel du comptage qui suive `comptage_jours` ; découplage éventuel
+  de `verification_version` ;
+- un dépôt du poste équipé par la procédure « équiper », et la procédure « mettre
+  à jour » suivie une première fois ;
+- attribution des coûts de l'accueil à la branche visée plutôt qu'à
+  « (accueil) », après un premier usage.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
