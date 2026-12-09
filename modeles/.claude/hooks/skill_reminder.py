@@ -51,7 +51,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass, field
-from pathlib import Path, PurePath, PureWindowsPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any, TextIO
 
 # Les hooks sont lancés avec `python -I`, qui n'ajoute pas le dossier du script au
@@ -63,6 +63,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # module voisin sous `python -I` (ruff l'accepte après `sys.path.insert`).
 from hook_support import (
     SESSION_ID,
+    control_enabled,
+    kit_name,
+    load_kit_settings,
     prompt_output,
     read_state,
     repository_root,
@@ -77,10 +80,10 @@ EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 SKILL_TOOL = "Skill"
 READ_TOOL = "Read"
 
-# Dossiers de code Python où s'appliquent les règles.
-# <à adapter : dossiers du code serveur (backend, second service…) ; adapter
-# aussi les chemins de tests/test_skill_reminder.py, avec les cas d'un second dossier>
-CODE_FOLDERS = frozenset({"backend"})
+# Dossiers de code Python où s'appliquent les règles : `backend` (valeur du
+# kit, `KIT_CODE_FOLDERS`). Un dépôt donne les siens dans `projet.dossiers_code`
+# de `.claude/kit.toml`, lu à chaque appel (`code_folders`) ; un dossier peut
+# être un chemin (« services/api »).
 
 # Nom d'un skill du dépôt, tel que l'écrit l'outil Skill ou le dossier du skill.
 SKILL_NAME = re.compile(r"[a-z0-9-]{1,64}")
@@ -107,30 +110,52 @@ class State:
     reminded: set[str] = field(default_factory=set)
 
 
-def code_folder_position(path: PurePath) -> int | None:
-    """Place, dans le chemin, du premier dossier de `CODE_FOLDERS` d'un
-    fichier Python (casse ignorée) ; None si ce n'est pas un tel fichier.
+def code_folders() -> tuple[tuple[str, ...], ...]:
+    """Dossiers du code, découpés en parties et en minuscules : ceux de
+    kit.toml s'il est valide, sinon ceux du kit (`load_kit_settings` les rend
+    pour un fichier absent ou invalide)."""
+    names = load_kit_settings().code_folders
+    return tuple(
+        tuple(part.lower() for part in PurePosixPath(name.replace("\\", "/")).parts)
+        for name in sorted(names)
+    )
 
-    Seule définition de « fichier Python sous un dossier de `CODE_FOLDERS` » :
-    sur le chemin complet, elle évite de lancer Git pour rien ; sur le chemin
-    relatif au dépôt, le dossier doit être à la racine (position 0).
-    """
+
+def code_folder_match(path: PurePath) -> tuple[int, int] | None:
+    """Place et nombre de parties du premier dossier du code (`code_folders`)
+    dans le chemin d'un fichier Python (casse ignorée) ; None si ce n'est pas
+    un tel fichier."""
     if path.suffix.lower() != ".py":
         return None
     folders = [part.lower() for part in path.parts[:-1]]
-    for position, folder in enumerate(folders):
-        if folder in CODE_FOLDERS:
-            return position
+    candidates = code_folders()
+    for position in range(len(folders)):
+        for parts in candidates:
+            if tuple(folders[position : position + len(parts)]) == parts:
+                return position, len(parts)
     return None
+
+
+def code_folder_position(path: PurePath) -> int | None:
+    """Place, dans le chemin, du premier dossier du code d'un fichier Python
+    (casse ignorée) ; None si ce n'est pas un tel fichier.
+
+    Seule définition de « fichier Python sous un dossier du code » : sur le
+    chemin complet, elle évite de lancer Git pour rien ; sur le chemin relatif
+    au dépôt, le dossier doit être à la racine (position 0).
+    """
+    match = code_folder_match(path)
+    return None if match is None else match[0]
 
 
 def expected_skill(relative: PurePath) -> Expectation | None:
     """Skill attendu pour un fichier, d'après son chemin relatif à la racine du
     dépôt (casse ignorée). None : aucun rappel."""
-    if code_folder_position(relative) != 0:
+    match = code_folder_match(relative)
+    if match is None or match[0] != 0:
         return None
     parts = [part.lower() for part in relative.parts]
-    folders, name = parts[1:-1], parts[-1]
+    folders, name = parts[match[1] : -1], parts[-1]
     if "tests" in folders:
         return Expectation("ecrire-des-tests", "un test pytest")
     if "migrations" in folders:
@@ -226,6 +251,8 @@ def build_output(relative: PurePath, expectation: Expectation) -> dict[str, Any]
 
 def run(stdin: TextIO, stdout: TextIO, state_dir: Path) -> None:
     """Lit l'entrée du hook, met l'état à jour, écrit le rappel éventuel."""
+    if not control_enabled("rappel_skill"):
+        return  # coupé par le dépôt (kit.toml) : le hook se tait
     payload = json.load(stdin)
     if not isinstance(payload, dict) or payload.get("hook_event_name") != "PostToolUse":
         return
@@ -277,7 +304,7 @@ def _save(path: Path, state: State) -> None:
 def default_state_dir() -> Path:
     """Dossier d'état, hors du dépôt, propre à l'utilisateur (module commun :
     jamais le dossier temporaire, partagé entre comptes)."""
-    return user_state_dir("projet-skill-reminder")  # <à adapter : nom du projet>
+    return user_state_dir(kit_name("projet-skill-reminder"))
 
 
 def main() -> int:

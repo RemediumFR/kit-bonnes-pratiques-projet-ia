@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from hook_support import read_state, safe_name, user_state_dir, write_state
+from hook_support import kit_name, read_state, safe_name, user_state_dir, write_state
 
 BOOST_PREFIX = "boost/"
 
@@ -260,4 +260,4 @@ def save_state(path: Path, state: State) -> None:
 
 def default_state_dir() -> Path:
     """Dossier d'état, hors du dépôt, propre à l'utilisateur (module commun)."""
-    return user_state_dir("projet-push-guard")  # <à adapter : nom du projet>
+    return user_state_dir(kit_name("projet-push-guard"))

@@ -74,6 +74,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hook_support import (
     REMOTE,
     claim_call,
+    control_enabled,
     prompt_output,
     repository_root,
     safe_name,
@@ -114,13 +115,16 @@ from push_guard_shell import Dialect
 MAIN_BRANCH = "main"
 
 
-LABEL = "mode boosté"  # <à adapter : étiquette et phrases du mode boosté, si besoin>
+# Étiquette et phrases du mode boosté : valeurs du kit, communes à tous les
+# dépôts (les tests et les skills les écrivent en dur), jamais réglées par
+# kit.toml. Un dépôt peut seulement rendre les phrases sans effet
+# (`controles.mode_booste = false`).
+LABEL = "mode boosté"
 
 
 # Phrases d'activation et d'arrêt : le message entier, et rien d'autre (seuls
 # les rappels de l'application placés en tête sont retirés avant).
-# <à adapter : phrases du mode boosté, si besoin ; les tests les écrivent en dur.> Un
-# message qui la cite au milieu d'un texte (consigne recopiée, rapport d'une
+# Un message qui la cite au milieu d'un texte (consigne recopiée, rapport d'une
 # autre session) n'active rien. Majuscules et accent tolérés sur « mode boosté ».
 ACTIVATE = re.compile(
     rf"(?i:mode\s+boost[ée]\s*:\s*go)\s+(?P<plan>{PLAN_NAME.pattern})"
@@ -281,11 +285,24 @@ class Suspended:
 
 Mode = Normal | Boosted | Suspended
 
+# Raison de la suspension quand `.claude/kit.toml` coupe le mode boosté pendant
+# une chaîne : « mode boosté : go » est alors sans effet, seul l'arrêt la clôt.
+BOOST_CUT = (
+    "« mode_booste » coupé par .claude/kit.toml pendant une chaîne validée ; "
+    "tant qu'il est coupé, seul « mode boosté : stop » la clôt"
+)
+
 
 def mode_of(state: State | None) -> Mode:
     """Le mode de la conversation, d'après son état et le plan relu."""
     if state is None:
         return Normal()
+    if not control_enabled("mode_booste"):
+        # Mode boosté coupé par le dépôt pendant une chaîne validée : l'état
+        # n'est pas ignoré, car le mode normal ne refuse pas un envoi hors du
+        # plan (revue de sécurité de la pile). La chaîne est suspendue jusqu'à
+        # « mode boosté : stop », lu même quand le mode est coupé (on_prompt).
+        return Suspended(BOOST_CUT)
     try:
         plan = read_plan(Path(state.path), state.plan)
     except PlanError as error:
@@ -558,7 +575,8 @@ def decide(
     targets = destinations(action) if isinstance(action, Push) else []
     if isinstance(action, Push):
         decision.merge(check_push_always(action, targets, state))
-        decision.merge(check_push_followup(action, targets, followups, state))
+        if control_enabled("suite_pr"):
+            decision.merge(check_push_followup(action, targets, followups, state))
     # Le plan n'est relu qu'ici, quand la commande envoie vraiment quelque chose.
     match mode_of(state), action:
         case Normal(), Push():
@@ -676,17 +694,23 @@ def on_prompt(payload: dict[str, Any], state_path: Path) -> dict[str, Any] | Non
     prompt = payload.get("prompt")
     if not isinstance(prompt, str):
         return None
+    enabled = control_enabled("mode_booste")
     text = without_leading_reminders(unicodedata.normalize("NFC", prompt))
     if len(text) > 200:
         return None
     if STOP.fullmatch(text):
+        # Lu avant l'interrupteur : mode coupé, l'arrêt clôt encore une chaîne
+        # validée avant la coupure, qui reste sinon suspendue (mode_of). Sans
+        # état, il reste sans effet, comme les autres phrases.
+        if not enabled and not state_path.is_file():
+            return None
         state_path.unlink(missing_ok=True)
         return _prompt_output(
             "Mode boosté arrêté pour cette conversation : chaque envoi et chaque "
             "ouverture de PR redemandent l'accord de l'utilisateur."
         )
     match = ACTIVATE.fullmatch(text)
-    if match is None:
+    if match is None or not enabled:
         return None
     name = match["plan"]
     cwd = payload.get("cwd")
@@ -739,6 +763,8 @@ def run(stdin: TextIO, stdout: TextIO, state_dir: Path, followups: Path) -> None
         # recouvrent) : le premier décide et écrit seul (hook_support).
         if not claim_call(state_dir / CALLS_DIR, "push_guard", payload):
             return
+        # Mode boosté coupé par le dépôt : un état d'avant suspend la chaîne
+        # (mode_of), il n'est pas ignoré.
         state = load_state(path) if path is not None else None
         tool_name = payload.get("tool_name")
         tool_input = payload.get("tool_input")
