@@ -28,6 +28,12 @@ de la grille de `docs/outils.md`).
 Ce que la modification peut affecter au-delà des fichiers modifiés, et comment on s'en
 est assuré.
 
+## Consignes du dépôt appliquées
+Chaque remplacement d'un `DEPOT.md` appliqué (skill, numéro R1, R2…, risque), puis les
+contradictions non déclarées rencontrées entre une consigne du dépôt et un skill, ou
+« aucune » ; « sans objet » si le dépôt n'a pas de `DEPOT.md` (`CLAUDE.md`, « Consignes
+du dépôt »).
+
 ## Scénarios de vérification
 - [ ] Scénario : … — vérifié par : test automatique `…` / vérification manuelle —
       preuve : commande lancée et extrait du résultat

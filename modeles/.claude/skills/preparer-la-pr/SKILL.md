@@ -3,6 +3,10 @@ name: preparer-la-pr
 description: "À suivre quand le code et ses tests sont au vert et qu'une PR se prépare, ou avant d'envoyer une branche ou de passer une PR en « prête à relire ». Revues dans l'ordre, description, contrôle de la pile, puis envoi, ouverture, archive, jetons et bienvenue.md, jamais sans accord."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Préparer la PR
 
 ## 1. Simplifier
@@ -79,6 +83,12 @@ Lancer et noter le résultat (commande et extrait) :
   pour les nouveaux fichiers, `pre-commit run --files <fichiers>` (constaté le
   11/11/2026) ;
 - ruff, mypy et pytest pour les parties concernées (`backend/`, et tout autre projet Python du dépôt) ;
+- les tests des hooks et des scripts des skills, chacun avec son chemin, depuis la
+  racine du dépôt : `pytest -p no:cacheprovider -q .claude/hooks/tests`, et avec le
+  module « conversations et jetons »,
+  `pytest -p no:cacheprovider -q .claude/skills/archiver-les-conversations/tests`
+  (Faker requis). Un `pytest` sans chemin ne les collecte que si la configuration
+  pytest du dépôt les nomme (`testpaths`) ;
 - `makemigrations --check` si des modèles ont changé ;
 - eslint et le build pour `frontend/`, s'il est concerné.
 
@@ -141,6 +151,10 @@ dans les scénarios de vérification de la PR.
 - Reprendre les éléments du plan validé : ce qui est touché, les choix, ce qui peut
   casser, les scénarios de vérification avec leur preuve, les raccourcis, ce qui n'a
   pas été vérifié.
+- Rubrique « Consignes du dépôt appliquées » : les remplacements des `DEPOT.md`
+  annoncés dans le plan et ceux appliqués en route, chacun avec son risque, puis
+  les contradictions non déclarées rencontrées (`CLAUDE.md`, « Consignes du
+  dépôt ») ; « sans objet » si le dépôt n'a pas de `DEPOT.md`.
 - Titre au format des commits, en français : `feat(reports): ajoute l'export PDF`.
 
 ## 6. Publication

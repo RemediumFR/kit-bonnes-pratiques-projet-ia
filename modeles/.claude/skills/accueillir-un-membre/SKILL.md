@@ -3,6 +3,10 @@ name: accueillir-un-membre
 description: "À suivre quand on ne sait pas à qui l'on parle (la mémoire ne le dit pas), ou quand quelqu'un découvre le projet, revient après une absence ou veut faire le point. Demander qui parle, adapter les explications, dire ce qui a changé, proposer une seule prochaine action."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Accueillir un membre de l'équipe
 
 But : que chacun soit opérationnel vite, sans être noyé d'informations. L'essentiel

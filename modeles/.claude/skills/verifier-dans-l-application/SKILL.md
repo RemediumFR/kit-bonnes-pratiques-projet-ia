@@ -3,6 +3,10 @@ name: verifier-dans-l-application
 description: "À suivre quand une modification visible de l'interface est prête, avant la PR. Lancer l'application en local avec des données fictives, la vérifier avec Playwright aux trois tailles d'écran, contrôler l'accessibilité avec axe, produire des captures."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Vérifier dans l'application
 
 Un écran se prouve dans un vrai navigateur, pas seulement par les types et eslint.
@@ -45,7 +49,8 @@ dit ce qu'un écran doit respecter ; celui-ci, comment le prouver.
   complètent ensuite la fausse API. Jamais de donnée réelle, même « anonymisée »
   (`CLAUDE.md`).
 
-<à adapter : commande qui crée les données fictives de démonstration.>
+Commande qui crée les données fictives de démonstration : valeur du dépôt
+« commande-des-donnees », dans `DEPOT.md`.
 
 ## 3. Écrire les vérifications d'un écran
 
