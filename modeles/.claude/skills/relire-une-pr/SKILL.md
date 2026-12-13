@@ -3,6 +3,10 @@ name: relire-une-pr
 description: "À suivre quand on relit une pull request ou une branche. Grille de relecture, trois niveaux de gravité, un cas concret par remarque, revue de sécurité sur les zones sensibles. Prépare la relecture humaine, ne la remplace pas."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Relire une PR
 
 De préférence dans une **nouvelle conversation**, pas dans celle qui a écrit le code.

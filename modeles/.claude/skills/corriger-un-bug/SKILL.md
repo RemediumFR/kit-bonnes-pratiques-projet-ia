@@ -3,6 +3,10 @@ name: corriger-un-bug
 description: "À suivre quand on corrige un bug, ou qu'un problème résiste au diagnostic (outil, poste, CI). Reproduire avec des données fictives, écrire le test qui échoue, corriger la cause et toutes ses occurrences, montrer l'avant et l'après."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Corriger un bug
 
 Ce skill complète `preparer-une-modification` : le plan reste à présenter et à faire
