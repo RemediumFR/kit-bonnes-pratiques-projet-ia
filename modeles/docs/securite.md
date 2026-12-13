@@ -11,6 +11,10 @@ liste qui impose `/security-review` dans `CLAUDE.md`), et **tout de suite** en c
 d'incident (secret exposé, accès suspect, fuite de données). À mettre à jour à chaque
 mesure décidée ou mise en place, risque identifié, incident ouvert ou clos.
 
+Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est aussi
+une zone sensible, réglages de Claude Code compris (`CLAUDE.md`, « Sécurité et
+données personnelles » ; à l'essai).
+
 Frontière avec `docs/conformite.md` : quand la loi impose une mesure de sécurité,
 l'obligation est décrite là-bas et sa mise en œuvre technique ici, chacune renvoyant
 à l'autre.
@@ -94,6 +98,11 @@ section datée par revue, à la suite :
   test qui reproduit la faille (skill `corriger-un-bug`), avec `/security-review`
   avant la PR. Les décisions qui en découlent vont dans leurs documents
   (`docs/architecture.md`, `docs/decisions-produit.md`).
+
+Avec le module « choix du modèle et de l'effort » (à l'essai) : le modèle et
+l'effort de la relecture de chaque domaine suivent ce que ce domaine protège
+(`docs/choix-des-modeles.md`, section 3.3). Sans ce module, retirer ce
+paragraphe.
 
 ## Risques connus des postes de travail
 

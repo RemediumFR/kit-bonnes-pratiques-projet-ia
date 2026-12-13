@@ -11,9 +11,25 @@ demandes, et à tenir la documentation du poste (`README.md`).
   redirection, script). Une modification se fait dans une session ouverte dans le
   dépôt concerné, lancée depuis l'accueil ou ouverte par le membre, avec une
   demande en trois parties : depuis l'accueil, les hooks du dépôt ne s'appliquent
-  pas.
+  pas. Seule exception : la création d'un dépôt, jusqu'à son premier commit
+  (`README.md`, « Créer un dépôt »).
 - Avant tout travail sur un dépôt, lire son `CLAUDE.md` et sa fiche
   (`docs/depots.md`).
+- Avant d'écrire un plan qui touche un dépôt, lire les skills de ce dépôt que le
+  plan concerne (tous en cas de doute), leur `DEPOT.md` et son
+  `.claude/kit.toml` s'ils existent : `outils/lister_skills.py` en affiche les
+  noms et les chemins au démarrage. Pour un dépôt sans skills du kit ou un
+  nouveau dépôt, lire ceux de `modeles/` du kit sur `origin/main`, par Git
+  (`git -C <kit> show origin/main:<chemin>`) : le dossier du kit montre la
+  branche en cours, qui peut être en retard. Le plan nomme en tête les skills
+  lus et se dit esquisse : le vrai plan se fait dans la session du dépôt.
+- Chaque session lancée depuis l'accueil dans un dépôt (application ou
+  `claude -p`) est inscrite dans `journal/lancements.csv` avant son lancement.
+  Sa demande, gardée dans `journal/demandes/`, commence par la ligne repère
+  `ACCUEIL-LANCEMENT <numéro> | dépôt <nom> | conversation <début de
+  l'identifiant> | branche <branche>` (`journal/README.md`).
+- Créer, équiper ou mettre à jour un dépôt : suivre la procédure de
+  `README.md`, « Procédures ».
 - Rien n'est envoyé depuis l'accueil vers un dépôt géré : ni push ni PR.
   L'accueil n'a pas de dépôt distant, sauf décision du membre (`README.md`,
   « Mise en place »).
@@ -29,7 +45,7 @@ demandes, et à tenir la documentation du poste (`README.md`).
 
 | Dépôt | Chemin | Rôle | Consigne |
 |---|---|---|---|
-| kit de bonnes pratiques | <à adapter : chemin> | source des outils des dépôts | lire son `CLAUDE.md` ; modèles dans `modeles/` |
+| kit de bonnes pratiques | <à adapter : chemin> | source des outils des dépôts | lire son `CLAUDE.md` ; modèles dans `modeles/` et `accueil/`, lus sur `origin/main` |
 | <à adapter : un dépôt par ligne> | | | |
 
 Détail de chaque dépôt : `docs/depots.md`. Outils du poste : `docs/poste.md`.

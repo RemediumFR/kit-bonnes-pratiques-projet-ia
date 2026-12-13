@@ -3,6 +3,10 @@ name: nettoyer-le-projet
 description: "À suivre quand un membre veut nettoyer le projet ou son poste, après la fusion d'une PR, ou quand le disque est presque plein. Inventaire en lecture seule, une seule question sur ce qui part et ce qui reste, rien de supprimé sans accord ni pris au travail d'une autre session."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Nettoyer le projet
 
 Module « nettoyage de projet », à l'essai (`docs/questions-ouvertes.md`). Né hors
