@@ -338,8 +338,9 @@ Git n'a pas permis de vérifier.
     dates), garder les deux apports, sans doublon ; fichiers de jetons ou de
     conversations (module « conversations et jetons ») : fusionnés seuls par le
     pilote de fusion des archives (réglé une fois par poste, skill
-    `archiver-les-conversations`, section 2) ; un conflit sur ces fichiers veut
-    dire que le pilote n'est pas réglé : jamais de résolution à la main ; dans le
+    `archiver-les-conversations`, section 2) ; un conflit sur ces fichiers se
+    règle selon la même section (pilote non réglé, ou pilote réglé qui échoue),
+    jamais de résolution à la main ; dans le
     code : résoudre, relancer les tests, ou `git merge --abort` et demander.
   - **Exception : une réécriture obligatoire**, par exemple pour retirer un secret
     de l'historique (`docs/securite.md`, « En cas d'incident »). Elle se décide avec
@@ -408,9 +409,9 @@ Git n'a pas permis de vérifier.
   même PR (B et C posées sur A) donnent deux hauts ; le contrôle l'annonce par
   « Hauts de la pile (plusieurs piles) » et, sans étiquette `pile-parallele`,
   refuse tout envoi jusqu'à ce que ce soit réglé. Une nouvelle branche ne peut
-  alors pas se poser sur les deux : sur C seule, elle perdrait les commits de B, et
-  son archive serait refusée (elle n'aurait pas celle de B). On intègre donc l'une
-  des deux PR dans l'autre, puis la nouvelle branche se pose sur le haut obtenu.
+  alors pas se poser sur les deux : sur C seule, elle perdrait les commits de B
+  (dont l'archive de B, avec le module « conversations et jetons »). On intègre
+  donc l'une des deux PR dans l'autre, puis la nouvelle branche se pose sur le haut obtenu.
   Marche à suivre (Claude Code la suit si on lui demande « Remets la pile en une
   seule ligne ») ; rien n'est réécrit, mais changer la base de la PR d'un autre se
   fait avec son accord :
@@ -425,7 +426,9 @@ Git n'a pas permis de vérifier.
   4. **Conflits** : dans les documents communs (`bienvenue.md`, listes de contrôle,
      dates), garder les deux apports, dans l'ordre de la nouvelle pile (celui de C
      d'abord) ; `git add`, puis `git merge --continue`. Fichiers de jetons ou de
-     conversations : ne pas résoudre à la main, relancer le comptage ou l'export.
+     conversations : fusionnés seuls par le pilote de fusion des archives ; un
+     conflit sur eux se règle selon le skill `archiver-les-conversations`,
+     section 2 (pilote non réglé, ou pilote réglé qui échoue), jamais à la main.
   5. **Vérifier que B apporte toujours la même chose** : comparer ses changements
      avant et après, `diff <(git diff origin/A origin/B) <(git diff origin/C B)`.
      Ne doivent rester que des différences attendues (ce que C avait déjà fait).

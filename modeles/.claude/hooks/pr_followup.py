@@ -100,6 +100,7 @@ from typing import Any
 
 from hook_support import (
     REMOTE,
+    kit_name,
     read_state,
     run_git,
     run_program,
@@ -125,9 +126,7 @@ GH_TIMEOUT = 15
 
 def default_path() -> Path:
     """Fichier d'état, dans un dossier propre à ce hook (hook_support)."""
-    return (
-        user_state_dir("projet-pr-followup") / FILE_NAME
-    )  # <à adapter : nom du projet>
+    return user_state_dir(kit_name("projet-pr-followup")) / FILE_NAME
 
 
 class Step(Enum):

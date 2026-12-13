@@ -1,0 +1,3 @@
+# Réglages personnels de Claude Code (interrupteur du hook de fin de tour,
+# par exemple) : propres à chaque poste, jamais commités.
+.claude/settings.local.json

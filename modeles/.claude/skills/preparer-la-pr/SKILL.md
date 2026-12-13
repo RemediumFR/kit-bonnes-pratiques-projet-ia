@@ -3,6 +3,10 @@ name: preparer-la-pr
 description: "À suivre quand le code et ses tests sont au vert et qu'une PR se prépare, ou avant d'envoyer une branche ou de passer une PR en « prête à relire ». Revues dans l'ordre, description, contrôle de la pile, puis envoi, ouverture, archive, jetons et bienvenue.md, jamais sans accord."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Préparer la PR
 
 ## 1. Simplifier
@@ -56,6 +60,13 @@ sont en général petites et ne remettent pas la structure en cause.
 3. `/security-review` si la PR touche une zone sensible : connexion, droits,
    saisies, requêtes en base, fichiers, services extérieurs, montants, données
    personnelles. En dernier, sur le code qui sera relu par l'humain.
+   Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est
+   aussi une zone sensible, réglages de Claude Code compris (`CLAUDE.md`,
+   « Sécurité et données personnelles »).
+   Avec le module « choix du modèle et de l'effort » (si
+   `docs/choix-des-modeles.md` est dans le dépôt) : la revue se lance sur le
+   modèle, à l'effort et sur le périmètre que fixe sa section 3.3, pas d'office
+   dans la session qui a écrit le code.
 4. Corrections de sécurité : chacune prouvée par un test qui échoue avant la
    correction (skill `corriger-un-bug`). Relire seulement les lignes qu'elles
    changent, pas toute la PR. Jamais de `/simplify` après : il pourrait retirer une
@@ -79,6 +90,12 @@ Lancer et noter le résultat (commande et extrait) :
   pour les nouveaux fichiers, `pre-commit run --files <fichiers>` (constaté le
   11/11/2026) ;
 - ruff, mypy et pytest pour les parties concernées (`backend/`, et tout autre projet Python du dépôt) ;
+- les tests des hooks et des scripts des skills, chacun avec son chemin, depuis la
+  racine du dépôt : `pytest -p no:cacheprovider -q .claude/hooks/tests`, et avec le
+  module « conversations et jetons »,
+  `pytest -p no:cacheprovider -q .claude/skills/archiver-les-conversations/tests`
+  (Faker requis). Un `pytest` sans chemin ne les collecte que si la configuration
+  pytest du dépôt les nomme (`testpaths`) ;
 - `makemigrations --check` si des modèles ont changé ;
 - eslint et le build pour `frontend/`, s'il est concerné.
 
@@ -125,8 +142,8 @@ dans les scénarios de vérification de la PR.
   sur une branche à mettre à jour elle fait un conflit. Ces changements n'arrivent dans
   `main` qu'à la fusion, donc au bon moment.
 - Conversations et jetons Claude Code (module « conversations et jetons ») : rien à
-  faire ici. Ils sont archivés et comptés à l'ouverture de la PR, sous le même
-  accord (section 6). Vérifier seulement que le membre a dit s'il archive ses
+  faire ici. Ils sont archivés et comptés à la publication de la PR, sous le
+  même accord (section 6). Vérifier seulement que le membre a dit s'il archive ses
   conversations (mémoire de Claude ; sinon lui demander).
 
 ## 5. Description
@@ -141,6 +158,10 @@ dans les scénarios de vérification de la PR.
 - Reprendre les éléments du plan validé : ce qui est touché, les choix, ce qui peut
   casser, les scénarios de vérification avec leur preuve, les raccourcis, ce qui n'a
   pas été vérifié.
+- Rubrique « Consignes du dépôt appliquées » : les remplacements des `DEPOT.md`
+  annoncés dans le plan et ceux appliqués en route, chacun avec son risque, puis
+  les contradictions non déclarées rencontrées (`CLAUDE.md`, « Consignes du
+  dépôt ») ; « sans objet » si le dépôt n'a pas de `DEPOT.md`.
 - Titre au format des commits, en français : `feat(reports): ajoute l'export PDF`.
 
 ## 6. Publication
@@ -181,7 +202,8 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    - **2** : GitHub ou Git n'a pas permis de vérifier. Faire ce que dit le message,
      puis relancer ; jamais de demande d'accord sans contrôle.
    - Une autre branche locale non envoyée part du même point : le signaler. La
-     seconde PR ouverte sera à reposer sur la première ; convenir de l'ordre avec
+     seconde branche se pose sur la première : par une repose tant qu'elle n'est
+     pas envoyée, par une fusion une fois envoyée ; convenir de l'ordre avec
      l'humain.
    - Plusieurs hauts sans l'étiquette `pile-parallele` : code 1, même si la
      branche est sur l'un d'eux. Ne pas demander l'accord ; dire quelles PR sont
@@ -195,9 +217,11 @@ de chaîne, forme de l'ouverture et de la description) sont dans le skill
    en « prête à relire » : à l'étape 3, l'envoi est un envoi normal, et l'ouverture
    devient
    `gh pr edit <n> --remove-label en-preparation --title "<titre sans [WIP]>" --body-file <fichier>`.
-   Ne rien pousser et n'ouvrir aucune PR sans
-   accord explicite. Ne jamais fusionner, ni
-   activer la fusion automatique. Rappeler à l'humain de choisir « Squash and
+   Cette commande remplace la description de la réservation : la description
+   complète reprend ses cases « À faire après l'ouverture », cochées une fois
+   l'étape faite, ou en « Reporté — » (étape 3, ci-dessous). Ne rien pousser et
+   n'ouvrir aucune PR sans accord explicite. Ne jamais fusionner, ni activer la
+   fusion automatique. Rappeler à l'humain de choisir « Squash and
    merge » au moment de fusionner (GitHub propose « Create a merge commit » par
    défaut).
 3. **Un seul accord couvre toute la suite**, dans cet ordre, pour éviter un second

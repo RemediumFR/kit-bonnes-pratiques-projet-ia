@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 30/11/2026.
+Dernière mise à jour : 06/12/2026.
 
 ## À savoir avant de lire
 
@@ -102,7 +102,10 @@ Dernière mise à jour : 30/11/2026.
 - **Lire avant de proposer** : le code concerné et le code voisin (pour en suivre les
   conventions), puis lister tout ce qui sera touché : appelants, tests, données de
   test, configuration, migrations, documentation. C'est le vrai périmètre de la
-  tâche. (skill `preparer-une-modification`)
+  tâche. À l'essai : avant de changer une visibilité ou des droits, noter la
+  réponse actuelle de chaque appelant (liste vide, 400, 404) ; un choix sensible
+  (verrou, filtre, droit, réponse d'erreur) s'écrit dans le plan tel que le code
+  l'écrira. (skill `preparer-une-modification`)
 - **Prouver ce qu'on affirme** : la commande réellement lancée et un extrait du
   résultat ; distinguer ce qui est vérifié, déduit ou supposé ; lancer soi-même les
   vérifications possibles au lieu de les demander. (`CLAUDE.md`)
@@ -198,7 +201,7 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   décision ; une lecture en ligne part à un agent à part (`lecteur-web`), qui n'a
   que la lecture du web et aucun accès au poste : une page piégée ne peut rien lui
   faire faire ; une relecture indépendante part à effort élevé ; jamais deux
-  sous-agents sur les mêmes fichiers.
+  sous-agents qui modifient les mêmes fichiers.
 - **Résumer ou repartir** : à un moment clé (sujet terminé, PR ouverte, longue
   pause, gros contexte), une grille choisit entre continuer, résumer le contexte
   (`/compact`) ou repartir dans une nouvelle conversation. `/compact` est un
@@ -216,8 +219,10 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   Sonnet relit, Haiku lit. Avant la fusion, chaque branche est vérifiée par un
   autre modèle que celui qui l'a écrite, puis dans l'application : le compte rendu
   d'une session est exact mais incomplet. Prix datés, phrases de consigne par
-  modèle et protocole d'un second essai. (`docs/choix-des-modeles.md` du kit,
-  absent du projet d'origine)
+  modèle et protocole d'un second essai. Depuis le 03/12/2026, la revue de
+  sécurité y suit ce que le code protège, par niveau de risque, et ne lit que les
+  fichiers sensibles : règle déduite, sans mesure. (`docs/choix-des-modeles.md`
+  du kit, absent du projet d'origine)
 - **Nettoyage du projet et du poste, à l'essai** (module né hors du projet
   d'origine) : inventaire en lecture seule d'abord (copies de travail, branches
   classées en fusionnées, contenu déjà dans la principale, identiques à leur copie
@@ -339,8 +344,10 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
   ligne d'environ 40 mots, avec le lien vers la PR : jamais de récit, le détail est
   dans la PR et les documents. Ainsi chaque membre sait ce qu'ont fait les autres ;
   dans le même commit, l'auteur retire les lignes des autres membres qu'il a déjà
-  lues. 1 000 mots au plus : la règle « cinq minutes de lecture » n'était pas tenue
-  dans le projet d'origine tant qu'elle n'était pas chiffrée. Au-delà, les plus
+  lues (pensé pour deux membres : à trois ou plus, une ligne peut partir avant
+  qu'un troisième l'ait lue ; limite connue, à revoir quand une équipe de trois
+  utilisera le kit). 1 000 mots au plus : la règle « cinq minutes de lecture »
+  n'était pas tenue dans le projet d'origine tant qu'elle n'était pas chiffrée. Au-delà, les plus
   anciennes lignes se regroupent par sujet et par auteur, les 5 plus récentes
   restant entières, et un contrôle au commit (`pre-commit`) refuse un fichier trop
   long. La clôture d'une étape résume ses PR en une ligne et vide la liste
@@ -525,7 +532,9 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
      changer, s'il y a lieu ;
   4. `/security-review` **en dernier**, si la PR touche une zone sensible (connexion,
      droits, saisies, requêtes en base, fichiers, services extérieurs, montants,
-     données personnelles) ;
+     données personnelles). À l'essai, ajout du kit :
+     le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est
+     aussi une zone sensible, réglages de Claude Code compris ;
   5. corrections de sécurité, chacune prouvée par un test qui échoue avant elle.
      Jamais de `/simplify` après : il pourrait retirer une protection.
 - **Dire où l'on en est avant de lancer une revue** : la dernière étape faite ou
@@ -728,8 +737,8 @@ Backend : pytest. Interface : Vitest pour les fonctions, Playwright pour les éc
   extrêmes (0, négatif, très grand), arrondis au centime, dates (passé ou futur
   interdit, changement d'heure, fuseau), deux personnes sur la même fiche, gros
   volumes, caractères spéciaux (accents, apostrophes, tirets).
-- **Prouver que les tests détectent une erreur** : casser volontairement le code, un
-  point à la fois, constater les échecs, puis restaurer.
+- **Prouver que les tests détectent une erreur** (à l'essai) : casser volontairement
+  le code, un point à la fois, constater les échecs, puis restaurer.
 - **Couverture mesurée et affichée** dans la CI : un indicateur, pas un objectif ; pas
   de test inutile pour la faire monter.
 - **Corriger un bug** (skill `corriger-un-bug`, qui sert aussi pour un problème

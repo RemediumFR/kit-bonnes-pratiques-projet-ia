@@ -3,6 +3,10 @@ name: modeliser-les-donnees
 description: "À suivre quand on crée ou modifie une table, un modèle Django ou une migration. Multi-locataire, montants, dates, index, requêtes, migrations réversibles et droits limités."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Modéliser les données
 
 Parcourir chaque point, l'annoncer dans le plan, puis le reprendre dans la rubrique

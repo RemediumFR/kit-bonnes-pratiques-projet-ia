@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Imports placés après l'ajout du dossier au chemin (ruff les accepte après
 # `sys.path.insert`).
-from hook_support import claim_call, prompt_output, use_utf8_streams
+from hook_support import claim_call, control_enabled, prompt_output, use_utf8_streams
 from pr_followup import (
     GUIDE,
     RESERVED_LABEL,
@@ -157,6 +157,8 @@ def run(stdin: TextIO, stdout: TextIO, followups: Path) -> None:
 
     `followups` : fichier d'état de la suite des PR (pr_followup.py).
     """
+    if not control_enabled("suite_pr"):
+        return  # coupé par le dépôt (kit.toml) : ni rappel, ni suite notée
     payload = json.load(stdin)
     if not isinstance(payload, dict) or payload.get("hook_event_name") != "PostToolUse":
         return

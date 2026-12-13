@@ -3,16 +3,21 @@ name: ecrire-du-typescript
 description: "À suivre quand on écrit ou modifie du code TypeScript ou React dans frontend/. Ce qu'eslint et TypeScript ne vérifient pas, données de l'API vérifiées, montants et dates en texte, aucune donnée personnelle dans l'adresse ni le navigateur, états d'écran exhaustifs."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Écrire du TypeScript
 
 Complète `CLAUDE.md` (règles communes à tout le code) et le skill `concevoir-un-ecran`
 (apparence des écrans). Décisions et raisons : `docs/architecture.md`. Ce skill
 grandit avec l'interface : chaque fichier commun créé (client de l'API, session,
-composants de base) y prend sa ligne, avec son nom réel.
+composants de base) prend sa ligne dans le `DEPOT.md` de ce skill, avec son nom
+réel.
 
-<à adapter : noms des fichiers communs du projet cités ci-dessous (client de
-l'API, session, garde des adresses, composants de base), au fur et à mesure qu'ils
-existent.>
+Noms des fichiers communs du projet cités ci-dessous (client de l'API, session,
+garde des adresses, composants de base) : valeur du dépôt « fichiers-communs »,
+dans `DEPOT.md`, complétée au fur et à mesure qu'ils existent.
 
 ## 1. Ce que les outils refusent déjà
 
@@ -62,12 +67,12 @@ Corriger avant de committer. La CI relance tout (`ci-frontend.yml`).
   lu dans le cookie de Django au moment de chaque requête, jamais gardé en mémoire.
   Il est ainsi toujours à jour après une connexion, même faite dans un autre onglet :
   rien d'autre à faire.
-- Formes à connaître : <à adapter : forme d'une liste paginée (par exemple
-  `{ items, count }`, taille par défaut et maximale), d'une saisie refusée (par
-  exemple 400, `{ detail, errors: { champ: [messages] } }`, et la clé des erreurs
-  qui visent la fiche entière), d'une fiche modifiée entre-temps (409, champ
-  `version` renvoyé à chaque écriture), d'un élément hors de portée (404, jamais
-  403).>
+- Formes à connaître : forme d'une liste paginée, d'une saisie refusée, d'une
+  fiche modifiée entre-temps et d'un élément hors de portée : valeur du dépôt
+  « formes-de-l-api », dans `DEPOT.md` (par exemple `{ items, count }`, taille
+  par défaut et maximale ; 400, `{ detail, errors: { champ: [messages] } }`, et
+  la clé des erreurs qui visent la fiche entière ; 409, champ `version` renvoyé
+  à chaque écriture ; 404, jamais 403).
 - Session : un écran lit la personne connectée dans l'état commun de la session,
   jamais en la redemandant à l'API. Chaque adresse de page est placée, dans le
   fichier des adresses, sous la garde de l'état de session qu'elle attend ; un
@@ -150,7 +155,8 @@ Corriger avant de committer. La CI relance tout (`ci-frontend.yml`).
   date incomplète ou impossible, qui viderait la date enregistrée. Lire
   `validity.badInput` et refuser sous le champ, sans appel à l'API.
 
-<à adapter : langue de mise en forme (par exemple `"fr-FR"`).>
+Langue de mise en forme : valeur du dépôt « langue-de-mise-en-forme », dans
+`DEPOT.md` (par exemple `"fr-FR"`).
 
 ## 5. Données personnelles dans le navigateur
 

@@ -3,6 +3,10 @@ name: completer-une-pr-empilee
 description: "À suivre quand on ajoute un commit à une PR ouverte sous d'autres PR empilées (correction de relecture, question tranchée, ligne remise à plus tard). Met à jour les PR du dessus par des fusions en cascade, sans réécrire une branche envoyée ni rien pousser sans accord."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Compléter une PR empilée
 
 Règle d'équipe (`docs/guide-git.md`, « PR empilées ») : une correction issue de la

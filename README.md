@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 30/11/2026.
+Dernière mise à jour : 06/12/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -15,6 +15,7 @@ Dernière mise à jour : 30/11/2026.
 | `INVENTAIRE.md` | D'où vient chaque partie du kit, ce qui reste à écrire, ce qui n'est pas repris et pourquoi. |
 | `README.md` | Ce mode d'emploi. |
 | `CLAUDE.md` | Règles de Claude Code pour travailler dans le kit lui-même (pas à copier) : façon de répondre, sources et noms propres, inventaire, repères. |
+| `.claude/settings.json` | Garde-fous des sessions ouvertes dans le kit lui-même (pas à copier), à l'essai : contrôle du format de réponse en fin de tour, avec le hook des modèles, et règles qui freinent les fusions et les envois vers `main`, sans garantie. `.gitignore` écarte les réglages personnels (`.claude/settings.local.json`). |
 | `LICENSE` | La licence MIT du kit (section « Licence et auteur »). |
 
 **Statut.** Le kit a été mis à jour en trois lots à partir de l'état du projet
@@ -36,20 +37,29 @@ avant la limite d'usage » le 26/11/2026, « choix du modèle et de l'effort »,
 Depuis le 29/11/2026, le kit rassemble aussi les améliorations nées dans tous les
 dépôts qui l'utilisent, ou écrites directement dans le kit (`CLAUDE.md` du kit) :
 le modèle du dépôt d'accueil (`accueil/`) et, dans la revue de veille, les images
-aux changements de plan sont entrés ainsi, à l'essai.
+aux changements de plan sont entrés ainsi, à l'essai. Le 02/12/2026, après un
+essai dans un dépôt qui utilise le kit : les consignes propres à un dépôt dans
+un `DEPOT.md` à côté de chaque skill, copié sans retouche, et les paramètres du
+dépôt dans `.claude/kit.toml`, lus par les hooks, les scripts et la CI
+(`INVENTAIRE.md`, section 8). Le 03/12/2026, une règle née d'un échange entre un
+membre et Claude Code, sans essai : le modèle d'une revue de sécurité suit ce
+que le code protège (module « choix du modèle et de l'effort »), et le code
+lancé sur un poste ou en CI sur une entrée venue d'un dépôt devient une zone
+sensible, réglages de Claude Code compris (`INVENTAIRE.md`, section 8).
 
 **Hypothèses.** Le kit suppose : GitHub et son outil en ligne de commande (`gh`) ;
 un relecteur et un responsable métier ; l'application de bureau Claude ou Claude
 Code dans un terminal ; des postes Windows avec Git Bash ; une équipe francophone ;
 une feuille de route par étapes. La page d'accueil retire une ligne dès que
-l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
-`INVENTAIRE.md`, section 8).
+l'auteur de la PR suivante l'a lue : pensé pour deux membres, limite gardée
+telle quelle jusqu'à ce qu'une équipe de trois utilise le kit (`INVENTAIRE.md`,
+section 8 ; `modeles/docs/bienvenue.md` et `modeles/docs/outils.md`).
 
 ## Ce que contient `modeles/`, bloc par bloc
 
 | Bloc | Fichiers de `modeles/` | État |
 |---|---|---|
-| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `REMERCIEMENTS.md` (auteurs des idées reprises, à garder, à l'essai), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) | à jour (lot 5A ; les lots 5B et 5C le complètent) |
+| **Tronc commun** | `CLAUDE.md`, `README.md`, `LICENCES-TIERCES.md` (mentions des sources sous licence MIT, à garder), `REMERCIEMENTS.md` (auteurs des idées reprises, à garder, à l'essai), `.claude/agents/lecteur.md` (lectures simples sur Haiku), `.claude/agents/lecteur-web.md` (lecture en ligne, sans accès au poste) ; skills `accueillir-un-membre`, `preparer-une-modification`, `corriger-un-bug`, `preparer-la-pr`, `relire-une-pr`, `relecture-structurelle` ; `.github/pull_request_template.md`, `.github/workflows/ci-socle.yml` ; `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `.semgrepignore` ; dans `docs/` : `index-des-documents` (importé par `CLAUDE.md`), `bienvenue`, `plan-et-decisions`, `decisions-produit`, `questions-ouvertes`, `points-a-valider`, `guide-git`, `guide-prompting`, `outils`, `securite`, `journal-des-problemes`, `listes-de-controle` ; test de la forme des descriptions des skills, `.claude/hooks/tests/test_skill_descriptions.py` (rangé avec les tests des hooks, comme dans le projet d'origine) ; à l'essai, paramètres et consignes du dépôt : `.claude/kit.exemple.toml`, `.claude/hooks/kit_status.py`, `.claude/hooks/hook_support.py` et `.claude/hooks/kit_rules.py` (lus par `ci-socle.yml`, à garder sans le module « garde-fous »), test de forme des `DEPOT.md`, `.claude/hooks/tests/test_depot_md.py` | à jour (lot 5A ; les lots 5B et 5C le complètent) |
 | Backend (Python, Django, PostgreSQL) | skills `ecrire-des-tests`, `modeliser-les-donnees` ; `ruff.toml`, `.env.example`, `docker-compose.yml`, `docs/architecture.md`, `.github/workflows/ci-backend.yml` ; dans `backend/` : `pyproject.toml`, `.python-version`, `Dockerfile`, `.dockerignore`, `config/env.py` (fonctions `require_env`), `database/create-app-role.sh` et le modèle de migration des droits, `tests/` (rôle limité, pannes provoquées, vérifications de la base, une base de test par dossier, mêmes données Faker sur le poste et en CI, jeu de données fictif en squelette) ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (saisies sans erreur 500, verrous, réponses à choix, service extérieur, données de démonstration) et méthode de la revue de sécurité complète (`docs/securite.md`, `docs/listes-de-controle.md`) | à jour (lot 5D) |
 | Interface (React, TypeScript) | skills `concevoir-un-ecran`, `ecrire-du-typescript`, `verifier-dans-l-application` ; `.claude/launch.json`, `.github/workflows/ci-frontend.yml` ; dans `frontend/` : `package.json`, `.npmrc`, `.node-version`, `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `vite.config.ts`, `playwright.config.ts`, `e2e/` (axe, fausse API avec pannes programmées et réponses retenues, aides communes et captures, page d'exemple), `scripts/check-built-css.js` (Tailwind seulement), `.gitignore`, `.gitattributes` ; décisions de mise en œuvre du projet d'origine dans `docs/architecture.md` (client de l'API et session, chargement des écrans, pages et rangement, fenêtres, formulaires et actions) ; risques de l'interface dans `docs/securite.md` | à jour (lot 5E) |
 | Pont backend et interface | `backend/config/management/commands/export_openapi.py`, `backend/tests/test_openapi.py`, `frontend/openapi-ts.config.ts` ; étapes « schéma de l'API à jour » de `ci-backend.yml` et « types de l'API à jour » de `ci-frontend.yml` ; règles du schéma exact (`docs/architecture.md`, « Schéma OpenAPI ») ; skill `lancer-la-demo` (démo sur le poste, en squelette) | à jour (lot 5D) ; seulement si les deux modules sont présents |
@@ -62,7 +72,7 @@ l'auteur de la PR suivante l'a lue : pensé pour deux membres (limite dans
 | Garde-fous de Claude Code | `.claude/hooks/` : `conversation_guard.py` (avertissement « une conversation par sujet », rappel du comptage des jetons), `stack_guard.py` (vérification de la version au démarrage, plusieurs hauts, autres branches à récupérer, pilote des archives non réglé), `welcome.py` (nouveautés de `docs/bienvenue.md` au démarrage, contrôle au commit de sa longueur et des PR citées dans « Où en est le projet »), `project_guard.py` (dossier du projet au démarrage), `skill_reminder.py` (rappel du skill attendu), `push_guard*.py` (refus à Claude des envois vers `main`, des fusions et, en mode boosté, de tout envoi forcé), `turn_guard.py` (contrôles de fin de tour : format, rapport d'une session lancée), `pr_followup.py` et `pr_followup_guard.py` (suite de l'ouverture d'une PR), `hook_support.py` (outils communs), `tests/` ; bloc `hooks` de `.claude/settings.json` ; bloc local de `.pre-commit-config.yaml` (`welcome.py check`) ; sections du même nom de `docs/outils.md` ; risque des hooks dans `docs/securite.md` | à jour (lot 5C) ; `stack_guard.py` exige le module « PR empilées » ; les règles de `skill_reminder.py` visent le module backend |
 | Mode boosté et avancée express (à l'essai) | skills `travailler-en-mode-booste` et `avancer-en-express` ; `docs/plans-boost/README.md` ; sections « Mode boosté » et « Avancée express » de `docs/outils.md` ; exceptions de `CLAUDE.md` (qui renvoient aux skills) | à jour (lot 5C), à l'essai ; le mode boosté exige les modules « garde-fous de Claude Code » et « PR empilées », l'avancée express seule n'exige rien |
 | Pause avant la limite d'usage (à l'essai) | skill `pause-avant-limite` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 26/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lecture de l'usage, tâches planifiées) |
-| Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; sa puce de `CLAUDE.md` (« Façon de travailler »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle |
+| Choix du modèle et de l'effort (à l'essai) | `docs/choix-des-modeles.md` (modèle et effort de chaque rôle, revue de sécurité par niveau de risque, phrases de consigne, vérification croisée avant fusion, protocole d'un second essai) ; ses puces de `CLAUDE.md` (« Façon de travailler » et « Sécurité et données personnelles »), son paragraphe de `docs/guide-prompting.md` (« Sous-agents »), son paragraphe de `docs/securite.md` (« Revue de sécurité de tout le code »), sa phrase du skill `preparer-la-pr` (section 2, étape 3), ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; prix et capacités des modèles au 03/11/2026, à revoir à chaque nouveau modèle ; revue de sécurité par niveau de risque ajoutée le 03/12/2026, née d'un échange, sans essai |
 | Nettoyage de projet (à l'essai) | skill `nettoyer-le-projet` (partie projet : copies de travail, branches locales et distantes, caches ; partie poste : `Temp`, caches des outils, Docker) et son script d'inventaire en lecture seule `inventaire.sh` ; sa ligne du tableau « Procédures » de `CLAUDE.md` et sa ligne de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module ; Git Bash ; `gh` pour l'état des PR, l'application de bureau Claude pour les sessions (sans elles, ces étapes se sautent) |
 | Orchestration de sous-sessions (à l'essai) | `docs/orchestrer-des-sessions.md` (sous-agent, sous-session ou session indépendante ; brief ; repli quand le lancement est refusé ; suivi et vérification ; recette lourde en sous-agent ; pièges) ; skill `cloturer-session` et ses trois références ; sa puce de `CLAUDE.md` (« Façon de travailler ») et sa ligne du tableau « Procédures », ses deux paragraphes de `docs/guide-prompting.md`, ses lignes de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` | ajouté le 29/11/2026, à l'essai, né hors du projet d'origine (`INVENTAIRE.md`, section 8) ; n'exige aucun module, mais l'application de bureau Claude (lancement des sessions, messages, archivage) ; s'appuie, s'ils sont installés, sur les modules « choix du modèle et de l'effort », « pause avant la limite d'usage » et « nettoyage de projet » |
 
@@ -74,9 +84,11 @@ module, retirer `stack_guard.py`, son test et son entrée `SessionStart` de
 `.claude/settings.json`. Le résumé des nouveautés de `docs/bienvenue.md` au
 démarrage passe par `stack_guard.py` : il suit le même sort. Le contrôle au commit
 de `docs/bienvenue.md` (`.pre-commit-config.yaml`) appelle `welcome.py`, qui
-n'importe que `hook_support.py` : sans le module « garde-fous », garder ces deux
-fichiers, ou retirer ce bloc. Les règles de `skill_reminder.py` visent le module
-backend (dossiers de `CODE_FOLDERS`) : sans backend, retirer ce hook, son test,
+n'importe que `hook_support.py` et, par lui, `kit_rules.py` : sans le module
+« garde-fous », garder ces trois fichiers, ou retirer ce bloc. Les règles de
+`skill_reminder.py` visent le module backend (dossiers du code,
+`projet.dossiers_code` de `.claude/kit.toml`) : sans backend, retirer ce
+hook, son test,
 ses deux entrées `PostToolUse` de `.claude/settings.json`, la section « Rappel du
 skill attendu » de `docs/outils.md` et sa mention dans `CLAUDE.md` (« Structure
 du dépôt »). Sans le module
@@ -142,14 +154,18 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    hook `push_guard.py` reste utile seul. Avancée express seule : garder
    `avancer-en-express`, retirer le reste du mode boosté. Pour garder le contrôle
    au commit de `docs/bienvenue.md` sans le module « garde-fous », garder aussi
-   `.claude/hooks/welcome.py` et `hook_support.py` ; sinon, retirer le bloc local
+   `.claude/hooks/welcome.py`, `hook_support.py` et `kit_rules.py` ; sinon,
+   retirer le bloc local
    de `.pre-commit-config.yaml`. Sans le module « pause avant la limite d'usage » :
    retirer le skill `pause-avant-limite` et ses lignes de `CLAUDE.md`
    (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module « choix du
    modèle et de l'effort » : retirer `docs/choix-des-modeles.md` et ses lignes de
-   `CLAUDE.md` (« Façon de travailler »), de `docs/guide-prompting.md`
-   (« Sous-agents »), de `docs/index-des-documents.md` et de
-   `docs/questions-ouvertes.md`. Sans le module « nettoyage de projet » : retirer
+   `CLAUDE.md` (« Façon de travailler », et sa puce de « Sécurité et données
+   personnelles »), de `docs/guide-prompting.md` (« Sous-agents »), de
+   `docs/securite.md` (son paragraphe de « Revue de sécurité de tout le code »),
+   de `docs/index-des-documents.md` et de `docs/questions-ouvertes.md` ; sa
+   phrase du skill `preparer-la-pr` (section 2, étape 3) reste, elle ne vaut que
+   si le document est dans le dépôt. Sans le module « nettoyage de projet » : retirer
    le dossier du skill `nettoyer-le-projet` et ses lignes de `CLAUDE.md`
    (« Procédures ») et de `docs/questions-ouvertes.md`. Sans le module
    « orchestration de sous-sessions » : retirer `docs/orchestrer-des-sessions.md`,
@@ -158,7 +174,12 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    paragraphes), de `docs/index-des-documents.md` et de
    `docs/questions-ouvertes.md`.
 
-3. **Traiter les repères `<à adapter : …>`** (liste plus bas). Pour les retrouver :
+3. **Traiter les repères `<à adapter : …>`** (liste plus bas), écrire
+   `.claude/kit.toml` d'après `.claude/kit.exemple.toml` (facultatif : sans lui,
+   les valeurs du kit s'appliquent) et un `DEPOT.md` dans le dossier de chaque
+   skill qui attend des valeurs du dépôt (`modeles/CLAUDE.md`, « Consignes du
+   dépôt » ; procédure complète : `accueil/README.md`, « Créer un dépôt »). Pour
+   retrouver les repères :
 
    ```bash
    git grep -n "<à adapter"
@@ -240,44 +261,54 @@ n'y modifie jamais un autre dépôt. Chaque modification se fait dans une sessio
 ouverte dans le dépôt concerné, la seule où ses règles, ses skills et ses hooks
 s'appliquent ; les dépôts d'équipe gardent leur copie des outils du kit.
 
-Mise en place : `accueil/README.md`, « Mise en place ». Le modèle a ses propres
+Mise en place : `accueil/README.md`, « Mise en place ». Il porte aussi, à
+l'essai depuis le 02/12/2026, les procédures pour créer, équiper ou mettre à
+jour un dépôt avec ses `DEPOT.md` et son `.claude/kit.toml`, un registre des
+sessions qu'il lance, la liste des skills des dépôts au démarrage
+(`outils/lister_skills.py`) et le comptage des jetons du poste
+(`outils/compter_jetons.py`), qui dépose le coût de ses conversations dans le
+comptage du dépôt visé. Le modèle a ses propres
 repères `<à adapter : …>` (12 lignes dans 6 fichiers : `git grep -c "<à adapter"
 -- accueil`). Entré le 29/11/2026, premier usage sur un poste le même jour
 (`INVENTAIRE.md`, section 8).
 
 ## Les repères à adapter
 
-147 lignes à repère dans 64 fichiers de `modeles/`. Pour les compter :
+98 lignes à repère dans 40 fichiers de `modeles/`. Pour les compter :
 
 ```bash
 git grep -c "<à adapter" -- modeles
 ```
+
+Les skills, les hooks, les scripts du skill d'archivage et `ci-socle.yml` n'en ont
+plus (à l'essai depuis le 02/12/2026) : ce sont des copies fidèles du kit, réglées
+à côté. Les valeurs qu'attendent les skills (26 clés, par exemple
+« services-tiers ») se donnent dans le `DEPOT.md` de leur dossier
+(`git grep -n "valeur du dépôt" -- modeles/.claude/skills` ; forme dans
+`modeles/CLAUDE.md`, « Consignes du dépôt ») ; les noms, les dossiers du code,
+les seuils, les règles Semgrep et les contrôles coupés, dans `.claude/kit.toml`
+(`modeles/.claude/kit.exemple.toml` ; `modeles/docs/outils.md`, « Paramètres du
+dépôt (kit.toml) »).
 
 | Fichier | Lignes | Ce qu'il faut décider |
 |---|---|---|
 | `CLAUDE.md` | 18 | Nom et contexte du projet, ligne rouge produit, parties de l'application, versions de la stack, dossiers du dépôt, isolation entre locataires (garder ou retirer), rôles, locale de Faker, donnée sensible tracée au journal, langues, acronymes du métier, qui relit et qui fusionne, reprise d'un logiciel existant, skills des modules installés. |
 | `README.md` | 6 | Nom et objet du projet, système des postes, outils et versions, commandes de démarrage, langue des commits. |
 | `docs/plan-et-decisions.md` | 5 | Le projet, l'équipe, le positionnement, les modules, les étapes fonctionnelles. |
-| `.claude/skills/concevoir-un-ecran/SKILL.md` | 5 | Décision d'apparence, maquette de référence et description des écrans, surfaces de l'application, jetons du système de design, forme des erreurs de l'API. |
 | `docs/architecture.md` | 4 | Vue d'ensemble, identifiant de locataire, première ligne du format des décisions, sauvegardes. |
-| `docs/outils.md` | 8 | Compte et plan GitHub, outils des postes, ce que l'offre Claude de l'équipe montre des jetons, durée mesurée des tests, outils propres au projet ; nom de la liste personnelle des dossiers de conversations, interrupteur des contrôles de fin de tour, dossiers surveillés par le rappel du skill attendu. |
+| `docs/outils.md` | 5 | Compte et plan GitHub, outils des postes, ce que l'offre Claude de l'équipe montre des jetons, durée mesurée des tests, outils propres au projet. |
 | `docs/points-a-valider.md` | 4 | Le responsable métier, les sections et leurs lettres, les premières lignes des deux tableaux. |
 | `docs/securite.md` | 4 | Mesures en place, limites connues, risques connus, protection de la branche principale. |
-| `.claude/skills/ecrire-du-typescript/SKILL.md` | 3 | Noms des fichiers communs de l'interface, formes de l'API, langue de mise en forme des montants et des dates. |
 | `docs/consommation-ia/modele-audit.md` | 3 | Résumé, leviers et limites d'un audit des jetons, une fois fait. |
 | `docs/bienvenue.md` | 3 | Nom du projet, le projet en trois phrases, les lignes des étapes. |
 | `docs/decisions-produit.md` | 3 | Rôles, connexion et comptes, fonctionnalités. |
 | `docs/guide-git.md` | 4 | Qui relit quoi, qui fusionne, réglage « Automatically delete head branches » à activer, si l'équipe retient les PR empilées. |
-| `.claude/skills/ecrire-des-tests/SKILL.md` | 2 | Services extérieurs à simuler, règles de visibilité à tester. |
 | `.env.example` | 2 | Préfixe et liste des variables ; garder ou retirer les variables de connexion et de sessions. |
 | `docker-compose.yml` | 2 | Préfixe des variables ; variables transmises au backend. |
 | `backend/pyproject.toml` | 2 | Nom, description et versions minimales ; date `exclude-newer`. |
 | `backend/tests/fake_tenant.py` | 2 | Modèles, rôles et données du jeu fictif ; nom « tenant ». |
 | `docs/listes-de-controle.md` | 3 | Étapes fonctionnelles ; une case par correction de la revue de sécurité complète, une fois faite ; le dernier repère est une case qui rappelle de traiter tous les autres. |
 | `docs/questions-ouvertes.md` | 2 | Avec qui trancher les deux premières questions. |
-| `.claude/skills/verifier-dans-l-application/SKILL.md` | 1 | Commande qui crée les données fictives de démonstration. |
-| `.claude/skills/lancer-la-demo/SKILL.md` | 8 | Adresses de la démo, services de `docker-compose.yml`, requête qui compte les comptes fictifs, commande des données de démonstration, adresse de connexion, ports, mémoire constatée sur les postes, services à arrêter sans les bases (pont backend et interface). |
-| `.github/workflows/ci-socle.yml` | 1 | Listes de règles de Semgrep, selon les langages du dépôt. |
 | `.github/workflows/ci-backend.yml` | 1 | Variables du job, alignées sur les réglages ; étape du schéma de l'API (pont). |
 | `.github/workflows/ci-frontend.yml` | 1 | Étape des types de l'API (pont). |
 | `backend/Dockerfile` | 1 | Dernière version corrective de Python 3.12. |
@@ -294,31 +325,13 @@ git grep -c "<à adapter" -- modeles
 | `.pre-commit-config.yaml` | 1 | Exclusions `^legacy/` à retirer s'il n'y a pas de code repris. |
 | `ruff.toml` | 1 | Dossiers des projets Python du dépôt. |
 | `docs/conformite.md` | 1 | Réglementations du secteur. |
-| `.claude/skills/archiver-les-conversations/redaction.py` | 1 | Nom du fichier personnel de mots à masquer. |
-| `.claude/skills/archiver-les-conversations/count_tokens.py` | 2 | Nom de la liste personnelle des dossiers de conversations ; dossier du repère du dernier comptage (même nom dans `conversation_guard.py`). |
-| `.claude/skills/archiver-les-conversations/SKILL.md` | 1 | Abonnement Claude de l'équipe (coût des jetons hypothétique). |
-| `.claude/skills/archiver-les-conversations/merge_archives.py` | 1 | Nom du pilote de fusion des archives (`DRIVER_NAME`), le même que dans `.gitattributes` et les deux commandes `git config` du skill (section 2). |
-| `.claude/skills/archiver-les-conversations/measure_reads.py` | 1 | Dossiers du code serveur pour le rapport « skill attendu ouvert ». |
-| `.gitattributes` | 1 | Nom du pilote de fusion des archives, le même que `DRIVER_NAME` (module « conversations et jetons »). |
-| `.github/workflows/ci-skills.yml` | 1 | Versions de pytest, de mypy et de Faker, identiques à celles du skill d'archivage. |
+| `.gitattributes` | 1 | Nom du pilote de fusion des archives, `<prefixe>-archives` d'après `projet.prefixe` de `.claude/kit.toml` (`.gitattributes` ne lit pas ce fichier ; module « conversations et jetons »). |
 | `backend/tenants/services/visibility.py` | 1 | Modèles, rôles et règle de visibilité ; emplacement du service. |
 | `backend/tests/tenants/test_tenant_scoped_models.py` | 1 | Modèles d'exemple et leurs champs, attributs du jeu fictif. |
 | `backend/tests/tenants/test_row_level_security.py` | 1 | Tables attendues, tables où l'on ne fait qu'ajouter, table des deux tests en SQL brut. |
 | `backend/tests/tenants/test_visibility.py` | 1 | Rôles, attributs du jeu fictif, emplacement du service. |
-| `.claude/hooks/conversation_guard.py` | 3 | Nom de la variable du seuil personnel ; nom du dossier d'état ; dossier du repère du dernier comptage, même nom que dans `count_tokens.py` (module garde-fous). |
-| `.claude/hooks/push_guard.py` | 2 | Étiquette et phrases du mode boosté, si besoin (module garde-fous). |
-| `.claude/hooks/push_guard_plan.py` | 1 | Nom du dossier d'état (module garde-fous). |
-| `.claude/hooks/pr_followup.py` | 1 | Nom du dossier d'état de la suite des PR (module garde-fous). |
-| `.claude/hooks/turn_guard.py` | 1 | Nom de l'interrupteur des contrôles de fin de tour (module garde-fous). |
-| `.claude/hooks/stack_guard.py` | 1 | Nom du pilote de fusion des archives, le même que `DRIVER_NAME` de `merge_archives.py` (module garde-fous). |
-| `.claude/hooks/welcome.py` | 1 | Nom du dossier d'état des lectures de `docs/bienvenue.md` (module garde-fous). |
-| `.claude/hooks/skill_reminder.py` | 2 | Dossiers du code serveur surveillés (`CODE_FOLDERS`, même choix que dans `measure_reads.py`), et les chemins de son test ; nom du dossier d'état (module garde-fous). |
-| `.claude/skills/avancer-en-express/SKILL.md` | 1 | Calculs sensibles du métier, dans la grille (module mode boosté). |
-| `.claude/skills/travailler-en-mode-booste/SKILL.md` | 3 | Fichiers générés et leurs commandes, outils du projet, fichier de la CI (module mode boosté). |
 | `docs/plans-boost/README.md` | 2 | Fichiers générés et outils du projet, dans le modèle de plan (module mode boosté). |
 | `docs/choix-des-modeles.md` | 3 | Plafonds du second essai, en part de la limite hebdomadaire de Fable : décision, arrêt, essai de l'orchestration (module choix du modèle et de l'effort). |
-| `.claude/skills/cloturer-session/SKILL.md` | 2 | Fichiers communs que seule l'orchestration modifie ; commandes de lint et de tests (module orchestration de sous-sessions). |
-| `.claude/skills/cloturer-session/references/modele-compte-rendu.md` | 1 | Fichiers communs du projet et ce qu'on y reporte d'ordinaire, dans le modèle du compte rendu (module orchestration de sous-sessions). |
 
 `frontend/package.json` et `.claude/launch.json` sont en JSON, qui n'admet pas de
 commentaire : leur nom de projet (`projet-frontend`), leurs versions et leurs ports
@@ -336,15 +349,19 @@ dépôt :
   et `projet_app_ci`, image `projet-backend` (CI) ; projets `projet-backend` et
   `projet-frontend` ; service `db` et réseau `app` de `docker-compose.yml` ;
 - `legacy/` : dossier du code d'un logiciel repris, en lecture seule ;
-- variable `PROJET_CONTEXT_THRESHOLD`, dossiers d'état `projet-conversation-guard`,
-  `projet-push-guard`, `projet-pr-followup`, `projet-skill-reminder` et
-  `projet-bienvenue` des hooks de Claude Code (module « garde-fous ») ; pilote de
-  fusion des archives `projet-archives` (même nom dans `merge_archives.py`,
-  `.gitattributes`, le skill d'archivage et `stack_guard.py`) ; étiquette
-  « mode boosté » et phrases `mode boosté : go <nom>` et `mode boosté : stop` du
-  mode boosté, en français courant, à changer si besoin (repères dans
-  `push_guard.py`). Les tests des hooks écrivent ces noms en dur : les changer
-  aussi dans `.claude/hooks/tests/`, puis relancer les tests.
+- préfixe `projet` des variables `PROJET_CONTEXT_THRESHOLD` et
+  `PROJET_STOP_CHECKS`, des dossiers d'état des hooks (`projet-conversation-guard`,
+  `projet-push-guard`, `projet-pr-followup`, `projet-skill-reminder`,
+  `projet-bienvenue`, `projet-comptage-jetons`), du pilote de fusion des archives
+  `projet-archives` et des listes personnelles (`projet-mots-a-masquer.txt`,
+  `projet-dossiers-de-conversations.txt`) : il se règle par `projet.prefixe` de
+  `.claude/kit.toml`, à l'import seulement, sans toucher aux copies du kit ;
+  seul `.gitattributes` s'écrit à la main. Les tests gardent ces noms en dur : la
+  variable `KIT_TOML` de leurs `conftest.py` leur fait éprouver les valeurs du
+  kit ;
+- étiquette « mode boosté » et phrases `mode boosté : go <nom>` et
+  `mode boosté : stop`, en français courant : valeurs du kit, dans
+  `push_guard.py`, non réglables.
 
 ## Ce que le kit ne contient pas
 

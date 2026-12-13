@@ -3,6 +3,10 @@ name: ecrire-des-tests
 description: "À suivre quand on écrit ou modifie un test pytest (backend, scripts des skills, hooks). Tester le comportement, parcourir les cas limites, prouver l'isolation des données, ne jamais affaiblir un test."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Écrire des tests
 
 ## Principes
@@ -23,8 +27,9 @@ description: "À suivre quand on écrit ou modifie un test pytest (backend, scri
   fictif, les réglages de test) vivent dans `tests/` : le jeu de données dans
   `tests/fake_tenant.py` (types à importer), ses fixtures et les réglages de test
   dans `tests/conftest.py`, que pytest charge seul et qu'on n'importe jamais.
-- **Simuler seulement l'extérieur** : <à adapter : services tiers du projet, par
-  exemple signature électronique, messagerie, modèle d'IA>. Le reste tourne pour de
+- **Simuler seulement l'extérieur** : les services tiers du projet (valeur du dépôt
+  « services-tiers », dans `DEPOT.md` : par exemple signature électronique,
+  messagerie, modèle d'IA). Le reste tourne pour de
   vrai. Mieux vaut aucun test qu'un test qui imite tout. Pour vérifier le
   comportement du code quand quelque chose échoue, provoquer une vraie panne de la
   base (rubrique suivante) plutôt que remplacer une fonction du projet par une
@@ -41,6 +46,10 @@ description: "À suivre quand on écrit ou modifie un test pytest (backend, scri
   d'origine, un test de recherche passait sur le poste et échouait en CI, parce
   que Faker tire les dates autrement sous Windows.
 - **Tests indépendants** : aucun ne dépend de l'ordre ou du résultat d'un autre.
+- **Jamais de date ni d'heure calculée dans un paramètre de `parametrize` ou au
+  niveau du module** : la calculer dans le test. Ces valeurs sont calculées au
+  rassemblement des tests ; dans le projet d'origine, trois tests de dates
+  échouaient quand la suite passait minuit, « demain » étant devenu « aujourd'hui ».
 - **Ne jamais tricher** : un test qui échoue n'est ni supprimé, ni affaibli, ni
   désactivé. On corrige le code. Si c'est le test qui est faux, l'expliquer dans la PR.
 - Ne pas figer le libellé exact d'un message d'erreur, sauf s'il fait partie de
@@ -86,9 +95,10 @@ ligne (`make_tenant()` : un locataire avec un utilisateur de chaque rôle et leu
 données), et vérifier :
 
 - un utilisateur du locataire A ne lit ni ne modifie une donnée du locataire B ;
-- <à adapter : une ligne par règle de visibilité entre rôles, par exemple « un
-  utilisateur ne lit ni ne modifie ce qui est confié à un autre » ; « un
-  administrateur voit tout son locataire »> ;
+- chaque règle de visibilité entre rôles (valeur du dépôt
+  « regles-de-visibilite », dans `DEPOT.md` : par exemple « un utilisateur ne
+  lit ni ne modifie ce qui est confié à un autre » ; « un administrateur
+  voit tout son locataire ») ;
 - une donnée hors de portée renvoie 404, jamais 403.
 
 Avec le module « plusieurs entreprises clientes », les barrières elles-mêmes (accès
@@ -111,6 +121,10 @@ Pour chaque fonctionnalité, se demander lesquels s'appliquent :
 - caractères spéciaux : accents, apostrophes (« D'Arcy »), tirets, espaces.
 
 ## Prouver que les tests détectent une erreur
+
+À l'essai : pratique propre au kit, absente du projet d'origine ; l'équipe la
+garde, la corrige ou la retire après ses premiers usages
+(`docs/questions-ouvertes.md`).
 
 Pour une règle importante (contrôle de version, liste des champs acceptés, portée) :
 casser volontairement le code, un point à la fois, constater les tests en échec,

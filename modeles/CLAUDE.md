@@ -17,6 +17,32 @@ Lis le document concerné avant de travailler sur son sujet.
 `docs/archives/conversations/` (conversations archivées) : lue seulement à la demande
 d'un membre, pour vérifier l'origine d'une décision.
 
+## Consignes du dépôt
+
+- Les skills du kit de bonnes pratiques, dans `.claude/skills/`, en sont des
+  copies fidèles : on ne les modifie pas ici. Chacun commence par une ligne qui
+  demande de lire le fichier `DEPOT.md` de son dossier, s'il existe. Un skill
+  propre au dépôt, rangé à côté, n'a pas besoin de cette ligne.
+- `DEPOT.md` porte les consignes propres à ce dépôt, en deux rubriques :
+  « Ajouts » (dont les valeurs que le skill attend du dépôt) et
+  « Remplacements ». Chaque remplacement cite le passage du skill qu'il
+  remplace, donne la consigne du dépôt et porte une ligne « Risque : ».
+- Les consignes du dépôt priment sur celles du skill en cas de désaccord.
+- Dans ton plan, annonce chaque remplacement que tu vas appliquer, avec son
+  risque ; reprends cette liste dans la description de la PR (« Consignes du
+  dépôt appliquées »).
+- Une contradiction entre une consigne du dépôt et un skill qui n'est pas
+  déclarée comme un remplacement : suis la consigne du dépôt, signale-la en
+  toutes lettres dès que tu la rencontres, et propose de la déclarer.
+- `.claude/kit.toml` dit ce qui vient du kit, à quel commit, les valeurs du
+  dépôt et les contrôles coupés, avec leur risque. Ne le modifie qu'à l'import
+  ou sur accord explicite du membre.
+- Un test vérifie la forme des `DEPOT.md`
+  (`.claude/hooks/tests/test_depot_md.py`).
+
+À l'essai (`INVENTAIRE.md` du kit, section 8). Sans `DEPOT.md` ni `kit.toml`, les
+skills et les hooks s'appliquent tels que le kit les livre.
+
 ## Documentation du projet
 
 `docs/index-des-documents.md` est le point d'entrée : il dit, pour chaque
@@ -48,10 +74,10 @@ partir de cet index.
   consigné dans `docs/journal-des-problemes.md`, résolu ou non : à la fin du
   diagnostic, Claude propose l'entrée.
 - Les conversations avec Claude Code, source des documents, sont archivées en
-  version lisible à l'ouverture de chaque PR pour les membres qui l'ont choisi
+  version lisible à chaque publication d'une PR pour les membres qui l'ont choisi
   (skill `archiver-les-conversations`, module « conversations et jetons »).
-- Les jetons Claude Code utilisés pour le dépôt sont comptés à l'ouverture de
-  chaque PR et au moins une fois par semaine, pour tous les membres
+- Les jetons Claude Code utilisés pour le dépôt sont comptés à chaque
+  publication d'une PR et au moins une fois par semaine, pour tous les membres
   (`docs/consommation-ia/`, même skill).
 - Tout document modifié voit sa date « Dernière mise à jour » actualisée.
 
@@ -164,6 +190,14 @@ les mentions de `tenant_id` dans les skills, et `backend/tenants/`.>
 - Une modification qui touche une zone sensible (connexion, droits, saisies,
   requêtes en base, fichiers, services extérieurs, montants, données personnelles)
   passe par `/security-review` avant la PR.
+- Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est aussi
+  une zone sensible (à l'essai), réglages de Claude Code compris : ils décident
+  de ce qui est lancé. Les réglages de Claude Code sont `.claude/settings.json`
+  et ses variantes locales ; `CLAUDE.md` et le texte des skills n'en font pas
+  partie.
+- Avec le module « choix du modèle et de l'effort » (à l'essai) : le modèle,
+  l'effort et le périmètre de la revue de sécurité suivent
+  `docs/choix-des-modeles.md`, section 3.3. Sans ce module, retirer cette puce.
 
 ## Interdits
 
@@ -339,8 +373,8 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
 - Chaque réponse suit `docs/guide-prompting.md`, « Répondre à Claude Code » :
   - si le message reçu traite plusieurs points ou contient une décision, commencer
     par une ligne en italique qui dit comment il a été lu ;
-  - si la réponse attend au moins une réponse, le modèle de réponse vide (Q1, Q2…)
-    tout en haut, et le même rempli avec tes propositions tout en bas, chacun
+  - dans chaque réponse (la question de la suite est toujours posée), le modèle
+    de réponse vide (Q1, Q2…) tout en haut, et le même rempli avec tes propositions tout en bas, chacun
     dans un bloc à copier (bloc de code `text`), une ligne vide entre chaque
     question ; l'effort entre crochets seulement sur une ligne qui lance un
     sous-agent ou ouvre une autre conversation ; l'effort conseillé pour la
@@ -387,8 +421,9 @@ Rubrique adaptée de Ponytail (`DietrichGebert/ponytail`, licence MIT :
 
 Quand la situation se présente, suivre le skill correspondant (`.claude/skills/`).
 Avant d'annoncer les étapes d'un skill (dans un plan, un bilan ou une proposition),
-le lire : jamais de mémoire, car un résumé de mémoire peut contredire le skill et
-se propager une fois le plan validé.
+le lire, avec son `DEPOT.md` s'il existe (« Consignes du dépôt ») : jamais de
+mémoire, car un résumé de mémoire peut contredire le skill et se propager une fois
+le plan validé.
 
 | Quand... | Suivre |
 |---|---|
@@ -402,7 +437,7 @@ se propager une fois le plan validé.
 | Préparer une PR | `preparer-la-pr` |
 | Renommer une conversation | `preparer-la-pr` (règle de nommage « PR #N : sujet ») |
 | Archiver ses conversations avec Claude Code, ou en relire une | `archiver-les-conversations` |
-| Compter ses jetons Claude Code (à l'ouverture de chaque PR et au moins chaque semaine, tous les membres) | `archiver-les-conversations` (section 5) |
+| Compter ses jetons Claude Code (à chaque publication d'une PR et au moins chaque semaine, tous les membres) | `archiver-les-conversations` (section 5) |
 | Ajouter un commit à une PR sur laquelle d'autres PR sont empilées (module PR empilées) | `completer-une-pr-empilee` |
 | Commencer ou terminer une étape | `docs/listes-de-controle.md` |
 | Concevoir ou modifier un écran (module interface) | `concevoir-un-ecran` |

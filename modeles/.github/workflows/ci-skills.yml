@@ -19,9 +19,9 @@
 #   - outils installés en version figée ;
 #   - droits minimaux : la CI peut lire le dépôt, rien d'autre.
 #
-# <à adapter : versions de pytest, de mypy et de Faker, à vérifier au moment de
-# l'installation (README.md du kit) et à garder identiques à celles du skill
-# archiver-les-conversations, section 6.>
+# Versions de pytest, de mypy et de Faker : vérifiées au moment de l'installation
+# (README.md du kit), et gardées identiques à celles du skill
+# archiver-les-conversations, section 6.
 
 name: CI skills
 

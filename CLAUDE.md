@@ -32,6 +32,21 @@ ni avec `accueil/CLAUDE.md`, le modèle du dépôt d'accueil d'un poste.
 - Après toute modification de `modeles/` ou de `accueil/`, recompter les repères
   (`git grep -c "<à adapter" -- modeles`, puis `-- accueil`) et reporter les
   chiffres dans `README.md`.
+- Les skills de `modeles/` sont des copies fidèles dans les dépôts : un skill
+  n'a pas de repère `<à adapter`, mais des valeurs du dépôt (« valeur du dépôt
+  « clé », dans `DEPOT.md` »), et commence par la ligne de tête que contrôle
+  `modeles/.claude/hooks/tests/test_depot_md.py`. Un skill ajouté au kit entre
+  dans sa liste `KIT_SKILLS` ; une clé renommée se signale dans la PR, car elle
+  casse les `DEPOT.md` des dépôts à leur mise à jour.
 - Aucun secret : gitleaks avant chaque PR.
+- Garde-fous du kit, à l'essai (`.claude/settings.json`) : le hook `Stop` lance
+  `modeles/.claude/hooks/turn_guard.py`, le contrôle du format de réponse des
+  projets, sans copie : le modifier change aussi les sessions du kit, une fois
+  fusionné. Des règles `deny` (outils Bash et PowerShell) freinent les formes
+  les plus courantes de `gh pr merge` et de l'envoi vers `main`, sans garantie :
+  une autre écriture de la commande passe, et `main` n'est pas protégée sur
+  GitHub. `push_guard.py` n'est pas repris : il exige l'archive et les jetons,
+  que le kit n'a pas. Interrupteur personnel : `PROJET_STOP_CHECKS=0` dans la
+  rubrique `env` de `.claude/settings.local.json`, que `.gitignore` écarte.
 - Commits et PR en français ; rien n'est envoyé ni ouvert sans accord explicite ;
   jamais de fusion par Claude.
