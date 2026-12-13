@@ -6,7 +6,7 @@ puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que l
 projet d'origine a appris après le 17/11/2026, a sa propre section (11) ; la mise
 à jour 5, qui absorbe son lot 4C jamais écrit, aussi (12).
 
-Dernière mise à jour : 29/11/2026.
+Dernière mise à jour : 06/12/2026.
 
 ## 1. Source
 
@@ -468,6 +468,20 @@ garder, corriger ou retirer après les premiers usages.
 | Modèle `accueil/` : procédures « créer », « équiper » et « mettre à jour » un dépôt ; règles de lecture avant un plan, registre des lancements et ligne repère ; outils `lister_skills.py` (hook de démarrage) et `compter_jetons.py` (comptage du poste, dépôt des coûts de l'accueil) et leurs 49 tests ; `journal/` | outils et règles éprouvés sur le premier poste qui a un accueil (plusieurs sessions lancées, dont celles de ce chantier). Procédures écrites d'après la création du dépôt d'essai, jamais suivies telles quelles pour un vrai dépôt ; les premiers pas de « créer » (dossier, `git init`, copie par `git archive` sans conversion des fins de ligne, premier commit) ont été rejoués dans un dossier temporaire. Limites : une conversation en cours d'écriture peut empêcher le comptage d'un projet ; les tests du comptage sont sautés hors du kit tant que le kit lu sur `origin/main` n'a pas `accueil_costs.py` |
 | Collecte pytest : commandes exactes des deux dossiers de tests dans `preparer-la-pr` (section 3) et `modeles/README.md` ; étape `testpaths` dans la procédure « créer » de l'accueil | constat de l'essai : un `pytest` nu à la racine d'un dépôt ne collecte pas les tests des hooks. Pas de `pytest.ini` dans les modèles : il l'emporterait sur le `pyproject.toml` d'un dépôt (documentation de pytest, non essayé) |
 | Tâche remise à plus tard : la liste de contrôle de l'étape, pas les questions ouvertes | règle du kit gardée ; l'écart venait du dépôt d'essai, qui déclare lui-même son remplacement, hors de ce chantier |
+
+Revue de sécurité par niveau de risque, entrée à l'essai le 03/12/2026 sous la
+règle du 29/11/2026 (`CLAUDE.md` du kit) : née d'un échange entre un membre et
+une conversation sur Fable 5.2, dans le dépôt d'accueil d'un poste, sans essai
+ni projet. Section 10, entrée du même nom. Chaque ligne est à garder, corriger
+ou retirer après les premiers usages.
+
+| Point | État au 03/12/2026 |
+|---|---|
+| Modèle, effort et périmètre d'une revue de sécurité selon ce que le code protège (`modeles/docs/choix-des-modeles.md`, section 3.3 ; module « choix du modèle et de l'effort ») ; façon de la lancer (section 3.1) ; trois phrases de consigne (section 4.4) | jamais appliqué : règle déduite, aucune mesure ne compare les modèles sur la recherche de failles, et le modèle qui l'a proposée se juge lui-même (le document le dit). La limite du périmètre par la consigne n'a pas été essayée avec `/security-review`. À juger par l'étape 10 du second essai (section 8 du document) |
+| Le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est une zone sensible, réglages de Claude Code compris, sans condition de module (décision du membre : c'est une règle de sécurité, pas de choix du modèle) : une phrase à côté de cinq des six copies de la liste (`modeles/CLAUDE.md`, `modeles/docs/securite.md`, modèle de PR, skill `preparer-la-pr`, `BONNES-PRATIQUES.md`) | jamais éprouvé dans un projet. Effet : une PR qui touche un tel code (un hook, un script d'un skill, un outil de l'accueil, la CI) ou un réglage de Claude Code passe par `/security-review` ; la liste n'est écrite que dans le tableau de la section 3.3 de `modeles/docs/choix-des-modeles.md`. Les réglages sont `.claude/settings.json` et ses variantes locales, sans `CLAUDE.md` ni les skills (`modeles/CLAUDE.md` le dit, les autres copies y renvoient). Sixième copie laissée telle quelle : la ligne 11 de la grille du skill `avancer-en-express` est une ligne de tableau d'un skill, qu'une phrase ne complète pas sans la modifier (un `DEPOT.md` peut la citer). Conséquence en avancée express : les hooks et `.claude/settings.json` reviennent déjà à l'humain (ligne 16 de la grille), mais la ligne 11 ne cite pas la CI ; un choix dans un fichier de CI que le plan ne fixe pas reste « Seul » (ligne 6) tant que le lecteur ne suit pas le renvoi de la ligne 11 vers `CLAUDE.md`. À trancher avec cette sixième copie |
+| « secrets », présent dans la seule copie de `modeles/docs/securite.md` | écart antérieur entre les copies de la liste, relevé le 03/12/2026 et laissé tel quel par décision du membre ; à trancher : l'ajouter aux autres copies, ou le retirer |
+| Skills `relire-une-pr` (qui relance la revue « en cas de doute », donc sur le modèle du relecteur) et `travailler-en-mode-booste` (la session qui écrit le code lance elle-même `/security-review`) : aucun ne dit sur quel modèle tourne la revue | laissé à plus tard par décision du membre : non touchés. Le mode boosté lance la revue « dans l'ordre de `preparer-la-pr` », qui porte maintenant le renvoi vers la section 3.3 ; il ne dit rien du modèle lui-même, et c'est la session qui a écrit le code qui lance la revue. Non vérifié en pratique |
+| Agent qui fixerait le modèle de la revue de sécurité, comme `lecteur` fixe Haiku | pas dans le kit : essai à faire (`modeles/docs/questions-ouvertes.md`, ligne du module) ; on ne sait pas si un agent peut fixer un modèle plus cher que celui de sa session |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -1984,6 +1998,99 @@ Laissé à plus tard :
   à jour » suivie une première fois ;
 - attribution des coûts de l'accueil à la branche visée plutôt qu'à
   « (accueil) », après un premier usage.
+
+### Revue de sécurité par niveau de risque, à l'essai (03/12/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Le 03/12/2026,
+en préparant les revues d'une pile de branches, un membre a posé ce principe à
+une conversation du dépôt d'accueil de son poste : une revue de sécurité vérifie
+ce que Claude a produit, donc son modèle suit ce que le code protège ; et l'on
+ne dépense pas plus que ce niveau de risque ne demande. La règle qui en sort est
+déduite, sans essai, et proposée par une conversation sur Fable 5.2, qui se juge
+donc elle-même : le document le dit. Plan rendu par une première session, validé
+par le membre, écrit par une seconde. Écrit sur
+`docs/revue-de-securite-par-risque`, sixième branche locale, posée sur
+`docs/inventaire-consignes-du-depot`. Repères : 98 lignes dans 40 fichiers de
+`modeles/`, 12 lignes dans 6 fichiers de `accueil/`, inchangés.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/docs/choix-des-modeles.md` | la règle, écrite ici seulement. Section 3.3, nouvelle : principe en deux moitiés, tableau par niveau de risque, modèle de repli, deux leviers (périmètre, une seule passe), ce qui est établi et d'où, ce qui n'est qu'un raisonnement. Section 3 : ligne « Revue de sécurité » à part ; « La revue de sécurité reste en Extra » sort de la ligne des relectures. Section 3.1 : la lancer dans une session ouverte sur le modèle du tableau, pas dans un sous-agent de la session qui a écrit le code. Section 4.4 : trois phrases de consigne. Section 6 : Fable contre Sonnet au prix de l'API, coûts constatés sur un poste le 02/12/2026. Section 8 : troisième question et étape 10 du second essai. En-tête, « En bref » et sources à jour |
+| `modeles/CLAUDE.md` | « Sécurité et données personnelles » : une puce sans condition de module (les hooks, la CI et les réglages de Claude Code sont aussi une zone sensible ; les réglages sont `.claude/settings.json` et ses variantes locales, sans `CLAUDE.md` ni les skills) et une puce du module (modèle, effort et périmètre de la revue) ; la puce de la liste n'est pas modifiée |
+| `modeles/docs/securite.md` | la même phrase sous la liste, en tête du document ; un paragraphe du module à la fin de « Revue de sécurité de tout le code » |
+| `modeles/.github/pull_request_template.md` | la même phrase à la suite de la case `/security-review` (un point ajouté à la fin de la ligne qui la précède) |
+| `modeles/.claude/skills/preparer-la-pr/SKILL.md` | section 2, étape 3 : six lignes ajoutées, aucune modifiée ni retirée : la même phrase, puis le renvoi du module, qui porte sa condition (« si `docs/choix-des-modeles.md` est dans le dépôt »), un skill étant copié sans retouche |
+| `modeles/docs/guide-prompting.md` | « Sous-agents » : une phrase dans le paragraphe du module. La règle de base (grille, repère « Revue de sécurité : Extra », exemple, « Exception : une relecture indépendante ») n'est pas modifiée |
+| `modeles/docs/questions-ouvertes.md`, `modeles/docs/index-des-documents.md` | ligne du module : ce que l'étape 10 du second essai doit trancher, et l'essai à faire d'un agent qui fixe le modèle de la revue ; contenu du document |
+| `README.md` | statut, ligne du module, retrait du module, date ; tableau des repères inchangé |
+| `BONNES-PRATIQUES.md` | une phrase dans la pratique du module ; la même phrase sur les hooks, la CI et les réglages à la suite de la liste de l'ordre des revues ; date |
+| `INVENTAIRE.md` | section 8 (ajouts à l'essai) et cette entrée |
+
+Décisions du membre :
+
+| Question | Décision |
+|---|---|
+| Où vit la règle | une seule fois, dans `choix-des-modeles.md` ; ailleurs, des renvois |
+| Dépôt sans le module | garde la règle de base du guide, inchangée : le modèle, l'effort et le périmètre de la revue sont sous la forme « Avec le module … » |
+| Hooks, CI et réglages de Claude Code en zone sensible | règle de sécurité, écrite sans condition de module, par une phrase à côté de chaque copie de la liste ; dans un skill, une phrase ajoutée, jamais une ligne modifiée |
+| Zones sensibles que le tableau ne nomme pas | la première ligne du tableau vaut pour toute la liste de `CLAUDE.md`, par renvoi, sans la recopier |
+| Fable a écrit le code, ou n'a plus de quota | un modèle de repli, marqué « déduit » : `modeles/docs/choix-des-modeles.md`, section 3.3 |
+| Ce que sont « les réglages de Claude Code » | `.claude/settings.json` et ses variantes locales ; ni `CLAUDE.md` ni les skills (décidé après la relecture) |
+| Mesuré ou déduit | chaque fait porte sa source ; les montants entrent comme « constaté sur un poste » |
+| Agent qui fixe le modèle de la revue | pas dans cette PR : essai à faire |
+
+Contradiction levée dans le module : le guide dit de lancer la revue de sécurité
+« dans son sous-agent », et un sous-agent prend le modèle de sa session
+(section 3.1 du document). Avec le module, la revue se lance donc dans une
+session ouverte sur le modèle du tableau ; sans lui, « relecture indépendante »
+veut dire un autre contexte, pas un autre modèle, et rien ne change.
+
+Après une question du membre, qui ne comprenait pas « le modèle suit ce que le
+code protège », le titre de la section 3.3 et la puce de « En bref » disent
+« plus le code est exposé, plus le modèle est capable » (commit à part) ;
+l'ancienne formulation reste là où elle renvoie à la section 3.3.
+
+Relecture indépendante du 03/12/2026, à l'aveugle et en lecture seule, par un
+autre modèle que celui qui a écrit la branche (session ouverte sur Sonnet 5.5,
+effort Élevé, grille de dix points fixée avant) : aucune remarque à corriger
+avant fusion, cinq « à corriger de préférence », huit suggestions. Corrections
+validées par le membre, dans un commit à part :
+
+| Remarque | Correction |
+|---|---|
+| « Deux leviers pèsent plus que le choix du modèle » : contredit par les prix (un tiers du périmètre contre quatre fois le prix) | « compensent en grande partie », avec le calcul, dit comme une estimation (section 3.3) |
+| Sonnet et la fidélité au comportement réel, rangé sous « ce qui est établi » | passé sous « ce qui n'est qu'un raisonnement », avec le fait qui joue contre la règle : dans l'essai, le contrôle écrit par Fable manquait 9 cas |
+| Cas sans modèle : le garde-fou refuse la revue ; Sonnet a écrit le reste du code | la revue attend, et le membre décide, marqué « déduit » (sections 3.3 et 4.4) |
+| « Les réglages de Claude Code » n'était défini nulle part | défini dans `modeles/CLAUDE.md` (tableau des décisions ci-dessus) |
+| Deux effets annoncés trop fort dans la section 8 : la CI en avancée express, le mode boosté | les deux lignes de la section 8 disent ce que les skills garantissent, et ce qui reste à trancher |
+| Rédaction : citation inexacte du guide, « de ce document » ambigu dans le skill, réglages comparés par le second essai non nommés, repli recopié ici, règle rangée parmi les faits, ligne du tableau des rôles sans la raison de Sonnet sur le reste du code | corrigées ; dans le skill, seules des lignes ajoutées par cette branche changent |
+
+Non repris de la relecture : deux phrases jugées lourdes, dont le principe, qui
+reprend les mots du membre. Non vérifié par aucune des sessions : le fait sur le
+garde-fou de cybersécurité, relu par la seule session du plan ; aucun seuil ne
+dit quand Fable « n'a plus de quota ».
+
+Après la relecture structurelle de la pile (06/12/2026), décision du membre :
+la ligne du tableau qui nommait « hooks, CI, réglages de Claude Code »
+s'écrit par son critère, tout code lancé sur un poste ou en CI sur une entrée
+venue d'un dépôt, pour que les scripts des skills et les outils de l'accueil y
+entrent. La liste reste dans ce seul tableau ; `modeles/CLAUDE.md`,
+`docs/securite.md`, le modèle de PR, le skill `preparer-la-pr`,
+`BONNES-PRATIQUES.md` et `README.md` disent le critère. Effet : ces scripts et
+outils passent aussi par `/security-review`.
+
+Laissé à plus tard :
+
+- skills `relire-une-pr` et `travailler-en-mode-booste` : un renvoi vers la
+  section 3.3 pour le modèle de la revue qu'ils lancent (section 8) ;
+- ligne 11 de la grille du skill `avancer-en-express` : la sixième copie de la
+  liste, sans la phrase, et avec elle la CI en avancée express (section 8) ;
+- « secrets », dans la seule copie de `docs/securite.md` (section 8) ;
+- un agent qui fixe le modèle de la revue de sécurité : essai à faire ;
+- l'étape 10 du second essai, qui dira si la règle se garde ;
+- `/simplify`, relecture structurelle et `/security-review` : non lancés, c'est
+  une PR de documents, qui ne touche ni hook, ni CI, ni réglage de Claude Code ;
+  relecture humaine et PR, après accord du membre.
 
 ## 11. Mise à jour 4 (21/11/2026)
 
