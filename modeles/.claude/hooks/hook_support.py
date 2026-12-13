@@ -20,9 +20,23 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
+
+# Règles de kit.toml, communes aux hooks et aux scripts du skill d'archivage
+# (kit_rules.py, voisin de ce module).
+import kit_rules
+from kit_rules import (
+    KIT_CODE_FOLDERS,
+    KIT_CONTEXT_TOKENS,
+    KIT_COUNT_DAYS,
+    KIT_PREFIX,
+    KIT_SEMGREP_RULES,
+    KIT_TOML_VARIABLE,
+    RISK_PREFIX,
+    read_document,
+)
 
 # L'identifiant de session sert de nom au fichier d'état (et celui d'un appel
 # d'outil, de nom au marqueur de `claim_call`) : il est vérifié pour qu'il ne
@@ -280,3 +294,121 @@ def use_utf8_streams() -> None:
     for stream in (sys.stdin, sys.stdout):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
+
+
+# --- Paramètres du dépôt (`.claude/kit.toml`, à l'essai) ---------------------------
+#
+# `.claude/kit.toml` dit ce qui vient du kit et les valeurs propres au dépôt :
+# préfixe des noms (dossiers d'état, variables), dossiers du code, seuils,
+# contrôles coupés avec leur risque. Sans ce fichier, les valeurs du kit
+# s'appliquent, exactement comme avant. Un fichier invalide (syntaxe, clé
+# inconnue, contrôle coupé sans risque…) est ignoré en entier : les valeurs du
+# kit s'appliquent et aucun contrôle n'est coupé ; kit_status.py le dit au
+# démarrage. Le même lecteur sert kit_status.py (affichage, `--check`, CI).
+# Les règles du fichier sont dans kit_rules.py, voisin de ce module, dont le
+# skill d'archivage a une copie identique. Schéma : docs/outils.md,
+# « Paramètres du dépôt (kit.toml) ».
+#
+# Pas de `dataclasses` ici : ce module est importé à chaque fin de tour
+# (turn_guard.py), où ce module coûte environ 150 ms (mesure, /simplify).
+
+KIT_TOML_DEFAULT = Path(__file__).resolve().parents[1] / "kit.toml"
+# Règles que d'autres modules lisent ici (kit_status.py, tests des hooks) :
+# définies sous leur nom dans ce module, qui les exporte ainsi.
+CONTROLS = kit_rules.CONTROLS
+KIT_TOML_MAX_BYTES = kit_rules.KIT_TOML_MAX_BYTES
+shown_text = kit_rules.shown_text
+
+
+class KitSettings(NamedTuple):
+    """Paramètres lus dans kit.toml, ou valeurs du kit.
+
+    `found` : le fichier existe. `errors` : non vide, le fichier est invalide
+    et toutes les valeurs sont celles du kit, sans contrôle coupé.
+    `disabled` : contrôles coupés, avec le risque déclaré (texte du dépôt).
+    """
+
+    path: Path
+    found: bool = False
+    errors: tuple[str, ...] = ()
+    project: str | None = None
+    prefix: str = KIT_PREFIX
+    code_folders: tuple[str, ...] = KIT_CODE_FOLDERS
+    context_tokens: int = KIT_CONTEXT_TOKENS
+    count_days: int = KIT_COUNT_DAYS
+    semgrep_rules: tuple[str, ...] = KIT_SEMGREP_RULES
+    disabled: tuple[tuple[str, str], ...] = ()
+
+
+def kit_toml_path(environ: Mapping[str, str] | None = None) -> Path:
+    """Fichier lu : celui de `KIT_TOML` s'il est donné, sinon `.claude/kit.toml`
+    du dépôt, trouvé depuis l'emplacement de ce module."""
+    value = (os.environ if environ is None else environ).get(KIT_TOML_VARIABLE, "")
+    return Path(value) if value.strip() else KIT_TOML_DEFAULT
+
+
+def parse_kit_settings(raw: bytes, path: Path) -> KitSettings:
+    """Paramètres d'un contenu de kit.toml (fonction pure, éprouvée sur des
+    textes fabriqués). Invalide : les valeurs du kit, avec les erreurs."""
+    document, errors = read_document(raw)
+    if document is None:
+        return KitSettings(path, True, errors)
+    project = document["projet"]
+    thresholds = document.get("seuils", {})
+    controls = document.get("controles", {})
+    disabled = tuple(
+        (name, controls[RISK_PREFIX + name])
+        for name in CONTROLS
+        if controls.get(name) is False
+    )
+    return KitSettings(
+        path,
+        found=True,
+        project=project["nom"],
+        prefix=project.get("prefixe", KIT_PREFIX),
+        code_folders=tuple(project.get("dossiers_code", KIT_CODE_FOLDERS)),
+        context_tokens=thresholds.get("contexte_jetons", KIT_CONTEXT_TOKENS),
+        count_days=thresholds.get("comptage_jours", KIT_COUNT_DAYS),
+        semgrep_rules=tuple(
+            document.get("ci", {}).get("regles_semgrep", KIT_SEMGREP_RULES)
+        ),
+        disabled=disabled,
+    )
+
+
+def load_kit_settings(path: Path | None = None) -> KitSettings:
+    """Paramètres du dépôt : absent, les valeurs du kit sans erreur ; illisible
+    ou invalide, les valeurs du kit avec les erreurs."""
+    target = kit_toml_path() if path is None else path
+    try:
+        with target.open("rb") as handle:
+            raw = handle.read(KIT_TOML_MAX_BYTES + 1)
+    except FileNotFoundError:
+        return KitSettings(target)
+    except OSError as error:
+        return KitSettings(
+            target, True, (f"fichier illisible ({type(error).__name__})",)
+        )
+    return parse_kit_settings(raw, target)
+
+
+def kit_name(name: str, settings: KitSettings | None = None) -> str:
+    """Nom du kit renommé avec le préfixe du dépôt : « projet-push-guard »
+    devient « <prefixe>-push-guard », « PROJET_STOP_CHECKS » devient
+    « <PREFIXE>_STOP_CHECKS ». Un autre nom est rendu tel quel."""
+    prefix = (load_kit_settings() if settings is None else settings).prefix
+    if name.startswith(f"{KIT_PREFIX}-"):
+        return prefix + name.removeprefix(KIT_PREFIX)
+    if name.startswith(f"{KIT_PREFIX.upper()}_"):
+        variable = prefix.upper().replace("-", "_")
+        return variable + name.removeprefix(KIT_PREFIX.upper())
+    return name
+
+
+def control_enabled(name: str, settings: KitSettings | None = None) -> bool:
+    """Vrai sauf si le dépôt coupe ce contrôle dans un kit.toml valide (avec sa
+    ligne de risque). Un nom hors de `CONTROLS` est une erreur de programmation."""
+    if name not in CONTROLS:
+        raise ValueError(f"contrôle inconnu : {name}")
+    current = load_kit_settings() if settings is None else settings
+    return all(disabled != name for disabled, _ in current.disabled)

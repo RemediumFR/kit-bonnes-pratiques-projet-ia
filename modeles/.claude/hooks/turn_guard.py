@@ -21,7 +21,9 @@ Les autres contrôles ne changent pas. La liste contient le contrôle du format
 mode boosté (décision du projet d'origine).
 
 Interrupteur personnel : `PROJET_STOP_CHECKS=0` dans la rubrique `env` de
-son `.claude/settings.local.json` coupe tous les contrôles.
+son `.claude/settings.local.json` coupe tous les contrôles (`PROJET` : le
+préfixe du dépôt, `.claude/kit.toml`, en majuscules). Le dépôt peut aussi
+couper un contrôle pour tous (`format_reponse`, `rapport_session`).
 
 Les garde-fous (un seul refus par tour, refus au texte fixe, silence sur une
 donnée incertaine ou une panne, `|| exit 1` du réglage, conversation
@@ -49,9 +51,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Import placé après l'ajout du dossier au chemin : seule façon de trouver le
 # module voisin sous `python -I` (ruff l'accepte après `sys.path.insert`).
-from hook_support import use_utf8_streams
+from hook_support import control_enabled, kit_name, load_kit_settings, use_utf8_streams
 
-SWITCH_VARIABLE = "PROJET_STOP_CHECKS"  # <à adapter : nom du projet>
+# Nom du kit ; le préfixe du dépôt (`.claude/kit.toml`) s'y applique à l'usage
+# (hook_support.kit_name).
+SWITCH_VARIABLE = "PROJET_STOP_CHECKS"
 
 # Le fichier de conversation peut dépasser 20 Mo : on le lit depuis la fin, par
 # morceaux de plus en plus grands, jusqu'au début du tour.
@@ -374,6 +378,11 @@ def asks_for_a_report(opening: str) -> bool:
 
 # Les contrôles lancés à chaque fin de tour, dans l'ordre.
 CHECKS: tuple[Check, ...] = (check_format, check_report_sent)
+# Interrupteur de kit.toml de chaque contrôle (hook_support.CONTROLS).
+CHECK_CONTROLS: dict[Check, str] = {
+    check_format: "format_reponse",
+    check_report_sent: "rapport_session",
+}
 
 
 # --- Lecture du tour -------------------------------------------------------
@@ -684,8 +693,21 @@ def run(
     environ: Mapping[str, str],
     checks: Sequence[Check] = CHECKS,
 ) -> None:
-    """Lit l'entrée du hook, lance les contrôles, refuse la fin du tour au besoin."""
-    if environ.get(SWITCH_VARIABLE, "").strip() == "0":
+    """Lit l'entrée du hook, lance les contrôles, refuse la fin du tour au besoin.
+
+    Un contrôle est sauté si la variable personnelle coupe tous les contrôles,
+    ou si le dépôt le coupe dans kit.toml (`format_reponse`, `rapport_session`).
+    """
+    settings = load_kit_settings()
+    if environ.get(kit_name(SWITCH_VARIABLE, settings), "").strip() == "0":
+        return
+    checks = [
+        check
+        for check in checks
+        if CHECK_CONTROLS.get(check) is None
+        or control_enabled(CHECK_CONTROLS[check], settings)
+    ]
+    if not checks:
         return
     payload = json.load(stdin)
     if not isinstance(payload, dict) or payload.get("stop_hook_active") is not False:

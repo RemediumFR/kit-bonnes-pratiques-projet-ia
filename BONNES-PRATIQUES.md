@@ -6,7 +6,7 @@ une même installation, des données personnelles, une équipe de trois personne
 code écrit en grande partie par Claude Code. Il sert de point de départ pour un
 nouveau projet.
 
-Dernière mise à jour : 29/11/2026.
+Dernière mise à jour : 06/12/2026.
 
 ## À savoir avant de lire
 
@@ -219,8 +219,10 @@ Tout est décrit dans `docs/guide-prompting.md`, « Répondre à Claude Code ».
   Sonnet relit, Haiku lit. Avant la fusion, chaque branche est vérifiée par un
   autre modèle que celui qui l'a écrite, puis dans l'application : le compte rendu
   d'une session est exact mais incomplet. Prix datés, phrases de consigne par
-  modèle et protocole d'un second essai. (`docs/choix-des-modeles.md` du kit,
-  absent du projet d'origine)
+  modèle et protocole d'un second essai. Depuis le 03/12/2026, la revue de
+  sécurité y suit ce que le code protège, par niveau de risque, et ne lit que les
+  fichiers sensibles : règle déduite, sans mesure. (`docs/choix-des-modeles.md`
+  du kit, absent du projet d'origine)
 - **Nettoyage du projet et du poste, à l'essai** (module né hors du projet
   d'origine) : inventaire en lecture seule d'abord (copies de travail, branches
   classées en fusionnées, contenu déjà dans la principale, identiques à leur copie
@@ -527,7 +529,9 @@ dernier à l'essai. Le détail, l'évaluation et les limites de chaque hook sont
      changer, s'il y a lieu ;
   4. `/security-review` **en dernier**, si la PR touche une zone sensible (connexion,
      droits, saisies, requêtes en base, fichiers, services extérieurs, montants,
-     données personnelles) ;
+     données personnelles). À l'essai, ajout du kit :
+     le code lancé sur un poste ou en CI sur une entrée venue d'un dépôt est
+     aussi une zone sensible, réglages de Claude Code compris ;
   5. corrections de sécurité, chacune prouvée par un test qui échoue avant elle.
      Jamais de `/simplify` après : il pourrait retirer une protection.
 - **Dire où l'on en est avant de lancer une revue** : la dernière étape faite ou

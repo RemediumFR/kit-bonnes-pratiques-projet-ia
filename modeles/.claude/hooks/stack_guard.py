@@ -58,8 +58,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Import placé après l'ajout du dossier au chemin (voir conversation_guard.py).
 import welcome
 from hook_support import (
+    control_enabled,
     find_program,
     harden_environment,
+    kit_name,
     prompt_output,
     repository_root,
     run_git,
@@ -141,7 +143,9 @@ MORE_LINE = re.compile(r"- et (\d+) autres : ")
 # qu'ils restent les mêmes. Une branche qui déclare le pilote sur un poste qui
 # ne l'a pas réglé refuserait l'archive et le comptage, et une fusion de la
 # pile y ferait un conflit : le hook le dit dès le démarrage.
-ARCHIVE_DRIVER_NAME = "projet-archives"  # <à adapter : nom du projet>
+# Nom du kit ; le préfixe du dépôt (`.claude/kit.toml`) s'y applique à l'usage
+# (`archive_driver_name`).
+ARCHIVE_DRIVER_NAME = "projet-archives"
 ARCHIVE_DRIVER_COMMAND = (
     "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I "
     ".claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
@@ -326,10 +330,24 @@ def stack_status(
     )
 
 
+def archive_driver_name() -> str:
+    """Nom du pilote de fusion des archives, avec le préfixe du dépôt."""
+    return kit_name(ARCHIVE_DRIVER_NAME)
+
+
+def archive_driver_warning_text(name: str) -> str:
+    """L'avertissement du pilote, pour ce nom de pilote (pour le nom du kit,
+    `ARCHIVE_DRIVER_WARNING` tel quel)."""
+    return ARCHIVE_DRIVER_WARNING.replace(
+        f"merge.{ARCHIVE_DRIVER_NAME}.", f"merge.{name}."
+    )
+
+
 def archive_driver_warning(root: Path) -> str | None:
     """L'avertissement du pilote de fusion des archives, si la branche le
     déclare (`.gitattributes`) sans que le poste l'ait réglé ; None sinon, ou si
     Git ne répond pas (le hook ne doit jamais retenir le démarrage)."""
+    name = archive_driver_name()
     try:
         # Le réglage d'abord : sur un poste déjà réglé, le cas courant, une
         # seule lecture suffit.
@@ -337,7 +355,7 @@ def archive_driver_warning(root: Path) -> str | None:
             root,
             "config",
             "--get",
-            f"merge.{ARCHIVE_DRIVER_NAME}.driver",
+            f"merge.{name}.driver",
             timeout=DRIVER_TIMEOUT,
         )
         if configured == ARCHIVE_DRIVER_COMMAND:
@@ -347,9 +365,9 @@ def archive_driver_warning(root: Path) -> str | None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
-    if declared is None or not declared.endswith(f": {ARCHIVE_DRIVER_NAME}"):
+    if declared is None or not declared.endswith(f": {name}"):
         return None  # branche plus ancienne que le pilote, ou Git muet
-    return ARCHIVE_DRIVER_WARNING
+    return archive_driver_warning_text(name)
 
 
 def check(root: Path, script: Path = STATUS_SCRIPT) -> Check:
@@ -444,8 +462,11 @@ def add_welcome_digest(output: dict[str, Any], root: Path, result: Check) -> Non
     (welcome.py), lues dans la version du haut de la pile, après `git fetch`.
     Sans réponse de GitHub, ou sur une pile à plusieurs hauts, le résumé
     attend le démarrage suivant. Une erreur (délai de `git show` dépassé…)
-    remonte à `run`, qui la rattrape sans perdre l'avertissement de la pile."""
-    if result.verdict is Verdict.UNCHECKED:
+    remonte à `run`, qui la rattrape sans perdre l'avertissement de la pile.
+    Coupé par le dépôt (`nouveautes_bienvenue`, kit.toml) : pas de résumé."""
+    if result.verdict is Verdict.UNCHECKED or not control_enabled(
+        "nouveautes_bienvenue"
+    ):
         return
     branch = top_branch(result.report)
     if branch is None:
@@ -462,7 +483,13 @@ def add_welcome_digest(output: dict[str, Any], root: Path, result: Check) -> Non
 
 
 def run(stdin: TextIO, stdout: TextIO, script: Path = STATUS_SCRIPT) -> None:
-    """Lit l'entrée du hook, vérifie le dossier, écrit le message."""
+    """Lit l'entrée du hook, vérifie le dossier, écrit le message.
+
+    Coupé par le dépôt (`verification_version`, kit.toml) : muet, sans
+    `git fetch`. Le résumé de bienvenue.md, qui lit le haut de la pile trouvé
+    par cette vérification, n'est alors pas donné non plus."""
+    if not control_enabled("verification_version"):
+        return
     payload = json.load(stdin)
     if not isinstance(payload, Mapping):
         return

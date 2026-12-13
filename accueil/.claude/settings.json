@@ -6,5 +6,18 @@
     "deny": [
       "Edit(//c/Users/<à adapter : nom>/<à adapter : dépôt géré>/**)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"${CLAUDE_PROJECT_DIR}/outils/lister_skills.py\" || exit 1"
+          }
+        ]
+      }
+    ]
   }
 }

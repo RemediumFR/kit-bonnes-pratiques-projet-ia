@@ -49,6 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Import placé après l'ajout du dossier au chemin (voir conversation_guard.py).
 from hook_support import (
+    kit_name,
     read_state,
     run_program,
     use_utf8_streams,
@@ -62,7 +63,9 @@ WORD_LIMIT = 1000
 NEWS_SECTION = "Depuis la dernière étape close"
 STATE_SECTION = "Où en est le projet"
 
-STATE_DIR_NAME = "projet-bienvenue"  # <à adapter : nom du projet>
+# Nom du kit ; le préfixe du dépôt (`.claude/kit.toml`) s'y applique à l'usage
+# (hook_support.kit_name).
+STATE_DIR_NAME = "projet-bienvenue"
 STATE_FILE_NAME = "etat.json"
 # Délai de chaque appel à GitHub (`gh`). Le hook de démarrage en fait un, deux
 # la première fois (compte du membre) : voir le délai du réglage dans
@@ -229,7 +232,7 @@ def new_pulls(
 
 def state_path() -> Path:
     """Fichier d'état des lectures, hors du dépôt, propre à l'utilisateur."""
-    return user_state_dir(STATE_DIR_NAME) / STATE_FILE_NAME
+    return user_state_dir(kit_name(STATE_DIR_NAME)) / STATE_FILE_NAME
 
 
 def load_state(path: Path) -> dict[str, Any]:

@@ -1,0 +1,4 @@
+__pycache__/
+.pytest_cache/
+# Listes de mots à masquer : jamais suivies par Git, elles restent dans ~/.claude.
+*-mots-a-masquer.txt

@@ -3,6 +3,10 @@ name: lancer-la-demo
 description: "À suivre quand un membre veut utiliser l'application sur son poste en mode démo (données fictives), quand la connexion à la démo échoue, ou pour tout arrêter et libérer la mémoire. Jamais le mot de passe tapé par Claude, jamais de données effacées."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Lancer la démo
 
 Modules backend et interface (squelette à adapter au projet).
@@ -24,7 +28,7 @@ Ce que donne la démo :
 | Adresse | Quoi |
 |---|---|
 | `http://127.0.0.1:5173` | l'interface (`npm run dev`) |
-| <à adapter : autres adresses de la démo (backend, pages servies par le backend, autres services), avec ce que chacune montre> | |
+| autres adresses de la démo : valeur du dépôt « adresses », dans `DEPOT.md` (backend, pages servies par le backend, autres services), avec ce que chacune montre | |
 
 Toutes utilisent les mêmes comptes fictifs et la même base locale.
 
@@ -68,8 +72,9 @@ changé ; sinon le cache la rend presque instantanée. Puis vérifier l'état :
 docker compose ps
 ```
 
-Tous les services doivent être `running` (<à adapter : services de
-`docker-compose.yml`, par exemple `backend` et `db`>). Un `backend` arrêté : lire
+Tous les services doivent être `running` (services de `docker-compose.yml` :
+valeur du dépôt « services », dans `DEPOT.md`, par exemple `backend` et `db`).
+Un `backend` arrêté : lire
 `docker compose logs --tail 30 backend`. S'il nomme une variable
 d'environnement, elle manque dans `.env` (section 5).
 
@@ -107,9 +112,9 @@ Compter directement dans PostgreSQL, avec le compte propriétaire du conteneur :
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "<requête>"'
 ```
 
-<à adapter : la requête qui liste les comptes fictifs (email, rôle, et leur
-locataire s'il y en a plusieurs), jamais leur mot de passe ; le nom du service de
-la base.>
+La requête qui liste les comptes fictifs (email, rôle, et leur locataire s'il
+y en a plusieurs), jamais leur mot de passe, et le nom du service de la base :
+valeur du dépôt « requete-des-comptes », dans `DEPOT.md`.
 
 - **Des comptes existent** : les montrer au membre (emails fictifs, sans mot de
   passe) et passer à la suite. Ne pas relancer la commande des données de
@@ -123,8 +128,9 @@ la base.>
   cd backend && uv run --env-file ../.env python manage.py <commande>
   ```
 
-  <à adapter : la commande des données de démonstration (`docs/architecture.md`,
-  « Données fictives de démonstration »).>
+  La commande des données de démonstration : valeur du dépôt
+  « commande-des-donnees », dans `DEPOT.md` (`docs/architecture.md`, « Données
+  fictives de démonstration »).
 
 ## 5. Variable ou secret manquant
 
@@ -179,7 +185,8 @@ refusée), jamais 500.
 curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" -d '{}' http://127.0.0.1:5173/<adresse>
 ```
 
-<à adapter : l'adresse de connexion de l'API, telle que la relaie l'interface.>
+L'adresse de connexion de l'API, telle que la relaie l'interface : valeur du
+dépôt « adresse-de-connexion », dans `DEPOT.md`.
 
 Mot de passe oublié : s'il n'existe pas de commande de réinitialisation dédiée,
 le dire au membre et voir avec lui (administrateur dans l'application, ou nouveau
@@ -214,7 +221,8 @@ plusieurs Go une fois arrêtés.
   Get-NetTCPConnection -State Listen -LocalPort 5173,8000 -ErrorAction SilentlyContinue
   ```
 
-  <à adapter : ports de la démo (interface, backend, autres services).>
+  Ports de la démo (interface, backend, autres services) : valeur du dépôt
+  « ports », dans `DEPOT.md`.
 
 - **Mémoire réelle de Docker** : le Gestionnaire des tâches affiche quelques
   centaines de Mo pour `vmmemWSL`, mais sa mémoire privée est la vraie
@@ -224,9 +232,10 @@ plusieurs Go une fois arrêtés.
   Get-Process vmmemWSL | Select-Object @{n='PrivMo';e={[int]($_.PrivateMemorySize64/1MB)}}
   ```
 
-  <à adapter : mémoire constatée sur les postes de l'équipe, pour savoir ce qui
-  est normal (dans le projet d'origine : 0,7 Go libre sur 7,8 avec les
-  conteneurs lancés, 2,4 Go gardés par Docker une fois arrêtés).>
+  Mémoire constatée sur les postes de l'équipe, pour savoir ce qui est
+  normal : valeur du dépôt « memoire-constatee », dans `DEPOT.md` (dans le
+  projet d'origine : 0,7 Go libre sur 7,8 avec les conteneurs lancés, 2,4 Go
+  gardés par Docker une fois arrêtés).
 
 - **Processus d'une autre conversation** : un `python`, `pytest` ou `node` lancé
   depuis `.claude/worktrees/…` ou par une autre session appartient à cette
@@ -238,7 +247,8 @@ plusieurs Go une fois arrêtés.
   `docker compose stop backend`. Quitter Docker Desktop reste la décision du
   membre.
 
-  <à adapter : services de l'application à arrêter seuls (sans les bases).>
+  Services de l'application à arrêter seuls (sans les bases) : valeur du
+  dépôt « services-a-arreter », dans `DEPOT.md`.
 
 - Les conversations Claude ouvertes consomment aussi (environ 1 Go pour une
   dizaine, dans le projet d'origine) : le dire au membre si la mémoire reste
