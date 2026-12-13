@@ -451,6 +451,13 @@ Ajout des suites de la revue du 29/11/2026, à l'essai sous la nouvelle règle
 |---|---|
 | Garde-fous du kit lui-même (`.claude/settings.json` à la racine, `.gitignore` des réglages personnels) : hook `Stop` qui lance `modeles/.claude/hooks/turn_guard.py`, règles `deny` (Bash et PowerShell) qui freinent les formes courantes de `gh pr merge` et de l'envoi vers `main` | hook essayé à la main avec la commande du réglage (refus d'un tour sans modèle, tour conforme accepté, interrupteur) ; règles `deny` pas encore essayées, et sans garantie : une autre écriture de la commande passe (`bash -c`, `git -C`, `gh api`), et `main` n'est pas protégée sur GitHub. Effet après la fusion pour les sessions dont l'application crée la copie de travail. À garder, corriger ou retirer après les premiers usages |
 
+Ajout écrit dans le kit le 30/11/2026, à l'essai (`CLAUDE.md` du kit). Section
+10, entrée « Remerciements réunis dans un seul fichier ».
+
+| Point | État au 30/11/2026 |
+|---|---|
+| `modeles/REMERCIEMENTS.md` : tous les crédits dans un seul fichier, une entrée par source ; rubriques « Sources d'inspiration » retirées des skills et des documents ; `revue-des-ressources` écrit les crédits dans ce fichier | écrit dans le kit, pas encore essayé. Premier usage prévu : la revue des ressources « Vidéos à traiter », dont la PR se pose sur celle-ci. À garder, corriger ou retirer ensuite |
+
 Consignes du dépôt et paramètres par dépôt, entrés à l'essai le 02/12/2026 sous
 la règle du 29/11/2026 (`CLAUDE.md` du kit), après un essai dans un dépôt qui
 utilise le kit (une bibliothèque sans dépôt distant, créée depuis un dépôt
@@ -2091,6 +2098,35 @@ Laissé à plus tard :
 - `/simplify`, relecture structurelle et `/security-review` : non lancés, c'est
   une PR de documents, qui ne touche ni hook, ni CI, ni réglage de Claude Code ;
   relecture humaine et PR, après accord du membre.
+
+### Remerciements réunis dans un seul fichier, à l'essai (30/11/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Décision humaine
+du 30/11/2026 (revue des ressources « Vidéos à traiter », décision D28) : réunir
+tous les crédits du kit dans un seul fichier, pour la lisibilité ; le gain en
+jetons est faible. Écrit sur `docs/remerciements`, posée sur `main` (`782665b`).
+Repères, que cette PR ne change pas : 147 lignes dans 64 fichiers de
+`modeles/` à l'écriture, 98 lignes dans 40 fichiers depuis la fusion de `main`
+(`b7a63f9`) dans la branche ; 12 lignes dans 6 fichiers de `accueil/`.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `modeles/REMERCIEMENTS.md` | nouveau : 18 sources, une entrée chacune (auteur, dépôt ou support, licence, idées reprises, fichiers où elles servent) ; procédures sans source extérieure |
+| 13 skills de `modeles/.claude/skills/` | rubrique « Sources d'inspiration » retirée ; `concevoir-un-ecran` (section 6) et `revue-des-ressources` (section 1) renvoient au nouveau fichier ; `revue-des-ressources`, section 6 : crédits écrits dans `REMERCIEMENTS.md`, et mention de copyright dans `LICENCES-TIERCES.md` pour une traduction proche d'une source MIT |
+| `modeles/docs/guide-prompting.md`, `modeles/docs/listes-de-controle.md` | rubrique retirée |
+| `modeles/CLAUDE.md` | fin de « Procédures » : renvoi au nouveau fichier |
+| `modeles/docs/index-des-documents.md` | ligne du fichier |
+| `accueil/README.md` | rubrique remplacée par un renvoi qui garde le nom de l'auteur |
+| `README.md` | date, tronc commun, section « Mettre en place un dépôt d'accueil », section « Origine » |
+| `BONNES-PRATIQUES.md` | date, pratique « Créditer ses sources », revue de veille, rubrique remplacée par un renvoi |
+| `INVENTAIRE.md` | date, section 8 et cette entrée |
+
+Gardés tels quels : `modeles/LICENCES-TIERCES.md` ; les mentions de licence
+écrites dans `modeles/CLAUDE.md`, le modèle de PR et `relecture-structurelle` ;
+la rubrique « Sources » de `modeles/docs/choix-des-modeles.md` (sources des
+chiffres) ; les entrées datées de cette section qui citent les anciennes
+rubriques. Liste des crédits avant et après, auteur par auteur, et résultats des
+vérifications dans la description de la PR.
 
 ## 11. Mise à jour 4 (21/11/2026)
 

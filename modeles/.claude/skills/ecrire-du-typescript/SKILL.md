@@ -262,12 +262,3 @@ Langue de mise en forme : valeur du dépôt « langue-de-mise-en-forme », dans
   remplaçant `fetch` par un faux (`vi.stubGlobal`).
 - Une règle ajoutée (lint, contrôle) se prouve par un fichier piège qui doit
   échouer, retiré ensuite (skill `preparer-la-pr`, « Vérifications finales »).
-
-## Sources d'inspiration
-
-Idées réécrites avec nos mots ; merci à leurs auteurs pour leur travail et leur partage.
-
-- « Making Impossible States Impossible », conférence de Richard Feldman (elm-conf
-  2016) : les états d'un écran en union de cas plutôt qu'en booléens.
-- Documentation MDN (Mozilla) de `Intl.NumberFormat` : mise en forme d'un texte
-  décimal sans passer par un nombre.
