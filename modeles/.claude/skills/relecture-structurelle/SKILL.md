@@ -3,6 +3,10 @@ name: relecture-structurelle
 description: "À suivre quand un humain accepte ou demande la relecture structurelle d'une PR importante (nouveau module, refonte, plus d'environ 300 lignes hors tests et migrations). Avis sur la maintenabilité, les couches et la simplicité, sans modifier le code."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Relecture structurelle
 
 Méthode inspirée du skill « thermo-nuclear-code-quality-review » publié par Cursor

@@ -3,6 +3,10 @@ name: archiver-les-conversations
 description: "À suivre quand une PR s'ouvre (archive des conversations, comptage des jetons), quand un rappel demande de compter les jetons, quand un membre veut archiver ou relire une conversation (origine d'une décision), ou pour mesurer les lectures de Claude."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Archiver les conversations avec Claude Code
 
 Les conversations avec Claude Code sont la source des documents du dépôt : décisions,
@@ -81,12 +85,14 @@ l'archive d'une PR du milieu de la pile était reportée sur le haut de la pile.
 
 **Réglage du pilote, une fois par poste**, après accord du membre (Git exige que
 chaque copie du dépôt sache quelle commande lancer ; le réglage vaut pour le dépôt
-et toutes ses copies de travail). `projet-archives` est le nom du pilote, réglé
-par `DRIVER_NAME` dans `merge_archives.py` et repris dans `.gitattributes` :
+et toutes ses copies de travail). Le pilote s'appelle `<prefixe>-archives`,
+nom repris à la main dans `.gitattributes` : `<prefixe>` est `projet.prefixe` de
+`.claude/kit.toml`, ou `projet` sans ce fichier ; le remplacer dans les deux
+commandes :
 
 ```bash
-git config merge.projet-archives.name "archives : garder la version la plus complète"
-git config merge.projet-archives.driver "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I .claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
+git config merge.<prefixe>-archives.name "archives : garder la version la plus complète"
+git config merge.<prefixe>-archives.driver "UV_PYTHON_DOWNLOADS=never uv run --no-project --python 3.12 python -I .claude/skills/archiver-les-conversations/merge_archives.py %O %A %B %P"
 ```
 
 Avec les modules « garde-fous de Claude Code » et « PR empilées », le hook de
@@ -208,15 +214,18 @@ export :
   `lien-signe-retire-de-l-archive`. Non reconnus : un jeton donné sans lien (par
   exemple `--sas-token "sv=…&sig=…"`) et un lien écrit `HTTPS://` en majuscules ;
 - les mots de la liste du membre, sur son poste et hors du dépôt :
-  `~/.claude/projet-mots-a-masquer.txt` (nom réglé par `MASK_FILE_NAME` dans
-  `redaction.py`), un mot ou une expression par ligne (`#` pour un commentaire).
+  `~/.claude/projet-mots-a-masquer.txt` (`projet` : `projet.prefixe` de `.claude/kit.toml`),
+  un mot ou une expression par ligne (`#` pour un commentaire).
   Remplacés par `[retiré]`, sans tenir compte des majuscules, partout, même au
   milieu d'un mot (« Lyon » masque aussi « Lyonnais ») : éviter les mots trop
   courts. Chaque mot est aussi cherché sous la forme des anciens noms de fichier,
   en minuscules, sans accent et avec des tirets (« Hélène Dupré » masque aussi
   « helene-dupre »). Les accents comptent pour le reste : écrire aussi la variante
   sans accent (« Helene Dupre »). Le script affiche la liste lue et le nombre de
-  liens et de mots retirés.
+  liens et de mots retirés. Si cette liste manque alors qu'une autre
+  `~/.claude/*-mots-a-masquer.txt` existe (préfixe changé), l'export refuse sans
+  rien écrire : renommer la liste, ou créer à ce nom un fichier vide s'il n'y a
+  rien à masquer.
 
 Un mot à cacher découvert pendant la vérification s'ajoute à cette liste, puis on
 relance l'export : jamais de correction à la main dans le fichier exporté.
@@ -303,8 +312,8 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
 - Une conversation absente du poste (historique effacé, ou autre poste) garde ses
   lignes ; une conversation dont l'historique a diminué garde son ancien comptage,
   et le script le signale.
-- Le coût est hypothétique : <à adapter : l'abonnement Claude de l'équipe, par
-  exemple un forfait Claude Team, qui n'est pas facturé au jeton>.
+- Le coût est hypothétique : l'abonnement Claude de l'équipe (valeur du dépôt « abonnement », dans
+  `DEPOT.md` : par exemple un forfait Claude Team) n'est pas facturé au jeton.
 - Vue d'ensemble de l'équipe (totaux par membre et par mois), sans rien écrire :
   `--summary` à la place de `--member`.
 - Coût par branche, donc par PR, tous membres, sans rien écrire : `--by-branch` à la
@@ -326,7 +335,7 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   son nom dans « hors PR ».
 - Dossiers hors dépôt : pour compter des conversations sur le projet tenues hors du
   dossier du dépôt, le membre liste leurs dossiers dans
-  `~/.claude/projet-dossiers-de-conversations.txt` (nom fixé dans `count_tokens.py`),
+  `~/.claude/projet-dossiers-de-conversations.txt` (`projet` : `projet.prefixe` de `.claude/kit.toml`),
   sur son poste et hors du dépôt : un dossier par ligne, `#` pour un commentaire ;
   un nom sans chemin désigne un dossier de `~/.claude/projects`. Le comptage la lit
   d'office (pas avec `--source`, pas l'export) ; un dossier introuvable est signalé
@@ -341,13 +350,33 @@ uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversatio
   dans le dossier du dépôt.
 - Chaque comptage complet (sans `--source`) note sur le poste, hors du dépôt, sa
   date et rien d'autre (`~/.cache/projet-comptage-jetons/dernier-comptage.json`,
-  nom fixé dans `count_tokens.py`) : le rappel hebdomadaire repart de là.
+  `projet` : `projet.prefixe` de `.claude/kit.toml`) : le rappel hebdomadaire repart de là.
+- Coûts du dépôt d'accueil (à l'essai) : un membre qui prépare ou lance ses
+  travaux depuis un dépôt d'accueil (modèle `accueil/` du kit) y chiffre les
+  conversations qui visent ce dépôt et les dépose, hors de tout dépôt, dans
+  `~/.claude/accueil-couts/<dossier>.csv`. Le comptage complet (sans `--source`)
+  les vérifie puis les ajoute sous la mention « (accueil) » à la place de la
+  branche, et l'affiche (« Coûts de l'accueil recopiés : … »). Sans ce fichier,
+  rien ne change ; un fichier mal formé fait refuser le comptage, sans rien
+  écrire, avec le numéro de la ligne fautive.
+- Destination sans pilote de fusion (dépôt d'accueil, dossier qui ne sera
+  jamais fusionné) : `--dir <dossier> --no-merge-driver` saute le contrôle du
+  pilote. Refusé si la destination déclare le pilote : l'option ne sert pas à
+  contourner le contrôle dans un dépôt d'équipe.
+- `.claude/kit.toml` invalide : le comptage, la mesure et l'export refusent avant
+  toute écriture (`kit_values.py` ; `docs/outils.md`, « Paramètres du dépôt
+  (kit.toml) »).
 - Mesure des lectures : `measure_reads.py`, dans ce dossier, dit ce que les
   conversations chargent et lisent, à quel moment, et si le skill attendu a été
   ouvert (méthode de l'audit : `docs/consommation-ia/modele-audit.md`). Il n'écrit
   rien et n'affiche que des chemins du dépôt et des nombres :
   `uv run --no-project --python 3.12 python .claude/skills/archiver-les-conversations/measure_reads.py --since <AAAA-MM-JJ>`
-  (`--report lectures`, `contexte` ou `skills` pour un seul rapport).
+  (`--report lectures`, `contexte` ou `skills` pour un seul rapport). Le rapport
+  `skills` finit par « DEPOT.md lu après l'ouverture de son skill » : pour chaque
+  skill qui a un `DEPOT.md`, les conversations qui l'ont ouvert, celles qui ont lu
+  ensuite son `DEPOT.md`, et celles qui l'ont lu aussitôt. Les `DEPOT.md` sont
+  ceux du dossier au moment de la mesure : une conversation plus ancienne qu'eux
+  compte comme un oubli, d'où `--since`.
 - Branches empilées : la fusion d'un comptage se fait seule (pilote de fusion,
   section 2). Si un conflit apparaît malgré tout, suivre la section 2 (pilote non
   réglé, ou pilote réglé qui échoue), jamais de résolution à la main.

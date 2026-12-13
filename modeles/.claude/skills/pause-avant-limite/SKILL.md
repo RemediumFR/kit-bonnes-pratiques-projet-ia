@@ -3,6 +3,10 @@ name: pause-avant-limite
 description: "À suivre quand un long travail commence, avant chaque étape lourde si l'usage du forfait est haut, et quand le membre parle de limite d'usage, de 95 %, de pause ou de réveil. Claude s'arrête à un point stable avant la limite et programme sa reprise après la remise à zéro."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Pause avant la limite d'usage
 
 Module « pause avant la limite d'usage », à l'essai (`docs/questions-ouvertes.md`).

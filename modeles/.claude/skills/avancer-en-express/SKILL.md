@@ -3,6 +3,10 @@ name: avancer-en-express
 description: "À suivre quand un membre valide un plan par « Go en avancée express : oui », et d'office en mode boosté. Claude décide seul ce que la grille lui laisse, note chaque décision au journal et laisse à l'humain le métier, la sécurité, les outils et les envois."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Avancer en express
 
 Module « mode boosté et avancée express », à l'essai (`docs/outils.md`, « Avancée
@@ -65,7 +69,7 @@ Trois classes :
 | 10 | Ce qui approche la ligne rouge produit | **Arrêt** | `CLAUDE.md`, « Ligne rouge produit » |
 | 11 | Tout choix dans une zone sensible (connexion, droits, saisies, requêtes en base, fichiers, services extérieurs, montants, données personnelles) que le plan ne fixe pas en toutes lettres ; sécurité | Humain ; un incident est un **arrêt** | `CLAUDE.md`, « Sécurité et données personnelles » ; `docs/securite.md` |
 | 12 | Données personnelles (collecte, conservation, journalisation, valeur inconnue dans la vérification d'une archive) | Humain | `CLAUDE.md`, « Sécurité et données personnelles » ; skill `archiver-les-conversations`, section 3 |
-| 13 | Montants, calculs <à adapter : calculs sensibles du métier> | Humain | `CLAUDE.md` (zone sensible, `Decimal`) |
+| 13 | Montants, calculs sensibles du métier (valeur du dépôt « calculs-sensibles », dans `DEPOT.md`) | Humain | `CLAUDE.md` (zone sensible, `Decimal`) |
 | 14 | Isolation des données (entre locataires, entre utilisateurs) | Humain | `CLAUDE.md`, « Isolation des données » |
 | 15 | Nouvelle dépendance, outil, plugin, MCP, skill extérieur ; tout téléchargement (modèle de transcription compris) | Humain | `CLAUDE.md`, « Interdits » ; `docs/outils.md` |
 | 16 | `CLAUDE.md`, hooks, `.claude/settings.json`, réglages de l'application, mémoire de Claude | Humain | `CLAUDE.md`, « Interdits » et « Façon de travailler » (leçons proposées sans les appliquer seul, sauf la ligne 8) |

@@ -14,7 +14,9 @@
 # (skill archiver-les-conversations, section 2) ; sans ce réglage, Git signale un
 # conflit comme avant. La table des tarifs, écrite à la main, garde la fusion
 # normale. Bloc à retirer avec le module.
-# <à adapter : nom du pilote, le même que DRIVER_NAME dans merge_archives.py>
+# <à adapter : nom du pilote, « <prefixe>-archives », où <prefixe> est
+# `projet.prefixe` de .claude/kit.toml (« projet » sans ce fichier) : ce
+# fichier ne lit pas kit.toml, le nom s'y écrit à la main>
 docs/archives/conversations/*.md merge=projet-archives
 docs/consommation-ia/*.csv merge=projet-archives
 docs/consommation-ia/tarifs.csv merge=text

@@ -3,6 +3,10 @@ name: cloturer-session
 description: "À suivre quand une sous-session a fini son travail, ou qu'on demande de clore ou d'archiver une session. Elle documente, vérifie, commite, écrit son compte rendu et prévient la session qui l'a lancée, sans fusionner ni envoyer ; l'archivage attend l'accord du membre, donné dans la session."
 ---
 
+Avant tout : lire le fichier `DEPOT.md` du dossier de ce skill, s'il existe. Il porte
+les consignes propres à ce dépôt : elles complètent ce skill ou en remplacent des
+points, et priment sur lui en cas de désaccord (`CLAUDE.md`, « Consignes du dépôt »).
+
 # Clôturer une session
 
 Module « orchestration de sous-sessions », à l'essai (`docs/questions-ouvertes.md`).
@@ -110,7 +114,9 @@ Ce qui est ressorti du travail s'écrit à deux endroits.
   (chemin donné dans le brief ; `<nom>` : nom court du chantier), tout le reste :
   - les lignes à reporter dans les fichiers communs que la sous-session ne touche
     pas, **prêtes à coller** ;
-    <à adapter : fichiers communs du projet, que seule l'orchestration modifie (par exemple `README.md`, `CLAUDE.md`, `docs/`)>
+    Fichiers communs du projet, que seule l'orchestration modifie : valeur du
+    dépôt « fichiers-communs », dans `DEPOT.md` (par exemple `README.md`,
+    `CLAUDE.md`, `docs/`).
   - les remarques de méthode, les pièges rencontrés, ce qu'il faut regarder en
     priorité à la vérification ;
   - les points à soumettre au membre.
@@ -126,8 +132,8 @@ vont jamais dans Git.
 ### 3. Vérifier
 
 Si des fichiers suivis ont changé depuis le dernier contrôle, lancer le lint et
-les tests du projet :
-<à adapter : commandes de lint et de tests, celles de `CLAUDE.md`>
+les tests du projet, avec les commandes de la valeur du dépôt
+« commandes-de-verification », dans `DEPOT.md` (celles de `CLAUDE.md`).
 
 Aucune erreur ; avertissements expliqués dans le compte rendu. Ne pas filtrer la
 sortie des tests par `| tail` : le code de sortie serait celui de `tail`.
