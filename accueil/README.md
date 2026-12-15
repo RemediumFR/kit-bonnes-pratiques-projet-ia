@@ -8,6 +8,8 @@ On y ouvre Claude Code pour s'orienter entre ses dépôts, les lire et les compa
 préparer une demande, et tenir la documentation du poste. **On n'y modifie jamais
 un autre dépôt** : chaque modification se fait dans une session ouverte dans le
 dépôt concerné, la seule où ses règles, ses skills et ses hooks s'appliquent.
+Seule exception : le `git init` d'un dossier neuf, pour créer un dépôt
+(`CLAUDE.md`, « Règles »).
 
 Dernière mise à jour : JJ/MM/AAAA.
 
@@ -22,6 +24,7 @@ Dernière mise à jour : JJ/MM/AAAA.
 | `journal/` | registre des lancements, demandes envoyées, comptage des jetons du poste (`journal/README.md`) |
 | `docs/revues/` | documents de travail archivés, par exemple ceux des revues de ressources (dossier à créer au besoin) |
 | `.claude/settings.json` | lecture permise et modification refusée dans les dépôts gérés ; hook de démarrage qui liste leurs skills |
+| `.claude/skills/` | skills propres à l'accueil, copies fidèles du kit suivies dans `outils/README.md` : `creer-un-depot` (créer un dépôt sur le poste, à l'essai) |
 
 ## Mise en place
 
@@ -40,7 +43,9 @@ Dernière mise à jour : JJ/MM/AAAA.
    l'acceptation de la confiance du dossier ; les règles `deny`, tout de suite.
 4. **Remplir `docs/poste.md`.**
 5. **Ranger les outils personnels** dans `outils/` et les lier (`outils/README.md`).
-   Lancer les tests des deux outils de l'accueil :
+   Noter dans le tableau de `outils/README.md` le commit du kit d'où viennent
+   les outils propres à l'accueil (`git -C "<kit>" rev-parse HEAD` au moment de
+   la copie du point 1). Lancer les tests des outils de l'accueil :
    `uvx --offline pytest -p no:cacheprovider outils/tests` (sans réseau ;
    `uvx pytest …` la première fois). Les tests du comptage ont besoin du kit
    parmi les dépôts gérés : sans lui, ils sont sautés.
@@ -88,18 +93,35 @@ montre la branche en cours, qui peut être en retard. Le membre fait au besoin u
 
 ### Créer un dépôt
 
-Depuis l'accueil : c'est la seule écriture permise hors de l'accueil, jusqu'au
-premier commit du nouveau dépôt.
+Skill `creer-un-depot` (`.claude/skills/`), à l'essai : depuis l'accueil, quatre
+questions au membre, le seul `git init -b main` d'un dossier qui n'existe pas
+encore, puis l'inscription du dépôt dans l'accueil (ligne du tableau de
+`CLAUDE.md`, fiche dans `docs/depots.md`, règles `Read` et `Edit` dans
+`.claude/settings.json`), commitée seule. C'est la seule écriture permise hors
+de l'accueil ; plus rien n'est écrit ensuite dans le dépôt depuis l'accueil. Son
+contenu se fait dans une session du nouveau dépôt, par la procédure suivante.
 
-1. Demander au membre le type de projet et les modules du kit à reprendre
-   (`README.md` du kit, « Ce que contient `modeles/`, bloc par bloc »).
-2. Lire les modèles sur `origin/main` du kit et noter le commit :
-   `git -C "<kit>" rev-parse origin/main` (40 caractères).
-3. Créer le dossier du dépôt et son dépôt Git :
-   `mkdir "<nouveau dépôt>"`, puis `git -C "<nouveau dépôt>" init -b main`.
-   Copier ensuite les modèles par Git, sans conversion des fins de ligne :
-   `git -C "<kit>" -c core.autocrlf=false archive --format=tar origin/main modeles | tar -x -C "<nouveau dépôt>" --strip-components=1`,
-   puis retirer les modules non retenus et leurs squelettes.
+### Équiper un dépôt, nouveau ou existant
+
+Le travail se fait dans une session ouverte dans le dépôt, lancée depuis
+l'accueil ou ouverte par le membre : depuis l'accueil, les hooks du dépôt ne
+s'appliquent pas. Un dépôt neuf n'a encore ni `CLAUDE.md` ni hooks : ils
+s'appliquent à partir de la session qui suit leur premier commit.
+
+1. Depuis l'accueil : lire le dépôt (son `CLAUDE.md`, ses outils, sa
+   configuration ; rien pour un dépôt neuf), proposer au membre le type de projet
+   et les modules du kit à reprendre (`README.md` du kit, « Ce que contient
+   `modeles/`, bloc par bloc »), puis écrire la demande en trois parties, avec
+   sa ligne repère (`journal/README.md`), et l'inscrire au registre.
+2. Dans la session du dépôt : lire les modèles sur `origin/main` du kit et noter
+   le commit : `git -C "<kit>" rev-parse origin/main` (40 caractères).
+3. Copier les modèles par Git, sans conversion des fins de ligne :
+   `git -C "<kit>" -c core.autocrlf=false archive --format=tar origin/main modeles | tar -x -C "<dépôt>" --strip-components=1`,
+   puis retirer les modules non retenus et leurs squelettes. Dans un dépôt
+   existant, aucun fichier existant n'est écrasé : chaque écart entre le dépôt et
+   le kit se trie en quatre sortes (module non retenu, valeur à adapter, vraie
+   consigne du dépôt, retard sur le kit), et un squelette de code ou un document
+   modèle se compare au fichier en place, élément par élément.
 4. Écrire `.claude/kit.toml` d'après `.claude/kit.exemple.toml` : commit (celui
    du point 2) et date de l'import (JJ/MM/AAAA), nom et préfixe du projet, dossiers du code, modules et outils
    repris. Couper un contrôle exige sa ligne de risque. Le préfixe ne se change
@@ -111,7 +133,7 @@ premier commit du nouveau dépôt.
    skills qui la répètent : un désaccord devient un remplacement déclaré, avec
    la citation du skill et sa ligne « Risque : ».
 6. Remplir les documents modèles (repères « à adapter »), puis vérifier,
-   dans le nouveau dépôt :
+   dans le dépôt :
    - le test de forme des `DEPOT.md` et celui des descriptions :
      `pytest -p no:cacheprovider -q .claude/hooks/tests/test_depot_md.py .claude/hooks/tests/test_skill_descriptions.py` ;
    - `python .claude/hooks/kit_status.py --check` : « valide », code 0 ;
@@ -124,28 +146,10 @@ premier commit du nouveau dépôt.
      `pytest --co -q` sans chemin au total des commandes avec chemin
      (`pytest --co -q .claude/hooks/tests`, et chaque dossier de tests de skill).
      Un `pytest` nu qui en collecte moins laisse des tests de côté.
-7. Faire le premier commit du nouveau dépôt, puis l'inscrire dans l'accueil :
-   ligne du tableau de `CLAUDE.md`, fiche dans `docs/depots.md` (commit du kit
-   repris), règles `Read` et `Edit` dans `.claude/settings.json`.
-8. Plus aucune écriture depuis l'accueil dans ce dépôt. Le membre ouvre le
-   dossier une fois dans l'application avant tout lancement : une session ne se
-   lance que dans un dossier déjà approuvé.
-
-### Équiper un dépôt existant
-
-1. Depuis l'accueil : lire le dépôt (son `CLAUDE.md`, ses outils, sa
-   configuration), proposer au membre les modules du kit à reprendre, puis
-   écrire la demande en trois parties, avec sa ligne repère
-   (`journal/README.md`), et l'inscrire au registre.
-2. Une session ouverte dans le dépôt copie les outils (commande du point 3 de
-   « Créer un dépôt »), trie chaque écart entre le dépôt et le kit en quatre
-   sortes (module non retenu, valeur à adapter, vraie consigne du dépôt, retard
-   sur le kit), écrit `.claude/kit.toml` et les `DEPOT.md`, puis fait les
-   vérifications du point 6. Aucun fichier existant n'est écrasé : un squelette
-   de code ou un document modèle se compare au fichier en place, élément par
-   élément.
-3. Après la fusion de sa PR dans le dépôt, l'accueil met à jour la fiche du dépôt
-   (commit du kit repris).
+7. Faire le premier commit (dépôt neuf, sans dépôt distant) ou ouvrir la PR
+   (dépôt existant), selon les règles du dépôt.
+8. Après ce premier commit ou la fusion de la PR, l'accueil met à jour la fiche
+   du dépôt (outils du kit présents, commit du kit repris).
 
 ### Mettre un dépôt à jour depuis le kit
 

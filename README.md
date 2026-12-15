@@ -5,7 +5,7 @@ mise au point sur un projet précédent, où le code était écrit en grande par
 Claude Code. Il se compose d'un tronc commun, utile à tout projet, et de modules à
 prendre à la carte.
 
-Dernière mise à jour : 06/12/2026.
+Dernière mise à jour : 15/12/2026.
 
 | Contenu | À quoi il sert |
 |---|---|
@@ -178,7 +178,8 @@ demandent uv, Python 3.12 et Claude Code 2.1.295 ou plus sur chaque poste.
    `.claude/kit.toml` d'après `.claude/kit.exemple.toml` (facultatif : sans lui,
    les valeurs du kit s'appliquent) et un `DEPOT.md` dans le dossier de chaque
    skill qui attend des valeurs du dépôt (`modeles/CLAUDE.md`, « Consignes du
-   dépôt » ; procédure complète : `accueil/README.md`, « Créer un dépôt »). Pour
+   dépôt » ; procédure complète : `accueil/README.md`, « Équiper un dépôt,
+   nouveau ou existant »). Pour
    retrouver les repères :
 
    ```bash
@@ -267,7 +268,12 @@ jour un dépôt avec ses `DEPOT.md` et son `.claude/kit.toml`, un registre des
 sessions qu'il lance, la liste des skills des dépôts au démarrage
 (`outils/lister_skills.py`) et le comptage des jetons du poste
 (`outils/compter_jetons.py`), qui dépose le coût de ses conversations dans le
-comptage du dépôt visé. Le modèle a ses propres
+comptage du dépôt visé. Depuis le 15/12/2026, à l'essai, un skill propre à
+l'accueil, `creer-un-depot`, crée un dépôt sur le poste : le seul `git init` d'un
+dossier neuf, seule exception à la règle ci-dessus, puis l'inscription du dépôt
+dans l'accueil ; son contenu se fait dans une session du dépôt. Les outils
+propres à l'accueil sont des copies fidèles du kit, suivies dans
+`outils/README.md`. Le modèle a ses propres
 repères `<à adapter : …>` (12 lignes dans 6 fichiers : `git grep -c "<à adapter"
 -- accueil`). Entré le 29/11/2026, premier usage sur un poste le même jour
 (`INVENTAIRE.md`, section 8).
