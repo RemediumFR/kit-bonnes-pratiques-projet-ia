@@ -12,8 +12,8 @@ demandes, et à tenir la documentation du poste (`README.md`).
   dépôt concerné, lancée depuis l'accueil ou ouverte par le membre, avec une
   demande en trois parties : depuis l'accueil, les hooks du dépôt ne s'appliquent
   pas. Seule exception : `git init -b main` d'un dossier qui n'existe pas
-  encore, pour créer un dépôt (skill `creer-un-depot`) ; plus rien n'y est écrit
-  ensuite.
+  encore, à côté des autres dépôts du poste et hors de tout dépôt, pour créer un
+  dépôt (skill `creer-un-depot`) ; plus rien n'y est écrit ensuite.
 - Avant tout travail sur un dépôt, lire son `CLAUDE.md` et sa fiche
   (`docs/depots.md`).
 - Avant d'écrire un plan qui touche un dépôt, lire les skills de ce dépôt que le
