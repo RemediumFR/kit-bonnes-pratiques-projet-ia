@@ -6,7 +6,7 @@ puis de preuve que rien ne s'est perdu en route. La mise à jour 4, sur ce que l
 projet d'origine a appris après le 17/11/2026, a sa propre section (11) ; la mise
 à jour 5, qui absorbe son lot 4C jamais écrit, aussi (12).
 
-Dernière mise à jour : 06/12/2026.
+Dernière mise à jour : 15/12/2026.
 
 ## 1. Source
 
@@ -489,6 +489,19 @@ ou retirer après les premiers usages.
 | « secrets », présent dans la seule copie de `modeles/docs/securite.md` | écart antérieur entre les copies de la liste, relevé le 03/12/2026 et laissé tel quel par décision du membre ; à trancher : l'ajouter aux autres copies, ou le retirer |
 | Skills `relire-une-pr` (qui relance la revue « en cas de doute », donc sur le modèle du relecteur) et `travailler-en-mode-booste` (la session qui écrit le code lance elle-même `/security-review`) : aucun ne dit sur quel modèle tourne la revue | laissé à plus tard par décision du membre : non touchés. Le mode boosté lance la revue « dans l'ordre de `preparer-la-pr` », qui porte maintenant le renvoi vers la section 3.3 ; il ne dit rien du modèle lui-même, et c'est la session qui a écrit le code qui lance la revue. Non vérifié en pratique |
 | Agent qui fixerait le modèle de la revue de sécurité, comme `lecteur` fixe Haiku | pas dans le kit : essai à faire (`modeles/docs/questions-ouvertes.md`, ligne du module) ; on ne sait pas si un agent peut fixer un modèle plus cher que celui de sa session |
+
+Création d'un dépôt depuis l'accueil, entrée à l'essai le 15/12/2026 sous la
+règle du 29/11/2026 (`CLAUDE.md` du kit) : méthode appliquée une première fois
+dans le dépôt d'accueil d'un poste le 13/12/2026, puis écrite dans le kit depuis
+une session lancée par cet accueil. Section 10, entrée du même nom. Chaque ligne
+est à garder, corriger ou retirer après les premiers usages.
+
+| Point | État au 15/12/2026 |
+|---|---|
+| Skill `creer-un-depot` (`accueil/.claude/skills/`) : quatre questions, le seul `git init -b main` d'un dossier qui n'existe pas, arrêt si le dossier existe, inscription dans l'accueil commitée seule, ouverture du dossier dans l'application ; exception de `accueil/CLAUDE.md` réduite à ce `git init` | une première occurrence : la méthode appliquée le 13/12/2026, jamais suivie telle qu'écrite. Écarté : le précédent d'un autre accueil, qui avait créé un dépôt avec son contenu en une fois (la bibliothèque du 02/12/2026, plus haut), et l'ancienne procédure « créer » qui le décrivait ; le contenu passe dans « Équiper un dépôt, nouveau ou existant ». Limite : la première session d'un dépôt vide n'a ni `CLAUDE.md` ni hooks |
+| Règles `Read` et `Edit` du nouveau dépôt dans `.claude/settings.json` de l'accueil, commitées avec l'inscription | écart avec l'application du 13/12/2026, qui n'avait commité que la ligne du tableau et la fiche ; ajouté par décision du membre, pour refuser dès la création toute écriture de l'accueil dans le dépôt par un outil de fichiers. Jamais éprouvé |
+| Outils propres à l'accueil (le skill, `lister_skills.py`, `compter_jetons.py`) suivis dans le tableau de `accueil/outils/README.md` comme copies fidèles du kit, tenues à jour par la comparaison à trois états | décision du membre : jusqu'ici, aucun moyen écrit de mettre à jour ces copies (mises à jour à la main, décision D27). Le script de contrôle des outils personnels essayé dans un accueil (décision D20) n'est pas dans le kit : à vérifier dans cet accueil s'il lit ce tableau |
+| Test des descriptions des skills de l'accueil (`accueil/outils/tests/test_skills_accueil.py`), mêmes règles que celui des dépôts | 9 tests, dont 6 refus sur des textes fabriqués ; `lister_skills.py`, `KIT_SKILLS` et `test_depot_md.py` inchangés : le skill n'est pas dans `modeles/` |
 
 ## 9. Scénarios de vérification de la mise à jour
 
@@ -2127,6 +2140,31 @@ la rubrique « Sources » de `modeles/docs/choix-des-modeles.md` (sources des
 chiffres) ; les entrées datées de cette section qui citent les anciennes
 rubriques. Liste des crédits avant et après, auteur par auteur, et résultats des
 vérifications dans la description de la PR.
+
+### Création d'un dépôt depuis l'accueil, à l'essai (15/12/2026)
+
+Hors des mises à jour : aucun état du projet d'origine n'est lu. Demande préparée
+dans le dépôt d'accueil d'un poste, d'après la création d'un dépôt le 13/12/2026,
+et confiée à une session du kit ; plan validé par le membre (emplacement, méthode
+`git init` seul, règles `Read` et `Edit`, suivi des outils de l'accueil). Écrit
+sur `claude/skill-creer-un-depot-b5e10e`, posée sur `main` (`c397697`). Repères,
+que cette PR ne change pas : 98 lignes dans 40 fichiers de `modeles/`, 12 lignes
+dans 6 fichiers de `accueil/`.
+
+| Fichier | Ce qui a été fait |
+|---|---|
+| `accueil/.claude/skills/creer-un-depot/SKILL.md` | nouveau : cinq étapes (questions et accord, `git init` ou arrêt si le dossier existe, inscription, commit de l'inscription seule, ouverture du dossier), ce que l'accueil ne fait jamais, raison du choix contre le précédent |
+| `accueil/CLAUDE.md` | exception de la première règle réduite au `git init -b main` d'un dossier neuf ; puce des procédures : créer par le skill |
+| `accueil/README.md` | introduction : renvoi à l'exception ; contenu : `.claude/skills/` ; mise en place : commit du kit des outils de l'accueil ; « Créer un dépôt » renvoie au skill ; « Équiper un dépôt existant » devient « Équiper un dépôt, nouveau ou existant » et reprend les étapes de contenu de l'ancienne procédure « créer » |
+| `accueil/outils/README.md` | tableau « Liste » : outils propres à l'accueil ; « Tenir les copies à jour » : vaut aussi pour eux |
+| `accueil/outils/tests/test_skills_accueil.py` | nouveau : forme des descriptions des skills de l'accueil |
+| `README.md` | date, renvoi de la mise en place d'un projet, section « Mettre en place un dépôt d'accueil » |
+| `INVENTAIRE.md` | date, section 8 et cette entrée |
+
+Gardés tels quels : `README.md`, « on n'y modifie jamais un autre dépôt », et
+`modeles/REMERCIEMENTS.md`, qui décrivent l'idée générale (le `git init` d'un
+dossier neuf ne modifie aucun dépôt existant) ; les entrées datées qui citent
+l'ancienne procédure « créer ».
 
 ## 11. Mise à jour 4 (21/11/2026)
 

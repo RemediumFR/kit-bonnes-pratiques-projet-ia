@@ -7,9 +7,17 @@ pointe vers elle.
 
 ## Liste
 
+Le tableau suit aussi les outils propres à l'accueil, venus du kit avec le
+modèle (`accueil/` du kit) : copies fidèles, jamais retouchées ici, sans lien
+dans `~/.claude`. Ils se tiennent à jour comme les autres (« Tenir les copies à
+jour »).
+
 | Outil | Source | Version | Lien |
 |---|---|---|---|
-| <à adapter : un outil par ligne> | kit (`modeles/…`), ou écrit ici | commit du kit d'où vient la copie | `~/.claude/skills/<nom>` |
+| skill `creer-un-depot` (`.claude/skills/`) et son test `tests/test_skills_accueil.py` | kit (`accueil/.claude/skills/creer-un-depot/`, `accueil/outils/tests/`) | commit du kit d'où vient la copie | aucun : skill de l'accueil seul |
+| `lister_skills.py` et son test | kit (`accueil/outils/`) | commit du kit d'où vient la copie | aucun |
+| `compter_jetons.py` et son test | kit (`accueil/outils/`) | commit du kit d'où vient la copie | aucun |
+| <à adapter : un outil personnel par ligne> | kit (`modeles/…`), ou écrit ici | commit du kit d'où vient la copie | `~/.claude/skills/<nom>` |
 
 ## Lier un outil
 
@@ -34,7 +42,10 @@ pointe vers elle.
 
 Une copie d'un outil du kit note sa source et le commit du kit d'où elle vient.
 Pour savoir de quel côté les choses ont changé, comparer trois états : la copie,
-le kit à ce commit, et le kit sur `main`.
+le kit à ce commit, et le kit sur `main`. Vaut pour les outils personnels comme
+pour les outils propres à l'accueil (tableau ci-dessus) ; le kit se lit par Git
+(`git -C "<kit>" diff <commit noté> origin/main -- <source>`), pas dans son
+dossier, qui montre la branche en cours.
 
 | Copie | Kit depuis le commit noté | Ce qu'on fait |
 |---|---|---|

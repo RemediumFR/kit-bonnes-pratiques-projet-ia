@@ -11,8 +11,9 @@ demandes, et à tenir la documentation du poste (`README.md`).
   redirection, script). Une modification se fait dans une session ouverte dans le
   dépôt concerné, lancée depuis l'accueil ou ouverte par le membre, avec une
   demande en trois parties : depuis l'accueil, les hooks du dépôt ne s'appliquent
-  pas. Seule exception : la création d'un dépôt, jusqu'à son premier commit
-  (`README.md`, « Créer un dépôt »).
+  pas. Seule exception : `git init -b main` d'un dossier qui n'existe pas
+  encore, pour créer un dépôt (skill `creer-un-depot`) ; plus rien n'y est écrit
+  ensuite.
 - Avant tout travail sur un dépôt, lire son `CLAUDE.md` et sa fiche
   (`docs/depots.md`).
 - Avant d'écrire un plan qui touche un dépôt, lire les skills de ce dépôt que le
@@ -28,8 +29,8 @@ demandes, et à tenir la documentation du poste (`README.md`).
   Sa demande, gardée dans `journal/demandes/`, commence par la ligne repère
   `ACCUEIL-LANCEMENT <numéro> | dépôt <nom> | conversation <début de
   l'identifiant> | branche <branche>` (`journal/README.md`).
-- Créer, équiper ou mettre à jour un dépôt : suivre la procédure de
-  `README.md`, « Procédures ».
+- Créer un dépôt : suivre le skill `creer-un-depot`. L'équiper ou le mettre à
+  jour : suivre la procédure de `README.md`, « Procédures ».
 - Rien n'est envoyé depuis l'accueil vers un dépôt géré : ni push ni PR.
   L'accueil n'a pas de dépôt distant, sauf décision du membre (`README.md`,
   « Mise en place »).
